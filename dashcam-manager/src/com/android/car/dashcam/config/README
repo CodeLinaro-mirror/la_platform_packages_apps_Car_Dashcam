@@ -1,0 +1,2 @@
+Use xmllint to validate config_schema and config file after any changes.
+xmllint --noout --dtdvalid config_schema.dtd config.xml

@@ -1,0 +1,6 @@
+Application to interact with Dashcam service.
+
+mma DashcamApp
+Should output to /out/target/product/seahawk/system/priv-app/DashcamApp/DashcamApp.apk
+
+./gradlew assemble
