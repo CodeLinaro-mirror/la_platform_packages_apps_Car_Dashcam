@@ -47,8 +47,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Activity for dashcam app */
-public class DashcamSurfacePreviewActivity extends AppCompatActivity {
-    private static final String TAG = DashcamSurfacePreviewActivity.class.getSimpleName();
+public class DashcamActivity extends AppCompatActivity {
+    private static final String TAG = DashcamActivity.class.getSimpleName();
     private static final int STORAGE_PERMISSIONS_CODE = 1;
     private CarDashcamManager mDashcamManager;
     private DashcamViewModel mDashcamViewModel;
@@ -227,9 +227,12 @@ public class DashcamSurfacePreviewActivity extends AppCompatActivity {
     }
 
     private void startRecording() {
-        mSessionId = mDashcamViewModel.startRecording(
+        List<Long> sessions = mDashcamViewModel.startRecording(
                 List.of(mDashcamViewModel.getCurrentCameraPreviewType().getName()),
-                new RecordingLength(RecordingLength.INDEFINITE, -1L)).get(0);
+                new RecordingLength(RecordingLength.INDEFINITE, -1L));
+
+        mSessionId = (sessions == null || sessions.isEmpty()) ? -1L : sessions.get(0);
+
         if (mSessionId >= 0) mIsRecording = true;
     }
 

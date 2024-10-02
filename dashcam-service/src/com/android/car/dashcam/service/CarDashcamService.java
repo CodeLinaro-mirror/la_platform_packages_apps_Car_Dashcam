@@ -67,8 +67,9 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
 
     private static final String TAG = CarDashcamService.class.getSimpleName();
 
-    private static final int FOREGROUND_NOTIFICATION_ID = 1;
-    private static final String NOTIFICATION_CHANNEL_ID = "android.car.dashcam.service";
+    private int mNotificationId = 1;
+    private static final String NOTIFICATION_CHANNEL_ID_HIGH = "android.car.dashcam.service.high";
+    private static final String NOTIFICATION_CHANNEL_ID_LOW = "android.car.dashcam.service.low";
     private static final String NOTIFICATION_CHANNEL_NAME = "Dashcam";
     private static IRecorderService sRecorderBinder;
     private static IStreamService sStreamBinder;
@@ -95,9 +96,7 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
     private static boolean sIsForeground = false;
     private final ReentrantLock mLock = new ReentrantLock();
     private Car mCar;
-    private Notification mNotification;
     private NotificationManager mNotificationManager;
-    private String mChannelId;
     private int mCurrentRecordingState = RecordingState.STATE_UNAVAILABLE;
     private final ServiceConnection mRecoderServiceConnection = new ServiceConnection() {
         @Override
@@ -194,16 +193,15 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
             return;
         }
 
-        mNotificationManager = getSystemService(
-                NotificationManager.class);
-
-        mNotification = new NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
+        Notification notification = new NotificationCompat
+                .Builder(getBaseContext(), NOTIFICATION_CHANNEL_ID_LOW)
                 .setSmallIcon(R.drawable.ic_camera)
                 .setContentTitle(getResources().getString(R.string.service_notification_title))
+                .setContentText(getResources().getString(R.string.service_notification_text))
                 .build();
 
-        startForeground(FOREGROUND_NOTIFICATION_ID, mNotification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+        startForeground(mNotificationId++, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
 
         sIsForeground = true;
     }
@@ -338,9 +336,6 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
     private void onRecorderInitialized() {
         initTriggerService();
 
-        boolean showNotifications = getBaseContext().getResources().getBoolean(
-                R.bool.notifications_on);
-
         // Setup notification updates.
         try {
             sRecorderBinder.addRecordingStateListener(new RecordingStateListener() {
@@ -352,43 +347,82 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
 
                     mCurrentRecordingState = state.getState();
 
-                    if (!showNotifications) return;
-
-                    // Update notification based on the state
-                    String newTitle = "Dashcam Service"; // Default title
-                    String newText = "Not recording"; // Default text
-
-                    switch (state.getState()) {
-                        case RecordingState.STATE_READY:
-                            newText = "Ready to record";
-                            break;
-                        case RecordingState.STATE_RECORDING:
-                            newTitle = "Dashcam Recording";
-                            newText = "Recording in progress...";
-                            break;
-                        case RecordingState.STATE_FINISHED:
-                            newText = "Recording finished";
-                            break;
-                        // Handle other states if needed (e.g., ERROR)
-                    }
-
-                    if (mNotificationManager != null) {
-                        // Update the notification
-                        mNotification.contentIntent = null;
-                        Notification updatedNotification = new NotificationCompat.Builder(
-                                CarDashcamService.this, mChannelId).setSmallIcon(
-                                R.drawable.ic_camera).setContentTitle(newTitle).setContentText(
-                                newText).build();
-
-                        mNotificationManager.notify(FOREGROUND_NOTIFICATION_ID,
-                                updatedNotification);
-                    }
+                    updateNotification(state);
                 }
 
             });
         } catch (RemoteException e) {
             Log.e(TAG, "Failed to register for recording status updates.", e);
         }
+    }
+
+    private void createNotificationChannel() {
+        CharSequence name = NOTIFICATION_CHANNEL_NAME;
+        String description = String.valueOf(name);
+        int importanceHigh = NotificationManager.IMPORTANCE_HIGH;
+        int importanceLow = NotificationManager.IMPORTANCE_LOW;
+
+        mNotificationManager = getSystemService(NotificationManager.class);
+
+        //High importance channel for recording.
+        NotificationChannel channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID_HIGH, name,
+                importanceHigh);
+        channel.setDescription(description);
+        mNotificationManager.createNotificationChannel(channel);
+
+        //Low importance channel for status.
+        channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID_LOW, name,
+                importanceLow);
+        channel.setDescription(description);
+        mNotificationManager.createNotificationChannel(channel);
+    }
+
+    private void updateNotification(RecordingState state) {
+
+        String newTitle = getResources().getString(R.string.default_notification_title);
+        String newText = getResources().getString(R.string.ready_notification_text);
+        String channelId = NOTIFICATION_CHANNEL_ID_LOW;
+        String category = Notification.CATEGORY_CAR_INFORMATION;
+
+        switch (state.getState()) {
+            case RecordingState.STATE_ACCESSED:
+            case RecordingState.STATE_READY:
+                break;
+            case RecordingState.STATE_RECORDING:
+                newTitle = getResources().getString(R.string.recording_notification_title);
+                newText = getResources().getString(R.string.recording_notification_text);
+                channelId = NOTIFICATION_CHANNEL_ID_HIGH;
+                category = Notification.CATEGORY_CAR_WARNING;
+                break;
+            case RecordingState.STATE_FINISHED:
+                newTitle = getResources().getString(R.string.recording_notification_title);
+                newText = getResources().getString(R.string.recording_complete_notification_text);
+                break;
+            case RecordingState.STATE_ERROR:
+            case RecordingState.STATE_UNAVAILABLE:
+                newTitle = getResources().getString(R.string.error_notification_title);
+                newText = getResources().getString(R.string.error_notification_text);
+                category = Notification.CATEGORY_CAR_WARNING;
+                break;
+        }
+
+        Notification notification = new NotificationCompat
+                .Builder(getBaseContext(), channelId)
+                .setSmallIcon(R.drawable.ic_camera)
+                .setContentTitle(newTitle)
+                .setContentText(newText)
+                .setTicker(NOTIFICATION_CHANNEL_NAME)
+                .setOngoing(state.getState() == RecordingState.STATE_RECORDING)
+                .setAutoCancel(state.getState() != RecordingState.STATE_RECORDING)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentInfo(NOTIFICATION_CHANNEL_NAME)
+                .setCategory(category)
+                .build();
+
+        //Remove all previous notifications - we only hit this method if new status.
+        mNotificationManager.cancelAll();
+
+        mNotificationManager.notify(mNotificationId++, notification);
     }
 
     @Override
@@ -405,20 +439,6 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
         intent.setComponent(ComponentName.unflattenFromString(componentName));
         List<ResolveInfo> resolveInfo = packageManager.queryIntentServices(intent, 0);
         return !resolveInfo.isEmpty();
-    }
-
-    private void createNotificationChannel() {
-        CharSequence name = NOTIFICATION_CHANNEL_NAME;
-        String description = String.valueOf(name);
-        int importance = NotificationManager.IMPORTANCE_LOW;
-
-        NotificationChannel channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID, name,
-                importance);
-        channel.setDescription(description);
-        mChannelId = channel.getId();
-        // Register the channel with the system (don't create again if it already exists)
-        NotificationManager notificationManager = getSystemService(NotificationManager.class);
-        notificationManager.createNotificationChannel(channel);
     }
 
     @Override

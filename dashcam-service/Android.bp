@@ -78,5 +78,8 @@ android_app {
 
     use_embedded_native_libs: true,
 
-    required: ["allowed_privapp_com.android.car.dashcam_service"],
+    optional_uses_libs: [
+        "androidx.window.extensions",
+        "androidx.window.sidecar",
+    ],
 }

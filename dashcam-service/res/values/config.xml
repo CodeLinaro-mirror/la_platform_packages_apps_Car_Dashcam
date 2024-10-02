@@ -22,7 +22,7 @@
 
     <!-- Service -->
     <bool name="boot_startup_enabled">false</bool>
-    <bool name="notifications_on">false</bool>
+    <bool name="notifications_on">true</bool>
 
     <!-- Sinks -->
     <bool name="native_recorder">false</bool>
