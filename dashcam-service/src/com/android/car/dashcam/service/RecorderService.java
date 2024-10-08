@@ -43,8 +43,7 @@ public class RecorderService extends IRecorderService.Stub implements ICarDashca
     public static final String TAG = RecorderService.class.getSimpleName();
 
     private final Context mContext;
-    private final RemoteCallbackList<IRecordingStateListener> mListeners =
-            new RemoteCallbackList<>();
+    private final RemoteCallbackList<IRecordingStateListener> mListeners = new RemoteCallbackList();
     RecordingOrchestrator mRecordingOrchestrator;
     Handler mWatchHandler;
 
@@ -145,12 +144,13 @@ public class RecorderService extends IRecorderService.Stub implements ICarDashca
     @Override
     public List<RecordingRequest> getActiveRecordings() {
         checkPermission();
-        return mRecordingOrchestrator.getActiveRecordings();
+        return mRecordingOrchestrator.getActiveRecordingRequests();
     }
 
     @Override
     public List<Recording> getRecordings() {
         checkPermission();
+        //TODO: grantUriPermission for each file URI in the recordings.
         return mRecordingOrchestrator.getAllRecordings();
     }
 

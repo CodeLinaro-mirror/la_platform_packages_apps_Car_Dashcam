@@ -56,7 +56,7 @@ import java.util.stream.Collectors;
 public class M3u8PlaylistWriter {
     private static final String TAG = M3u8PlaylistWriter.class.getSimpleName();
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
-    private final PrintWriter mWriter;
+    private PrintWriter mWriter;
     private final M3u8Playlist mM3u8PlayList;
     private boolean mStreamInfoWritten = false;
 
@@ -209,6 +209,23 @@ public class M3u8PlaylistWriter {
         map.put(ExtInf.KEY_REQUIRED_PATH, file.getAbsolutePath());
         Element element = new ExtInf(map);
         mM3u8PlayList.addAndWriteElement(element, mWriter);
+    }
+
+    /** Removes a segment from the specified file if present. */
+    public void removeSegment(File segmentFile, Recording recording) {
+        try {
+            mM3u8PlayList.removeSegment(segmentFile.getAbsolutePath());
+
+            File m3u8File = new File(recording.getM3u8File());
+            mWriter.close();
+
+            mWriter = new PrintWriter(new OutputStreamWriter(
+                    new FileOutputStream(m3u8File), StandardCharsets.UTF_8), true);
+
+            mM3u8PlayList.writePlaylist(mWriter);
+        } catch (IOException e) {
+            Log.e(TAG, "Error removing segment from playlist", e);
+        }
     }
 
     /** Close and flush writer */

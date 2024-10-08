@@ -20,10 +20,17 @@ package com.android.car.dashcam.config;
 public class Record {
     private String mSaveLocation;
     private String mRecorderService;
+    private int mSegmentLengthSeconds;
+    private int mMaxStorageMb;
+    private int mMaxAgeDays;
 
-    public Record(String saveLocation, String recorderService) {
+    public Record(String saveLocation, String recorderService, int segmentLengthSeconds,
+            int maxStorageMb, int maxAgeDays) {
         this.mSaveLocation = saveLocation;
         this.mRecorderService = recorderService;
+        this.mSegmentLengthSeconds = segmentLengthSeconds;
+        this.mMaxStorageMb = maxStorageMb;
+        this.mMaxAgeDays = maxAgeDays;
     }
 
     public Record() {
@@ -43,5 +50,30 @@ public class Record {
 
     public void setRecorderService(String recorderService) {
         this.mRecorderService = recorderService;
+    }
+
+    // Getters and setters for the new attributes
+    public int getSegmentLengthSeconds() {
+        return mSegmentLengthSeconds;
+    }
+
+    public void setSegmentLengthSeconds(int segmentLengthSeconds) {
+        this.mSegmentLengthSeconds = segmentLengthSeconds;
+    }
+
+    public int getMaxStorageMb() {
+        return mMaxStorageMb;
+    }
+
+    public void setMaxStorageMb(int maxStorageMb) {
+        this.mMaxStorageMb = maxStorageMb;
+    }
+
+    public int getMaxAgeDays() {
+        return mMaxAgeDays;
+    }
+
+    public void setMaxAgeDays(int maxAgeDays) {
+        this.mMaxAgeDays = maxAgeDays;
     }
 }

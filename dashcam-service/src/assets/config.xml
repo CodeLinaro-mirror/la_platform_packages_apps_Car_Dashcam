@@ -43,11 +43,13 @@
             type="REAR_PASSENGERSVIEW"
             value="10000" />
     </preroll>
-    <!-- Custom recording Service: recorder="com.oem.car.Recorder" -->
-    <!-- TODO Add Segment length, max storage, time to live, cooldown from a sensor trigger-->
     <record
         save_location="/storage/emulated/10/Recordings/dashcam"
-        recorder_service="" />
+        recorder_service=""
+        segment_length="5"
+        max_storage="500"
+        max_age="7"
+    />
     <event_triggers>
         <event_trigger
             name="SPEED"
@@ -58,7 +60,8 @@
             sensor_type="VHAL"
             sensor_value_type="FLOAT"
             threshold_type="PEAK"
-            threshold_value="15.0" />
+            threshold_value="15.0"
+            trigger_cooldown="10000"/>
         <event_trigger
             name="AEB"
             camera="REARVIEW, FRONTVIEW"
@@ -68,7 +71,8 @@
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
-            threshold_value="2" />
+            threshold_value="2"
+            trigger_cooldown="10000"/>
         <event_trigger
             name="COLLISION"
             camera="FRONTVIEW, LEFTVIEW, RIGHTVIEW, REARVIEW"
@@ -78,7 +82,8 @@
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
-            threshold_value="2" />
+            threshold_value="2"
+            trigger_cooldown="10000"/>
         <event_trigger
             name="BLINDSPOT_LEFT"
             camera="LEFTVIEW, REARVIEW"
@@ -88,7 +93,8 @@
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
-            threshold_value="2" />
+            threshold_value="2"
+            trigger_cooldown="10000"/>
         <event_trigger
             name="BLINDSPOT_RIGHT"
             camera="RIGHTVIEW, REARVIEW"

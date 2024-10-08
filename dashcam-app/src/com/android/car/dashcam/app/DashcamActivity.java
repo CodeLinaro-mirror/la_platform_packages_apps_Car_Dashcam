@@ -17,7 +17,10 @@
 package com.android.car.dashcam.app;
 
 import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -26,9 +29,11 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.android.car.dashcam.CarDashcamManager;
+import com.android.car.dashcam.ICarDashcamManager;
 import com.android.car.dashcam.app.controllers.PreviewController;
 import com.android.car.dashcam.app.controllers.RecordingsController;
 import com.android.car.dashcam.app.controllers.SettingsController;
@@ -43,13 +48,16 @@ import com.android.car.ui.toolbar.ToolbarController;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Activity for dashcam app */
 public class DashcamActivity extends AppCompatActivity {
     private static final String TAG = DashcamActivity.class.getSimpleName();
+
     private static final int STORAGE_PERMISSIONS_CODE = 1;
+    public static final int SHARE_REQUEST_CODE = 1;
     private CarDashcamManager mDashcamManager;
     private DashcamViewModel mDashcamViewModel;
     private PreviewController mPreviewController;
@@ -134,7 +142,7 @@ public class DashcamActivity extends AppCompatActivity {
                 DashcamViewModel.class);
         View container = findViewById(R.id.content_container);
         mSettingsController = new SettingsController(container, mDashcamViewModel);
-        mRecordingsController = new RecordingsController(container, mDashcamViewModel);
+        mRecordingsController = new RecordingsController(this, container, mDashcamViewModel);
         mPreviewController = new PreviewController(container, mDashcamViewModel);
         mSnapshotController = new SnapshotController(container, mDashcamViewModel);
 
@@ -160,6 +168,26 @@ public class DashcamActivity extends AppCompatActivity {
         }
     }
 
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SHARE_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
+            if (data != null && data.getComponent() != null) {
+                String receivingPackageName = data.getComponent().getPackageName();
+                for (ICarDashcamManager.SharableRecording recording :
+                        mDashcamViewModel.getSharableRecordings()) {
+                    Uri videoUri = FileProvider.getUriForFile(this,
+                            "com.android.car.dashcam.app.fileprovider",
+                            new File(recording.videoFilePath));
+
+                    // Grant URI permission for the video file
+                    grantUriPermission(receivingPackageName, videoUri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                }
+            }
+        }
+    }
 
     @Override
     public void onDestroy() {

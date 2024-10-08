@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:padding="16dp">
@@ -64,4 +65,12 @@
         app:layout_constraintStart_toStartOf="@id/car_image_view"
         app:layout_constraintEnd_toEndOf="@id/car_image_view"
         app:layout_constraintTop_toBottomOf="@id/car_image_view" />
+
+    <Button
+        android:id="@+id/button_share"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/share"
+        tools:layout_editor_absoluteX="46dp"
+        tools:layout_editor_absoluteY="197dp" />
 </androidx.constraintlayout.widget.ConstraintLayout>

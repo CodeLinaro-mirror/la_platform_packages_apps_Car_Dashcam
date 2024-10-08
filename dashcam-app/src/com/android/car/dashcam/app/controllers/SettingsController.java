@@ -23,9 +23,7 @@ import static com.android.car.dashcam.recording.RecordingState.STATE_READY;
 import static com.android.car.dashcam.recording.RecordingState.STATE_RECORDING;
 import static com.android.car.dashcam.recording.RecordingState.STATE_UNAVAILABLE;
 
-import android.app.ActivityManager;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -66,7 +64,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 /** Controller for settings UI */
 public class SettingsController extends Controller {
@@ -74,9 +71,7 @@ public class SettingsController extends Controller {
     private static final String TAG = SettingsController.class.getSimpleName();
     Map<CameraDescription, Button> mCameraToButtonMap = new HashMap<>();
     private Spinner mCameraPicker;
-    private Spinner mCameraCount;
     private SpinnerAdapter mCameraSpinnerAdapter;
-    private SpinnerAdapter mCameraCountSpinnerAdapter;
 
     public SettingsController(View view, DashcamViewModel mDashcamViewModel) {
         super(view, view.findViewById(R.id.settings_view), mDashcamViewModel);
@@ -87,18 +82,16 @@ public class SettingsController extends Controller {
                     mDashcamViewModel.fetchRecordings();
                 }));
 
-        view.findViewById(R.id.restart_EVS_button).setOnClickListener(v -> {
-            ActivityManager am = (ActivityManager) view.getContext().getSystemService(
-                    Context.ACTIVITY_SERVICE);
-            for (ActivityManager.RunningAppProcessInfo processInfo : am.getRunningAppProcesses()) {
-                if (processInfo.processName.startsWith("ais_server")) {
-                    android.os.Process.killProcess(processInfo.pid);
-                }
-            }
-        });
-
         view.findViewById(R.id.delete_all_button).setOnClickListener(v -> {
             mDashcamViewModel.fetchRecordings();
+            List<Recording> recordings = mDashcamViewModel.getRecordings().getValue();
+            if (recordings == null || recordings.isEmpty()) {
+                Toast.makeText(mContainer.getContext(), "No recordings found.",
+                        Toast.LENGTH_SHORT).show();
+                Log.w(TAG, "No recordings found.");
+                return;
+            }
+
             for (Recording recordingMetaData :
                     mDashcamViewModel.getRecordings().getValue()) {
                 mDashcamViewModel.deleteRecording(recordingMetaData);
@@ -144,24 +137,6 @@ public class SettingsController extends Controller {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 mDashcamViewModel.setCurrentCamera(cameras.get(position));
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-            }
-        });
-
-        // Cameras to show
-        List<String> cameraNumbers = IntStream.rangeClosed(1, cameras.size()).mapToObj(
-                String::valueOf).collect(Collectors.toList());
-        mCameraCount = mContent.findViewById(R.id.cameras_to_show_picker);
-        mCameraCountSpinnerAdapter = new CameraSpinnerAdapter(mContent.getContext(), cameraNumbers);
-        mCameraCount.setAdapter(mCameraCountSpinnerAdapter);
-        mCameraCount.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                mDashcamViewModel.setCameraToShowCount(
-                        Integer.parseInt(cameraNumbers.get(position)));
             }
 
             @Override
@@ -251,17 +226,19 @@ public class SettingsController extends Controller {
                 message = "Ready to record";
                 break;
             case STATE_RECORDING:
+                String trigger = state.getTrigger() == null
+                        ? "Manual"
+                        : state.getTrigger().getDescription();
                 message = String.format(Locale.getDefault(),
                         "Recording %s on camera %s in progress. SessionId: %d GroupId %d",
-                        state.getTrigger().getDescription(),
+                        trigger,
                         camera.getName(),
                         state.getSessionId(),
                         state.getGroupId());
                 break;
             case STATE_FINISHED:
                 message = String.format(Locale.getDefault(),
-                        "Recording %s on camera %s is finished. SessionId: %d GroupId %d",
-                        state.getTrigger().getDescription(),
+                        "Recording camera %s is finished. SessionId: %d GroupId %d",
                         camera.getName(),
                         state.getSessionId(),
                         state.getGroupId());

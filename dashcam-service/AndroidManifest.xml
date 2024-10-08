@@ -16,8 +16,9 @@
   -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-        xmlns:tools="http://schemas.android.com/tools"
-        package="com.android.car.dashcam.service">
+        package="com.android.car.dashcam.service"
+        android:versionCode="1"
+        android:versionName="0.0.1">
 
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
 

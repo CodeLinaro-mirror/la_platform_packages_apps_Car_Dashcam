@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Represents a recording session, including both active recording state and persistent metadata.
@@ -41,7 +42,7 @@ public final class Recording implements Parcelable {
     private long mStartTime;
     private long mEndTime;
     private TriggerDesc mTrigger;
-    private final List<File> mActiveSegments;
+    private final List<String> mActiveSegments;
     private transient M3u8PlaylistWriter mPlaylistWriter;
     private RecordingLength mRecordingLength;
 
@@ -60,7 +61,8 @@ public final class Recording implements Parcelable {
             long timeStamp, String resolution, long segmentLengthMs,
             RecordingLength recordingLength, String videoCodec,
             int videoBitrate, @Nullable TriggerDesc triggerDesc,
-            @Nullable Location location, long sessionId, long groupId) {
+            @Nullable Location location, long sessionId, long groupId,
+            @Nullable List<String> segments) {
         this.mSensorId = sensorId;
         this.mThumbnailUri = thumbnailUri;
         this.mM3u8File = m3u8File;
@@ -75,7 +77,7 @@ public final class Recording implements Parcelable {
         this.mSessionId = sessionId;
         this.mGroupId = groupId;
         this.mStartTime = System.currentTimeMillis();
-        this.mActiveSegments = new ArrayList<>();
+        this.mActiveSegments = segments == null ? new ArrayList<>() : segments;
         this.mEndTime = -1L;
     }
 
@@ -85,7 +87,8 @@ public final class Recording implements Parcelable {
         mStartTime = in.readLong();
         mEndTime = in.readLong();
         mTrigger = in.readParcelable(TriggerDesc.class.getClassLoader(), TriggerDesc.class);
-        mActiveSegments = in.readArrayList(File.class.getClassLoader(), File.class);
+        mActiveSegments =  new ArrayList<>();
+        in.readStringList(mActiveSegments);
         mRecordingLength = in.readParcelable(RecordingLength.class.getClassLoader(),
                 RecordingLength.class);
         mSensorId = in.readInt();
@@ -123,7 +126,7 @@ public final class Recording implements Parcelable {
         dest.writeLong(mStartTime);
         dest.writeLong(mEndTime);
         dest.writeParcelable(mTrigger, flags);
-        dest.writeList(mActiveSegments);
+        dest.writeStringList(mActiveSegments);
         dest.writeParcelable(mRecordingLength, flags);
         dest.writeInt(mSensorId);
         dest.writeString(mM3u8File);
@@ -138,12 +141,6 @@ public final class Recording implements Parcelable {
 
     public boolean isActive() {
         return getEndTime() == -1;
-    }
-
-    /** Adds a file segment to the list of file segments */
-    public void addSegment(File segmentFile) throws IOException {
-        mActiveSegments.add(segmentFile);
-        mPlaylistWriter.addSegment(segmentFile, this);
     }
 
     /** Ends the recording session by setting the end time and cleaning up resources */
@@ -184,8 +181,20 @@ public final class Recording implements Parcelable {
         return mTrigger;
     }
 
-    public List<File> getActiveSegments() {
+    public List<String> getActiveSegments() {
         return mActiveSegments;
+    }
+
+    /** Adds a file segment to the list of file segments */
+    public void addSegment(File segmentFile) throws IOException {
+        mActiveSegments.add(segmentFile.toString());
+        mPlaylistWriter.addSegment(segmentFile, this);
+    }
+
+    /** Adds a file segment to the list of file segments */
+    public void removeSegment(File segmentFile) throws IOException {
+        mActiveSegments.remove(segmentFile.toString());
+        mPlaylistWriter.removeSegment(segmentFile, this);
     }
 
     public void setPlaylistWriter(M3u8PlaylistWriter m3u8PlaylistWriter) {
@@ -249,6 +258,21 @@ public final class Recording implements Parcelable {
 
     public Location getLocation() {
         return mLocation;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        Recording recording = (Recording) o;
+        return mSessionId == recording.mSessionId
+                && mGroupId == recording.mGroupId
+                && mSensorId == recording.mSensorId;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(mSessionId, mGroupId, mSensorId);
     }
 
     @Override

@@ -23,7 +23,7 @@ android {
         minSdkVersion gradle.ext.aaosTargetSDK
         targetSdkVersion gradle.ext.aaosTargetSDK
         versionCode 1
-        versionName "1.0"
+        versionName "0.0.1"
         ndkVersion '26.3.11579264'
     }
 

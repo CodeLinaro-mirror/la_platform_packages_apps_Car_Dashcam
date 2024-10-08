@@ -55,7 +55,8 @@ public interface ICarDashcamManager {
     @IntDef(value = {ERROR_DISCONNECTED,
             ERROR_INVALID_PARAMETERS,
             ERROR_REMOTE_ERROR})
-    @interface ManagerError {}
+    @interface ManagerError {
+    }
 
     /**
      * Creates a stream ID to be used with future stream API calls.
@@ -70,6 +71,7 @@ public interface ICarDashcamManager {
 
     /**
      * Returns a list of supporterd {@link CameraDescription}s.
+     *
      * @return List of supported cameras.
      */
     List<CameraDescription> getSupportedCameras();
@@ -251,6 +253,7 @@ public interface ICarDashcamManager {
 
     /**
      * Creates sessionID.
+     *
      * @return generated sessionID mapped to calling component.
      */
     long createTriggerSessionId();
@@ -267,7 +270,7 @@ public interface ICarDashcamManager {
      * Adds {@link TriggerDesc} trigger. Maps trigger to sessionId.
      *
      * @param triggerDesc trigger to add
-     * @param sessionId sessionID generated in {@link ICarDashcamManager#createTriggerSessionId()}
+     * @param sessionId   sessionID generated in {@link ICarDashcamManager#createTriggerSessionId()}
      * @return Error status {@link ManagerError}
      */
     int addTrigger(TriggerDesc triggerDesc, int sessionId);
@@ -277,8 +280,31 @@ public interface ICarDashcamManager {
      * {@link ICarDashcamManager#addTrigger(TriggerDesc, int)}
      *
      * @param triggerDesc trigger to remove
-     * @param sessionId sessionID generated in {@link ICarDashcamManager#createTriggerSessionId()}
+     * @param sessionId   sessionID generated in {@link ICarDashcamManager#createTriggerSessionId()}
      * @return Error status {@link ManagerError}
      */
     int removeTrigger(TriggerDesc triggerDesc, long sessionId);
+
+    class SharableRecording {
+        public String videoFilePath;
+        public String metadataJson;
+
+        public SharableRecording(String videoFilePath, String metadataJson) {
+            this.videoFilePath = videoFilePath;
+            this.metadataJson = metadataJson;
+        }
+    }
+
+    /** Callback for {@link ICarDashcamManager#generateSharableRecordings} */
+    interface RecordingsReadyCallback {
+        /** Callback when segments have been combined and m3u8 converted to json */
+        void onRecordingsReady(List<SharableRecording> sharableRecordings);
+    }
+
+    /**
+     * Fetches sharable recordings - A recording with the segments combined and a human readable
+     * metadata file.
+     */
+    void generateSharableRecordings(List<Recording> recording,
+            RecordingsReadyCallback recordingReadyCallback);
 }

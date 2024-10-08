@@ -19,8 +19,6 @@ package com.android.car.dashcam.sink.data;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import com.android.car.dashcam.config.EventTrigger;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,38 +37,6 @@ public class TriggerDesc implements Parcelable {
     private final String mThresholdExtra;
     private final long mRecordingLength;
     private final int mTriggerCooldown;
-
-    public TriggerDesc(EventTrigger configTrigger) {
-        this.mRecordingSensorNames = configTrigger.getCameraNames();
-        this.mMonitoringSensorType = configTrigger.getSensorType().name();
-        this.mMonitoringSensorValueType = configTrigger.getSensorValueType().name();
-        this.mThresholdType = configTrigger.getThresholdType().name();
-        this.mRecordingLength = configTrigger.getRecordingLength();
-        this.mTriggerName = configTrigger.getName();
-        this.mDescription = configTrigger.getDescription();
-        this.mMonitoringSensorId = configTrigger.getPropertyID();
-        this.mThresholdValue = configTrigger.getThresholdValue();
-        this.mThresholdExtra = configTrigger.getThresholdExtra();
-        this.mTriggerCooldown = configTrigger.getTriggerCooldown();
-    }
-
-    public TriggerDesc(String name, String description, List<String> cameraNames,
-            EventTrigger.SensorType sensorType,
-            EventTrigger.SensorValueType monitoringSensorValueType,
-            int monitoringSensorId, EventTrigger.ThresholdType thresholdType, String thresholdValue,
-            String thresholdExtra, long recordingLength, int triggerCooldown) {
-        this.mTriggerName = name;
-        this.mDescription = description;
-        this.mRecordingSensorNames = cameraNames;
-        this.mMonitoringSensorType = sensorType.name();
-        this.mMonitoringSensorValueType = monitoringSensorValueType.name();
-        this.mMonitoringSensorId = monitoringSensorId;
-        this.mThresholdType = thresholdType.name();
-        this.mThresholdValue = thresholdValue;
-        this.mThresholdExtra = thresholdExtra;
-        this.mRecordingLength = recordingLength;
-        this.mTriggerCooldown = triggerCooldown;
-    }
 
     public TriggerDesc(String mName, String description, List<String> cameraNames,
             String mSensorType, String mSensorValueType, int monitoringSensorId,
@@ -135,8 +101,8 @@ public class TriggerDesc implements Parcelable {
     /** Creates a manual trigger - i.e. a trigger that is triggered by user interaction */
     public static TriggerDesc createManualTrigger(List<String> cameraNames) {
         return new TriggerDesc("Manual", "Indefinite manual Recording", cameraNames,
-                EventTrigger.SensorType.MANUAL.name(), EventTrigger.SensorValueType.BOOLEAN.name(),
-                NO_SENSOR, EventTrigger.ThresholdType.EQUALS.name(), "true", "", 10_000, 10_000);
+                "MANUAL", "BOOLEAN",
+                NO_SENSOR, "EQUALS", "true", "", 10_000, 10_000);
     }
 
     @Override

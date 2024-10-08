@@ -16,7 +16,9 @@
   -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.android.car.dashcam.manager">
+    package="com.android.car.dashcam.manager"
+    android:versionCode="1"
+    android:versionName="0.0.1">
 
     <uses-permission android:name="android.car.permission.USE_DASHCAM_RECORDER" />
     <uses-permission android:name="android.car.permission.USE_DASHCAM_STREAM" />

@@ -84,6 +84,7 @@ public class PreviewController extends Controller {
         mSurfaceFrame = mContent.findViewById(R.id.preview_container);
 
         mRenderingModeSwitch = mContent.findViewById(R.id.rendering_mode_switch);
+        mRenderingModeSwitch.setVisibility(View.GONE);
         mRenderingModeSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             mDashcamViewModel.setUseLocalRendering(isChecked);
             if (mContent.getVisibility() == View.VISIBLE) {

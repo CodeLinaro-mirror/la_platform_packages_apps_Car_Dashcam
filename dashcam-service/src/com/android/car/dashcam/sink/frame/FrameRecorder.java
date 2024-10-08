@@ -152,7 +152,8 @@ public class FrameRecorder implements IFrameRecorder {
                 mMuxer.start();
 
                 if (prevMuxer != null) {
-                    prevMuxer.release();
+                    prevMuxer.stop(); // Stop the previous muxer
+                    prevMuxer.release(); // Release the previous muxer
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Error handling output format change", e);

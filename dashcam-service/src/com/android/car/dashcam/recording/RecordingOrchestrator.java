@@ -32,6 +32,7 @@ import android.util.Log;
 import com.android.car.dashcam.config.Config;
 import com.android.car.dashcam.config.ConfigReader;
 import com.android.car.dashcam.config.Preroll;
+import com.android.car.dashcam.config.Record;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistWriter;
 import com.android.car.dashcam.service.IStreamService;
@@ -54,6 +55,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -75,12 +77,10 @@ public class RecordingOrchestrator {
     private static final String TAG = RecordingOrchestrator.class.getSimpleName();
     private static final int PREROLL_SESSION = 0;
     private static final long PREROLL_GROUP = 0;
-    // TODO(): Grab from Config
-    private static final long SEGMENT_LENGTH_MS = 5_000;
-    // TODO(): Grab from Config
-    private static final long MAX_STORAGE_USAGE_BYTES = 500 * 1024 * 1024; // 500 MB
-    // TODO(): Grab from Config
-    private static final long FILE_AGE_THRESHOLD_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+    private long mSegmentLengthSec = 5_000; // 5 seconds
+    private long mMaxStorageUsageBytes = 500 * 1024 * 1024; // 500 MB
+    private long mCurrentStorageUsageBytes = 0;
+    private long mFileAgeThresholdMs = 7 * 24 * 60 * 60 * 1000; // 7 days
     private static final Long DEFAULT_PREROLL = 15_000L;
     private static final int LOOP_WHAT = 80085;
     //How many times can the recorder die before we consider it in a bad state.
@@ -125,19 +125,14 @@ public class RecordingOrchestrator {
         ht.start();
         mHandler = new Handler(ht.getLooper());
 
-        mHandler.post(this::cleanupOldRecordings);
-        mHandler.post(this::cleanupOrphanedMP4Files);
+        mHandler.post(this::pruneRecordings);
+        mHandler.post(this::pruneOrphanedMP4Files);
         mHandler.post(this::init);
     }
 
     private void init() {
-
         //Check if we have external to write to.
         boolean hasExternal = ExternalStorageUtils.canWriteToExternal(mContext);
-        if (!hasExternal) {
-            Log.e(TAG, "No external storage available, can't record!!!");
-            return;
-        }
 
         // Create initial recording state.
         RecordingState initialState = new RecordingState(PREROLL_SESSION, PREROLL_GROUP,
@@ -147,14 +142,39 @@ public class RecordingOrchestrator {
             mRecordingStateListener.onStateUpdate(initialState);
         }
 
-        buildSupportedCameras();
+        if (!hasExternal) {
+            Log.e(TAG, "No external storage available, can't record!!!");
+            return;
+        }
 
-        createPrerolls();
+        mCurrentStorageUsageBytes = calculateStorageUsage();
+        buildSupportedCameras();
+        Config config = loadConfig();
+        setDefaults(config);
+        createPrerolls(config.getPreroll());
         buildStates();
         buildSinks();
 
         // Start main loop for updating segment files and m3u8 and recordings.
-        mHandler.postDelayed(this::onNewSegments, LOOP_WHAT, SEGMENT_LENGTH_MS);
+        mHandler.postDelayed(this::onNewSegments, LOOP_WHAT, mSegmentLengthSec);
+    }
+
+    private void setDefaults(Config config) {
+        Record recordConfig = config.getRecord();
+        mFileAgeThresholdMs = recordConfig.getMaxAgeDays() * 24L * 60 * 60 * 1000; //Days to ms
+        mSegmentLengthSec = recordConfig.getSegmentLengthSeconds() * 1000L; //seconds to ms
+        mMaxStorageUsageBytes = recordConfig.getMaxStorageMb() * 1024L * 1024L; // mb to bytes
+    }
+
+    private Config loadConfig() {
+        Config config = ConfigReader.readConfig(mContext);
+
+        if (config == null) {
+            Log.w(TAG, "No configuration found ");
+            return null;
+        }
+
+        return ConfigReader.readConfig(mContext);
     }
 
     private void buildSupportedCameras() {
@@ -169,15 +189,7 @@ public class RecordingOrchestrator {
         }
     }
 
-    private void createPrerolls() {
-        Config config = ConfigReader.readConfig(mContext);
-
-        if (config == null) {
-            Log.w(TAG, "No configuration found ");
-            return;
-        }
-
-        Preroll prerollConfig = ConfigReader.readConfig(mContext).getPreroll();
+    private void createPrerolls(Preroll prerollConfig) {
 
         if (prerollConfig == null) {
             Log.w(TAG, "No preroll configuration found in config");
@@ -259,15 +271,15 @@ public class RecordingOrchestrator {
         return new Recording(camera.getSensorId(), null, null,
                 ZonedDateTime.now().toInstant().toEpochMilli(),
                 String.format(Locale.getDefault(), "%d:%d", camera.getResolution()[0],
-                        camera.getResolution()[1]), SEGMENT_LENGTH_MS,
+                        camera.getResolution()[1]), mSegmentLengthSec,
                 request.getRecordingLength(), "video/avc", 6_000_000,
                 request.getTrigger(), request.getLocation(),
-                request.getSessionId(), getActiveGroupIdOrGenerate());
+                request.getSessionId(), getActiveGroupIdOrGenerate(), new ArrayList<>());
     }
 
     private RecordingState createInitialRecordingState(CameraDescription camera) {
         return new RecordingState(PREROLL_SESSION, PREROLL_GROUP, camera.getSensorId(),
-                SEGMENT_LENGTH_MS, null, STATE_READY);
+                mSegmentLengthSec, null, STATE_READY);
     }
 
     /** Main recording loop. */
@@ -278,7 +290,11 @@ public class RecordingOrchestrator {
                 onNewSegment(camera);
             }
         }
-        mHandler.postDelayed(this::onNewSegments, LOOP_WHAT, SEGMENT_LENGTH_MS);
+
+        //Cleanup files
+        pruneRecordings();
+
+        mHandler.postDelayed(this::onNewSegments, LOOP_WHAT, mSegmentLengthSec);
     }
 
     /** Returns true if the sink is present and running, otherwise returns false and rebuilds */
@@ -329,6 +345,11 @@ public class RecordingOrchestrator {
             return;
         }
 
+        // Check storage usage before adding a new segment.
+        if (mCurrentStorageUsageBytes >= mMaxStorageUsageBytes) {
+            deleteOldestRecordings();
+        }
+
         // Have recorder swap which file it's recording to.
         recorder.updateFile(file);
 
@@ -339,16 +360,22 @@ public class RecordingOrchestrator {
 
             // Update the recording length, we add until there are no active recordings for camera.
             recordingState.setCurrRecordingLength(recordingState.getCurrRecordingLength()
-                    + SEGMENT_LENGTH_MS);
+                    + mSegmentLengthSec);
 
             for (Recording activeRecording : activeRecordings) {
                 if (activeRecording.isActive()) {
                     boolean isRecordingComplete = checkRecordingComplete(activeRecording);
 
+                    if (mCurrentStorageUsageBytes >= mMaxStorageUsageBytes) {
+                        //We are still oversize after deleteOldestRecordings above, which must
+                        // mean we are in a very large recording and we need to drop early segments
+                        deleteOldestSegments(activeRecording);
+                    }
+
                     try {
-                        //We are in a recording, we add new segments
-                        addFileToM3U8(file, activeRecording);
-                        activeRecording.getActiveSegments().add(file);
+                        //We are in a recording, we add new segments to active recording, which
+                        // also write to m3u8.
+                        activeRecording.addSegment(file);
                     } catch (IOException e) {
                         Log.e(TAG, "Failed to add new segment to m3u8 playlist: " + e);
                         notifyRecordingState(recordingState, STATE_ERROR);
@@ -369,7 +396,7 @@ public class RecordingOrchestrator {
                     it -> new LinkedList<>());
             Objects.requireNonNull(queueFiles);
 
-            long queueDuration = queueFiles.size() * SEGMENT_LENGTH_MS;
+            long queueDuration = queueFiles.size() * mSegmentLengthSec;
             long prerollDuration = mCameraToPreroll.computeIfAbsent(camera,  it -> DEFAULT_PREROLL);
             //Clean up pre roll queue
             while (queueDuration > prerollDuration) {
@@ -386,7 +413,7 @@ public class RecordingOrchestrator {
                     // We gotta crash otherwise on disk buffer will fill up storage.
                     throw new RuntimeException(e);
                 }
-                queueDuration = queueFiles.size() * SEGMENT_LENGTH_MS;
+                queueDuration = queueFiles.size() * mSegmentLengthSec;
             }
 
             //Add current file we are recording to the queue list.
@@ -395,6 +422,9 @@ public class RecordingOrchestrator {
             //Notify we are ready for new recordings.
             notifyRecordingState(recordingState, STATE_READY);
         }
+
+        // Update current storage usage
+        mCurrentStorageUsageBytes += file.length();
     }
 
     private void completeRecording(CameraDescription camera, Recording recording) {
@@ -610,7 +640,7 @@ public class RecordingOrchestrator {
         return null;
     }
 
-    public List<RecordingRequest> getActiveRecordings() {
+    public List<RecordingRequest> getActiveRecordingRequests() {
         return List.copyOf(mRecordingToRequestsMap.values());
     }
 
@@ -640,10 +670,70 @@ public class RecordingOrchestrator {
                 .orElse(PREROLL_GROUP);
     }
 
+    private boolean isRecordingActive(Recording recording) {
+        for (List<Recording> recordings : mCameraToActiveRecordingsMap.values()) {
+            for (Recording activeRecording : recordings) {
+                if (activeRecording.equals(recording) && activeRecording.isActive()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private boolean hasActiveRecording(CameraDescription camera) {
         return mCameraToActiveRecordingsMap.computeIfAbsent(camera,
                         it ->Collections.emptyList()).stream()
                 .anyMatch(Recording::isActive);
+    }
+
+    private long calculateStorageUsage() {
+        File storageDirectory = getExternalFileLocation();
+        if (storageDirectory == null
+                || !storageDirectory.exists()
+                || !storageDirectory.isDirectory()) {
+            Log.w(TAG, "Storage directory not available or not a directory.");
+            return 0;
+        }
+
+        File[] files = storageDirectory.listFiles();
+        if (files == null) {
+            return 0; // No files to calculate size for
+        }
+
+        long totalSize = 0;
+        for (File file : files) {
+            if (file.isFile()) {
+                totalSize += file.length();
+            }
+        }
+        return totalSize;
+    }
+
+    private long calculateRecordingSize(Recording recording) {
+        long size = 0;
+        try {
+            File m3u8File = new File(recording.getM3u8File());
+            List<String> segmentFilePaths = M3u8PlaylistReader.parsePlaylistToFiles(m3u8File);
+            for (String segmentFilePath : segmentFilePaths) {
+                File segmentFile = new File(segmentFilePath);
+                if (segmentFile.exists()) {
+                    size += segmentFile.length();
+                }
+            }
+            if (m3u8File.exists()) {
+                size += m3u8File.length();
+            }
+            if (recording.getThumbnailUri() != null) {
+                File thumbnailFile = new File(recording.getThumbnailUri());
+                if (thumbnailFile.exists()) {
+                    size += thumbnailFile.length();
+                }
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "Error calculating recording size: " + e.getMessage());
+        }
+        return size;
     }
 
     /** Retrieves a list of all M3U8 playlist files from the external video storage directory. */
@@ -661,8 +751,8 @@ public class RecordingOrchestrator {
 
         if (files != null) {
             list.addAll(Arrays.stream(files)
-                    .map(File::getAbsolutePath)
-                    .map(M3u8PlaylistReader::extractRecordingMetadata).filter(Objects::nonNull)
+                    .map(M3u8PlaylistReader::extractRecordingMetadata)
+                    .filter(Objects::nonNull)
                     .collect(Collectors.toList()));
         }
 
@@ -673,6 +763,11 @@ public class RecordingOrchestrator {
     public boolean deleteRecording(Recording recordingMetaData) {
         if (recordingMetaData == null) {
             Log.e(TAG, "Invalid recording metadata for deletion.");
+            return false;
+        }
+
+        if (isRecordingActive(recordingMetaData)) {
+            Log.w(TAG, "Cannot delete an active recording.");
             return false;
         }
 
@@ -715,7 +810,43 @@ public class RecordingOrchestrator {
         return true;
     }
 
-    private void cleanupOldRecordings() {
+    private void deleteOldestRecordings() {
+        List<Recording> recordings = getAllRecordings();
+        // Sort recordings by start time in ascending order (oldest first)
+        recordings.sort(Comparator.comparingLong(Recording::getStartTime)); // Use List.sort()
+
+        for (Recording recording : recordings) {
+            if (deleteRecording(recording)) {
+                // Update current storage usage
+                mCurrentStorageUsageBytes -= calculateRecordingSize(recording);
+                if (mCurrentStorageUsageBytes < mMaxStorageUsageBytes) {
+                    break; // Stop deleting if the limit is no longer exceeded
+                }
+            }
+        }
+    }
+
+    private void deleteOldestSegments(Recording recording) {
+        List<String> segments = recording.getActiveSegments();
+
+        for (String segment : segments) {
+            File segmentFile = new File(segment);
+            if (segmentFile.delete()) {
+                mCurrentStorageUsageBytes -= segmentFile.length();
+                if (mCurrentStorageUsageBytes < mMaxStorageUsageBytes) {
+                    break;
+                }
+
+                try {
+                    recording.removeSegment(segmentFile);
+                } catch (IOException e) {
+                    Log.e(TAG, "Failed to remove segment from playlist");
+                }
+            }
+        }
+    }
+
+    private void pruneRecordings() {
         File storageDirectory = getExternalFileLocation();
         if (storageDirectory == null || !storageDirectory.exists()
                 || !storageDirectory.isDirectory()) {
@@ -728,24 +859,32 @@ public class RecordingOrchestrator {
             return; // No files to clean up
         }
 
-        long totalSize = 0;
         long currentTime = System.currentTimeMillis();
+        long totalSize = 0;
 
         for (File file : files) {
-            if (file.isFile()) {
-                totalSize += file.length(); // Calculate total storage used
 
-                if (totalSize > MAX_STORAGE_USAGE_BYTES) {
-                    Log.v(TAG, "Deleting file to free up space: " + file.getName());
-                    if (!file.delete()) {
+            if (file.isFile()) {
+                totalSize += file.length();
+
+                // Check age:
+                if (currentTime - file.lastModified() > mFileAgeThresholdMs) {
+                    Log.v(TAG, "Deleting old file: " + file.getName());
+                    if (file.delete()) {
+                        mCurrentStorageUsageBytes -= file.length();
+                        totalSize -= file.length();
+                    } else {
                         Log.w(TAG, "Failed to delete file: " + file.getName());
                     }
-                    totalSize -= file.length(); // Update total size after deletion
                 }
 
-                if (currentTime - file.lastModified() > FILE_AGE_THRESHOLD_MS) {
-                    Log.v(TAG, "Deleting old file: " + file.getName());
-                    if (!file.delete()) {
+                // Check size
+                if (totalSize > mMaxStorageUsageBytes) {
+                    Log.v(TAG, "Deleting file to free up space: " + file.getName());
+                    if (file.delete()) {
+                        mCurrentStorageUsageBytes -= file.length();
+                        totalSize -= file.length();
+                    } else {
                         Log.w(TAG, "Failed to delete file: " + file.getName());
                     }
                 }
@@ -753,7 +892,7 @@ public class RecordingOrchestrator {
         }
     }
 
-    private void cleanupOrphanedMP4Files() {
+    private void pruneOrphanedMP4Files() {
         File storageDirectory = getExternalFileLocation();
         if (!storageDirectory.exists() || !storageDirectory.isDirectory()) {
             Log.w(TAG, "Storage directory not available or not a directory.");
@@ -762,7 +901,7 @@ public class RecordingOrchestrator {
 
         File[] files = storageDirectory.listFiles((dir, name) -> name.endsWith(".mp4"));
         if (files == null) {
-            return; // No MP4 files to clean up
+            return;
         }
 
         List<Recording> recordingMetaDataList = getAllRecordings();
@@ -823,6 +962,9 @@ public class RecordingOrchestrator {
         mCameraToQueueMap.clear();
         mRecordingToRequestsMap.clear();
         mCameraToStateMap.clear();
+
+        pruneOrphanedMP4Files();
+        pruneRecordings();
     }
 
     public void setRecordingStateListener(RecordingStateListener recorderService) {
@@ -847,10 +989,6 @@ public class RecordingOrchestrator {
         metaData.setM3u8File(m3U8File.getAbsolutePath());
         metaData.setPlaylistWriter(new M3u8PlaylistWriter(m3U8File));
         metaData.getPlaylistWriter().writePreroll(metaData, prerollFiles);
-    }
-
-    private void addFileToM3U8(File file, Recording recording) throws IOException {
-        recording.getPlaylistWriter().addSegment(file, recording);
     }
 
     /**

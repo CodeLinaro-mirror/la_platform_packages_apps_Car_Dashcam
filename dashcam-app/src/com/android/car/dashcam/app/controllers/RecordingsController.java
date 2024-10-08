@@ -16,25 +16,34 @@
 
 package com.android.car.dashcam.app.controllers;
 
+import static androidx.core.app.ActivityCompat.startActivityForResult;
+
+import static com.android.car.dashcam.app.DashcamActivity.SHARE_REQUEST_CODE;
 import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_FRONTVIEW;
 import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_LEFTVIEW;
 import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_REARVIEW;
 import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_RIGHTVIEW;
 
+import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.location.Location;
+import android.net.Uri;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.android.car.dashcam.ICarDashcamManager;
 import com.android.car.dashcam.app.R;
 import com.android.car.dashcam.app.adapters.RecordingsAdapter;
 import com.android.car.dashcam.app.player.RecordingPlayer;
@@ -44,10 +53,12 @@ import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.playlist.PlaylistMetaData;
 import com.android.car.dashcam.recording.playlist.SegmentMetaData;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -57,12 +68,14 @@ import java.util.stream.Collectors;
 public class RecordingsController extends Controller {
 
     private static final String TAG = RecordingsController.class.getSimpleName();
+    private final Activity mActivity;
     private RecordingPlayer mRecordingPlayer;
     private RecyclerView mRecordingsRecyclerView;
 
-    public RecordingsController(View container, DashcamViewModel mDashcamViewModel) {
+    public RecordingsController(Activity activity, View container,
+            DashcamViewModel mDashcamViewModel) {
         super(container, container.findViewById(R.id.recordings_view), mDashcamViewModel);
-
+        this.mActivity = activity;
         mRecordingsRecyclerView = container.findViewById(R.id.recordings_rv);
         mRecordingsRecyclerView.setLayoutManager(new GridLayoutManager(container.getContext(), 3));
     }
@@ -115,6 +128,18 @@ public class RecordingsController extends Controller {
                 .filter(rec -> rec.getGroupId() == recording.getGroupId())
                 .collect(Collectors.toList());
 
+        Button shareButton = dialogView.findViewById(R.id.button_share);
+        shareButton.setOnClickListener(view -> {
+            Log.w(TAG, "Share recording pressed");
+            mDashcamViewModel.generateSharableRecordings(recordings,
+                    recordingsData -> {
+                        if (recordingsData != null && !recordingsData.isEmpty()) {
+                            shareRecording(recordingsData);
+                        } else {
+                            Log.w(TAG, "Attempting to share a null recording");
+                        }
+                    });
+        });
 
         frontThumbnail.setOnClickListener(
                 v -> handleThumbnailClick(SERVICE_TYPE_FRONTVIEW, recordings));
@@ -199,5 +224,32 @@ public class RecordingsController extends Controller {
                 playlist.getM3u8File());
         mRecordingPlayer.setOnDismissListener(dialog -> Log.d(TAG, "Video dismissed"));
         mRecordingPlayer.play();
+    }
+
+    private void shareRecording(List<ICarDashcamManager.SharableRecording> sharableRecordings) {
+        List<String> videoFilePaths = new ArrayList<>();
+        ArrayList<String> metaDataJson = new ArrayList<>();
+
+        sharableRecordings.forEach(recordingData -> {
+            videoFilePaths.add(recordingData.videoFilePath);
+            metaDataJson.add(recordingData.metadataJson);
+        });
+
+        Intent shareIntent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+        shareIntent.setType("application/octet-stream");
+
+        // Add the video file URIs
+        ArrayList<Uri> videoUris = new ArrayList<>();
+        for (String videoFilePath : videoFilePaths) {
+            Uri videoUri = FileProvider.getUriForFile(mContainer.getContext(),
+                    "com.android.car.dashcam.app.fileprovider",
+                    new File(videoFilePath));
+            videoUris.add(videoUri);
+        }
+
+        shareIntent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, videoUris);
+        shareIntent.putStringArrayListExtra(Intent.EXTRA_TEXT, metaDataJson);
+        Intent chooserIntent = Intent.createChooser(shareIntent, "Share Dashcam Recording");
+        startActivityForResult(mActivity, chooserIntent, SHARE_REQUEST_CODE, null);
     }
 }

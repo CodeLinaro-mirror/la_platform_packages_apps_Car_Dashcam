@@ -20,6 +20,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
@@ -46,7 +47,9 @@ import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.SensorFrameCallback;
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
+import com.android.car.dashcam.utils.ShareUtils;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -784,5 +787,22 @@ public final class CarDashcamManager implements ICarDashcamManager{
             Log.e(TAG, "getActiveTriggers: RemoteException");
             return ERROR_REMOTE_ERROR;
         }
+    }
+
+    @Override
+    public void generateSharableRecordings(List<Recording> recordings,
+            RecordingsReadyCallback callback) {
+        File externalStoragePublicDirectory = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_RECORDINGS);
+        List<SharableRecording> sharableRecordings = new ArrayList<>();
+        for (Recording recording : recordings) {
+            File videoFile = new File(externalStoragePublicDirectory,
+                    recording.getSessionId() + ".mp4");
+            String combinedVideoPath = ShareUtils.combineMp4Segments(mContext,
+                    recording.getM3u8File(), videoFile.getAbsolutePath());
+            String jsonTimeline = ShareUtils.convertM3u8ToJson(recording.getM3u8File());
+            sharableRecordings.add(new SharableRecording(combinedVideoPath, jsonTimeline));
+        }
+        callback.onRecordingsReady(sharableRecordings);
     }
 }

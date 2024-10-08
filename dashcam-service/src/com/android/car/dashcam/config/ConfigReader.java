@@ -121,6 +121,16 @@ public class ConfigReader {
         Record record = new Record();
         record.setSaveLocation(recordElement.getAttribute("save_location"));
         record.setRecorderService(recordElement.getAttribute("recorder_service"));
+
+        try {
+            record.setSegmentLengthSeconds(
+                    Integer.parseInt(recordElement.getAttribute("segment_length")));
+            record.setMaxStorageMb(Integer.parseInt(recordElement.getAttribute("max_storage")));
+            record.setMaxAgeDays(Integer.parseInt(recordElement.getAttribute("max_age")));
+        } catch (NumberFormatException e) {
+            Log.e(TAG, "Error parsing integer attributes for <record>", e);
+        }
+
         return record;
     }
 

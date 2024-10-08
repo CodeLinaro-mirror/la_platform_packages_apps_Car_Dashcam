@@ -25,6 +25,7 @@ import java.io.InputStream;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /** Represent an M3U8 playlist with utilities for reading a writing */
 public final class M3u8Playlist {
@@ -49,6 +50,17 @@ public final class M3u8Playlist {
     /** Adds element to playlist without writing it. */
     public void addElement(Element element) {
         mElements.add(element);
+    }
+
+    /** Remove the specified element */
+    public void removeElement(Element element) {
+        mElements.remove(element);
+    }
+
+    /** Removes the segment with the specified path */
+    public void removeSegment(String segmentFilePath) {
+        getSegments().removeIf(segment -> Objects.equals(
+                segment.getAttributes().get(ExtInf.KEY_REQUIRED_PATH), segmentFilePath));
     }
 
     /** Adds an element to playlist and writes it to PrintWriter */

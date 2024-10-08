@@ -12,6 +12,9 @@
     <!ATTLIST record
         save_location CDATA #REQUIRED
         recorder_service CDATA #REQUIRED
+        segment_length CDATA #REQUIRED
+        max_storage CDATA #REQUIRED
+        max_age CDATA #REQUIRED
         >
 
     <!ELEMENT event_triggers (event_trigger)+>

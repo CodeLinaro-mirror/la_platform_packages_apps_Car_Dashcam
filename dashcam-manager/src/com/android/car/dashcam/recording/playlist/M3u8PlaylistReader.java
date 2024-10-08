@@ -125,7 +125,7 @@ public class M3u8PlaylistReader {
      * @return A RecordingMetaData object containing the extracted metadata, or null if an error
      * occurs.
      */
-    public static Recording extractRecordingMetadata(String m3u8File) {
+    public static Recording extractRecordingMetadata(File m3u8File) {
 
         try (FileInputStream fis = new FileInputStream(m3u8File)) {
             M3u8Playlist playlist = M3u8Playlist.read(fis);
@@ -175,9 +175,11 @@ public class M3u8PlaylistReader {
             RecordingLength recordingLength = new RecordingLength(RecordingLength.DEFINITE,
                     lengthSeconds * 1000);
 
-            return new Recording(cameraType, thumbnailUri, m3u8File,
+            List<String> segments = parsePlaylistToFiles(m3u8File);
+
+            return new Recording(cameraType, thumbnailUri, m3u8File.getAbsolutePath(),
                     startTime, resolution, duration, recordingLength, encodingString, bitrate,
-                    null, location, sessionId, groupId);
+                    null, location, sessionId, groupId, segments);
 
         } catch (IOException | IllegalArgumentException e) {
             Log.e(TAG, "Error reading RecordingMetaData", e);

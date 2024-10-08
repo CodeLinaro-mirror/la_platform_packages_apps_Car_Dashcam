@@ -32,6 +32,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.android.car.dashcam.CarDashcamManager;
+import com.android.car.dashcam.ICarDashcamManager;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingLength;
 import com.android.car.dashcam.recording.RecordingRequest;
@@ -66,13 +67,12 @@ public class DashcamViewModel extends AndroidViewModel {
     private final Map<Recording, PlaylistMetaData> mRecordingMetadataMap = new HashMap<>();
     private long mSessionId = -1;
     private CameraDescription mSelectedCamera = null;
-    private int mCamerasToShowCount = 1;
-
     private long mSnapshotSessionId = ONE_SHOT_SESSION_ID;
 
     private long mSnapshotInterval = -1;
     private final MutableLiveData<Long> mSnapshotIdLiveData = new MutableLiveData<>();
     private boolean mIsLocalRendering = false;
+    private List<ICarDashcamManager.SharableRecording> mSharableRecordings;
 
     RecordingStateListener mRecordingStateListener = new RecordingStateListener() {
         @Override
@@ -117,11 +117,6 @@ public class DashcamViewModel extends AndroidViewModel {
         return mSelectedCamera;
     }
 
-    /** Set how many camera to show */
-    public void setCameraToShowCount(int camerasToShowCount) {
-        this.mCamerasToShowCount = camerasToShowCount;
-    }
-
     /** Returns a list of supported cameras */
     public List<CameraDescription> getCameras() {
         List<CameraDescription> cameras = this.mDashcamManager.getSupportedCameras();
@@ -146,6 +141,8 @@ public class DashcamViewModel extends AndroidViewModel {
 
     /** Preview with OutputSurface*/
     public void startPreview(OutputSurface outputSurface) {
+        if (mSelectedCamera == null) return;
+
         int result = this.mDashcamManager.startCameraPreview(outputSurface,
                 mSelectedCamera.getSensorId(),
                 mSessionId);
@@ -156,6 +153,8 @@ public class DashcamViewModel extends AndroidViewModel {
 
     /** Stops preview started with startPreview */
     public void stopPreview() {
+        if (mSelectedCamera == null) return;
+
         int result = this.mDashcamManager.stopCameraPreview(mSelectedCamera.getSensorId(),
                 mSessionId);
         if (result != CarDashcamManager.ERROR_NONE) {
@@ -165,6 +164,8 @@ public class DashcamViewModel extends AndroidViewModel {
 
     /** Start camera preview with a local renderer*/
     public void startPreviewLocalRenderer(Surface surface) {
+        if (mSelectedCamera == null) return;
+
         int result = mDashcamManager.startCameraPreviewLocalRenderer(surface,
                 mSelectedCamera.getSensorId(), mSessionId);
         if (result != CarDashcamManager.ERROR_NONE) {
@@ -174,6 +175,7 @@ public class DashcamViewModel extends AndroidViewModel {
 
     /** Stops preview started in startPreviewLocalRenderer */
     public void stopPreviewLocalRenderer() {
+        if (mSelectedCamera == null) return;
         int result = mDashcamManager.stopCameraPreviewLocalRenderer(mSelectedCamera.getSensorId(),
                 mSessionId);
         if (result != CarDashcamManager.ERROR_NONE) {
@@ -324,5 +326,20 @@ public class DashcamViewModel extends AndroidViewModel {
     protected void onCleared() {
         super.onCleared();
         mDashcamManager.removeRecordingStateListener(mRecordingStateListener);
+    }
+
+    public List<ICarDashcamManager.SharableRecording> getSharableRecordings() {
+        return mSharableRecordings;
+    }
+
+    public void setSharableRecordings(
+            List<ICarDashcamManager.SharableRecording> sharableRecordings) {
+        mSharableRecordings = sharableRecordings;
+    }
+
+    /** Generates sharable recordings */
+    public void generateSharableRecordings(List<Recording> recordings,
+            ICarDashcamManager.RecordingsReadyCallback recordingsReadyCallback) {
+        mDashcamManager.generateSharableRecordings(recordings, recordingsReadyCallback);
     }
 }
