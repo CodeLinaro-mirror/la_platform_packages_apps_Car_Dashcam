@@ -29,20 +29,16 @@ import android.car.Car;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.hardware.camera2.CameraManager;
 import android.os.IBinder;
-import android.os.RemoteException;
 import android.util.Log;
 
 import androidx.annotation.IntDef;
 import androidx.core.app.NotificationCompat;
 
-import com.android.car.dashcam.config.Config;
-import com.android.car.dashcam.config.ConfigReader;
 import com.android.car.dashcam.recording.RecordingOrchestrator;
 import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.recording.RecordingStateListener;
@@ -52,10 +48,12 @@ import com.android.car.dashcam.source.data.VHALSensorDataGroup;
 import com.android.car.dashcam.source.frame.Camera2SensorFrameGroup;
 import com.android.car.dashcam.source.frame.EVSSensorFrameGroup;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Facade service that binds to Stream, Recording, and Trigger services and hands off their
@@ -63,7 +61,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *
  * @hide
  */
-public final class CarDashcamService extends Service implements ICarDashcamServiceBase {
+public final class CarDashcamService extends Service {
 
     private static final String TAG = CarDashcamService.class.getSimpleName();
 
@@ -71,9 +69,9 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
     private static final String NOTIFICATION_CHANNEL_ID_HIGH = "android.car.dashcam.service.high";
     private static final String NOTIFICATION_CHANNEL_ID_LOW = "android.car.dashcam.service.low";
     private static final String NOTIFICATION_CHANNEL_NAME = "Dashcam";
-    private static IRecorderService sRecorderBinder;
-    private static IStreamService sStreamBinder;
-    private static ITriggerService sTriggerBinder;
+    private IRecorderModule mRecorderModule;
+    private IStreamModule mStreamModule;
+    private ITriggerModule mTriggerModule;
     List<SensorGroup> mFrameSensorGroups;
     List<SensorGroup> mDataSensorGroups;
 
@@ -94,44 +92,11 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
     @InitState
     private static int sInitStateCar = UN_INIT;
     private static boolean sIsForeground = false;
-    private final ReentrantLock mLock = new ReentrantLock();
     private Car mCar;
     private NotificationManager mNotificationManager;
     private int mCurrentRecordingState = RecordingState.STATE_UNAVAILABLE;
-    private final ServiceConnection mRecoderServiceConnection = new ServiceConnection() {
-        @Override
-        public void onBindingDied(ComponentName name) {
-            Log.v(TAG, "onBindingDied to Recording service");
-            ServiceConnection.super.onBindingDied(name);
-            sInitStateRecorderService = UN_INIT;
-        }
 
-        @Override
-        public void onNullBinding(ComponentName name) {
-            Log.v(TAG, "onNullBinding to Recording service");
-            ServiceConnection.super.onNullBinding(name);
-            sInitStateRecorderService = ERROR;
-        }
-
-        @Override
-        public void onServiceConnected(ComponentName name, IBinder service) {
-            sRecorderBinder = IRecorderService.Stub.asInterface(service);
-            sInitStateRecorderService = INITED;
-            try {
-                sRecorderBinder.startForeground();
-            } catch (RemoteException e) {
-                Log.e(TAG, "Error starting foreground in bound service", e);
-            }
-            onRecorderInitialized();
-        }
-
-        @Override
-        public void onServiceDisconnected(ComponentName name) {
-            Log.v(TAG, "Disconnected to Recording service");
-            sRecorderBinder = null;
-            sInitStateRecorderService = UN_INIT;
-        }
-    };
+    private CarDashcamServiceApi1 mCarDashcamServiceApi;
 
     public CarDashcamService() {
         super();
@@ -160,26 +125,11 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
          * only client, it's easy for us to handle retrying when we get a null binder.
          */
         if (!isInit()) {
-            Log.d(TAG, "onBind before services isInit()");
+            Log.d(TAG, "onBind before modules are initialized()");
             return null;
         }
 
-        if ("android.intent.action.dashcam.stream_service".equals(intent.getAction())) {
-            enforcePermissions(getBaseContext(), "android.car.permission.USE_DASHCAM_STREAM");
-            Log.d(TAG, "Returning streamBinder: " + sStreamBinder);
-            return (IBinder) sStreamBinder;
-        } else if ("android.intent.action.dashcam.recorder_service".equals(intent.getAction())) {
-            Log.d(TAG, "Returning recorderBinder: " + sRecorderBinder);
-            enforcePermissions(getBaseContext(), "android.car.permission.USE_DASHCAM_RECORDER");
-            return (IBinder) sRecorderBinder;
-        } else if ("android.intent.action.dashcam.trigger_service".equals(intent.getAction())) {
-            Log.d(TAG, "Returning triggerBinder: " + sTriggerBinder);
-            enforcePermissions(getBaseContext(), "android.car.permission.USE_DASHCAM_TRIGGER");
-            return (IBinder) sTriggerBinder;
-        } else {
-            Log.d(TAG, "Invalid action");
-            return null;
-        }
+        return (IBinder) mCarDashcamServiceApi;
     }
 
     @Override
@@ -250,7 +200,7 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
                 sInitStateCar = INITED;
 
                 if (!isInit() && !isIniting()) {
-                    initServices();
+                    initModules();
                 } else {
                     Log.i(TAG, "createCar callback ready but already initializing");
                 }
@@ -264,96 +214,92 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
         });
     }
 
-    private void initServices() {
-        Log.d(TAG, "initServices");
+    private void initModules() {
+        Log.d(TAG, "initModules");
         if (isInit() || isIniting()) return;
 
         Log.d(TAG, "initSources");
         initSources(mCar);
 
+        String streamComponentName = getResources().getString(R.string.streaming_module);
         sInitStateStreamService = INITING;
-        Log.d(TAG, "init Stream");
-        sStreamBinder = new StreamService(getBaseContext(), mFrameSensorGroups);
+        Log.d(TAG, "init Stream module");
+        Log.e(TAG, new ComponentName(this, StreamModule.class).flattenToString());
+        logConstructors(StreamModule.class);
+        mStreamModule = instantiateModule(streamComponentName);
+        if (mStreamModule == null) {
+            Log.e(TAG, "Stream module failed to instantiate, using default");
+            sInitStateStreamService = ERROR;
+            mStreamModule = new StreamModule();
+        }
+        mStreamModule.init(this, mFrameSensorGroups);
         sInitStateStreamService = INITED;
 
-        Log.d(TAG, "init config");
+        String recordingComponentName = getResources().getString(R.string.recording_module);
         sInitStateRecorderService = INITING;
-        Config config = ConfigReader.readConfig(getBaseContext());
-        if (config != null && config.getRecord() != null) {
-            try {
-                String recorder = config.getRecord().getRecorderService();
-                if (isValidComponentName(getBaseContext(), recorder)) {
-                    bindToRecorderService(getBaseContext(), recorder);
-                } else {
-                    Log.d(TAG, "No OEM recorder set, going default recorder");
-                    bindDefaultRecorder();
+        Log.d(TAG, "init recording module");
+        Log.e(TAG, new ComponentName(this, RecorderModule.class).flattenToString());
+        logConstructors(RecorderModule.class);
+        mRecorderModule = instantiateModule(recordingComponentName);
+        if (mRecorderModule == null) {
+            Log.e(TAG, "Recording module failed to instantiate, using default");
+            mRecorderModule = new RecorderModule();
+        }
+        RecordingOrchestrator recordingOrchestrator = new RecordingOrchestrator(this,
+                mFrameSensorGroups, mStreamModule);
+        recordingOrchestrator.init();
+
+        mRecorderModule.init(this, recordingOrchestrator);
+        mRecorderModule.addRecordingStateListener(new RecordingStateListener() {
+            @Override
+            public void onStateUpdate(RecordingState state) {
+                if (state.getState() == mCurrentRecordingState) {
+                    return;
                 }
-            } catch (NullPointerException e) {
-                Log.d(TAG, "Failed to read OEM recorder, going default recorder");
-                bindDefaultRecorder();
-                mLock.unlock();
+                mCurrentRecordingState = state.getState();
+                updateNotification(state);
             }
-        } else {
-            Log.d(TAG, "Can't read config for recorder, going default recorder");
-            bindDefaultRecorder();
-        }
-    }
+        });
 
-    private void initTriggerService() {
-        Log.d(TAG, "initTriggerService");
-        sInitStateTriggerService = INITING;
-
-        sTriggerBinder = new TriggerService(getBaseContext(), mCar, sRecorderBinder,
-                mDataSensorGroups, TriggerService.OEM_TRIGGER_SESSION_ID);
-
-        sInitStateTriggerService = INITED;
-    }
-
-    private void bindToRecorderService(Context context, String componentName) {
-        Intent intent = new Intent();
-        intent.setComponent(ComponentName.unflattenFromString(componentName));
-        intent.setAction("android.intent.action.recorder_service");
-        boolean canBind = context.bindService(intent, mRecoderServiceConnection,
-                Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
-
-        if (canBind) {
-            sInitStateRecorderService = INITING;
-            Log.d(TAG, "can Bind to recording service");
-        } else {
-            sInitStateRecorderService = ERROR;
-            Log.d(TAG, "can not Bind to recording service");
-        }
-    }
-
-    private void bindDefaultRecorder() {
-        sRecorderBinder = new RecorderService(this,
-                new RecordingOrchestrator(getBaseContext(), mFrameSensorGroups, sStreamBinder));
         sInitStateRecorderService = INITED;
-        Log.d(TAG, "onRecorderInitialized");
-        onRecorderInitialized();
+
+        String triggerComponentName = getResources().getString(R.string.trigger_module);
+        sInitStateTriggerService = INITING;
+        Log.d(TAG, "init trigger module");
+        Log.e(TAG, new ComponentName(this, TriggerModule.class).flattenToString());
+        logConstructors(TriggerModule.class);
+        mTriggerModule = instantiateModule(triggerComponentName);
+        if (mTriggerModule == null) {
+            Log.e(TAG, "Trigger module failed to instantiate, using default");
+            mTriggerModule = new TriggerModule();
+        }
+        mTriggerModule.init(this, mRecorderModule, mDataSensorGroups,
+                TriggerModule.mOemClientId);
+        sInitStateTriggerService = INITED;
+
+        mCarDashcamServiceApi = new CarDashcamServiceApi1(mRecorderModule, mStreamModule,
+                mTriggerModule);
     }
 
-    private void onRecorderInitialized() {
-        initTriggerService();
+    private void logConstructors(Class<?> clazz) {
+        StringBuilder sb = new StringBuilder(); // Use StringBuilder for efficiency
+        Constructor<?>[] constructors = clazz.getDeclaredConstructors();
 
-        // Setup notification updates.
-        try {
-            sRecorderBinder.addRecordingStateListener(new RecordingStateListener() {
-                @Override
-                public void onStateUpdate(RecordingState state) {
-                    if (state.getState() == mCurrentRecordingState) {
-                        return;
-                    }
+        for (Constructor<?> constructor : constructors) {
+            sb.append("Constructor: ").append(constructor).append("\n");
+            sb.append("  Parameter Types: ");
 
-                    mCurrentRecordingState = state.getState();
+            Class<?>[] parameterTypes = constructor.getParameterTypes();
+            for (Class<?> parameterType : parameterTypes) {
+                sb.append(parameterType.getName()).append("");
+            }
+            sb.append("\n");
 
-                    updateNotification(state);
-                }
-
-            });
-        } catch (RemoteException e) {
-            Log.e(TAG, "Failed to register for recording status updates.", e);
+            int modifiers = constructor.getModifiers();
+            sb.append("  Modifiers: ").append(Modifier.toString(modifiers)).append("\n\n");
         }
+
+        Log.e(TAG, "Constructors:\n" + sb); // Log the single string
     }
 
     private void createNotificationChannel() {
@@ -433,7 +379,7 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
         }
     }
 
-    private boolean isValidComponentName(Context context, String componentName) {
+    private boolean isValidServiceComponentName(Context context, String componentName) {
         PackageManager packageManager = context.getPackageManager();
         Intent intent = new Intent();
         intent.setComponent(ComponentName.unflattenFromString(componentName));
@@ -441,8 +387,38 @@ public final class CarDashcamService extends Service implements ICarDashcamServi
         return !resolveInfo.isEmpty();
     }
 
-    @Override
-    public long recordSessionId() {
-        return -1;
+    private boolean isValidComponentName(ComponentName componentName) {
+        try {
+            Class.forName(componentName.getClassName());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    private <T> T instantiateModule(String componentNameString) {
+        try {
+            ComponentName componentName = ComponentName.unflattenFromString(componentNameString);
+
+            if (componentName == null) {
+                Log.e(TAG, "instantiateModule componentName null");
+                return null;
+            }
+
+
+            if (!isValidComponentName(componentName)) {
+                Log.e(TAG, "instantiateModule invalid component name" + componentNameString);
+                return null;
+            }
+
+            Class<T> clazz = (Class<T>) Class.forName(componentName.getClassName());
+            Constructor<T> constructor = clazz.getConstructor();
+            return constructor.newInstance();
+        } catch (ClassNotFoundException
+                 | NoSuchMethodException | InstantiationException
+                 | IllegalAccessException | InvocationTargetException e) {
+            Log.e(TAG, "instantiateModule failed default constructor");
+            return null;
+        }
     }
 }

@@ -26,16 +26,19 @@ import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_RIGHTVIEW;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.location.Location;
 import android.net.Uri;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -50,8 +53,8 @@ import com.android.car.dashcam.app.player.RecordingPlayer;
 import com.android.car.dashcam.app.utils.PlaylistUtils;
 import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
 import com.android.car.dashcam.recording.Recording;
-import com.android.car.dashcam.recording.playlist.PlaylistMetaData;
 import com.android.car.dashcam.recording.playlist.SegmentMetaData;
+import com.android.car.dashcam.sink.data.TriggerDesc;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -59,6 +62,7 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -77,7 +81,7 @@ public class RecordingsController extends Controller {
         super(container, container.findViewById(R.id.recordings_view), mDashcamViewModel);
         this.mActivity = activity;
         mRecordingsRecyclerView = container.findViewById(R.id.recordings_rv);
-        mRecordingsRecyclerView.setLayoutManager(new GridLayoutManager(container.getContext(), 3));
+        mRecordingsRecyclerView.setLayoutManager(new GridLayoutManager(container.getContext(), 4));
     }
 
     @Override
@@ -92,15 +96,13 @@ public class RecordingsController extends Controller {
 
         RecordingsAdapter adapter = new RecordingsAdapter(
                 mDashcamViewModel.getRecordings().getValue(),
-                mDashcamViewModel.getRecordingPlayList(),
-                recording -> showMultiCameraModal(recording));
+                mDashcamViewModel.getRecordingsMetadata(),
+                mDashcamViewModel.getTriggers(),
+                this::showMultiCameraModal);
         mRecordingsRecyclerView.setAdapter(adapter);
 
-        mDashcamViewModel.getRecordings().observe(((AppCompatActivity) mContainer.getContext()),
-                recordings -> {
-                    adapter.updateRecordings(recordings);
-                    Log.i(TAG, "Recordings updated in RecordingsController");
-                });
+        mDashcamViewModel.getRecordings()
+                .observe(((AppCompatActivity) mContainer.getContext()), adapter::updateRecordings);
     }
 
     @Override
@@ -109,9 +111,24 @@ public class RecordingsController extends Controller {
     }
 
     private void showMultiCameraModal(Recording recording) {
+        mDashcamViewModel.fetchRecordings();
+
+        List<Recording> groupRecordings = Objects.requireNonNull(
+                        mDashcamViewModel.getRecordings().getValue()).stream()
+                .filter(rec -> rec.getGroupId() == recording.getGroupId())
+                .collect(Collectors.toList());
+
         AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext());
-        String title = buildTitle(recording, false);
-        builder.setTitle(title); //We can set custom view so we can use geocoder for address.
+        // Create a custom title view
+        View titleView = LayoutInflater.from(mContainer.getContext())
+                .inflate(R.layout.multi_camera_modal_title, null);
+        TextView titleTextView = titleView.findViewById(R.id.dialog_title);
+        String title = buildTitle(groupRecordings, false);
+        titleTextView.setText(title);
+
+        // Set the custom title view and adjust font size
+        builder.setCustomTitle(titleView);
+        titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
 
         View dialogView = LayoutInflater.from(mContainer.getContext()).inflate(
                 R.layout.multi_camera_modal, null);
@@ -121,17 +138,10 @@ public class RecordingsController extends Controller {
         ImageView rightThumbnail = dialogView.findViewById(R.id.right_thumbnail);
         ImageView rearThumbnail = dialogView.findViewById(R.id.rear_thumbnail);
 
-        mDashcamViewModel.fetchRecordings();
-
-        List<Recording> recordings = Objects.requireNonNull(
-                        mDashcamViewModel.getRecordings().getValue()).stream()
-                .filter(rec -> rec.getGroupId() == recording.getGroupId())
-                .collect(Collectors.toList());
-
         Button shareButton = dialogView.findViewById(R.id.button_share);
         shareButton.setOnClickListener(view -> {
             Log.w(TAG, "Share recording pressed");
-            mDashcamViewModel.generateSharableRecordings(recordings,
+            mDashcamViewModel.generateSharableRecordings(groupRecordings,
                     recordingsData -> {
                         if (recordingsData != null && !recordingsData.isEmpty()) {
                             shareRecording(recordingsData);
@@ -142,15 +152,15 @@ public class RecordingsController extends Controller {
         });
 
         frontThumbnail.setOnClickListener(
-                v -> handleThumbnailClick(SERVICE_TYPE_FRONTVIEW, recordings));
+                v -> handleCarThumbnailClick(SERVICE_TYPE_FRONTVIEW, groupRecordings));
         leftThumbnail.setOnClickListener(
-                v -> handleThumbnailClick(SERVICE_TYPE_LEFTVIEW, recordings));
+                v -> handleCarThumbnailClick(SERVICE_TYPE_LEFTVIEW, groupRecordings));
         rightThumbnail.setOnClickListener(
-                v -> handleThumbnailClick(SERVICE_TYPE_RIGHTVIEW, recordings));
+                v -> handleCarThumbnailClick(SERVICE_TYPE_RIGHTVIEW, groupRecordings));
         rearThumbnail.setOnClickListener(
-                v -> handleThumbnailClick(SERVICE_TYPE_REARVIEW, recordings));
+                v -> handleCarThumbnailClick(SERVICE_TYPE_REARVIEW, groupRecordings));
 
-        for (Recording rmd : recordings) {
+        for (Recording rmd : groupRecordings) {
             int cameraType = rmd.getSensorId();
             ImageView thumbnailView = getThumbnailViewForCamera(cameraType, dialogView);
             if (thumbnailView != null && rmd.getThumbnailUri() != null) {
@@ -168,60 +178,46 @@ public class RecordingsController extends Controller {
         builder.show().getWindow().setLayout(900, 900);
     }
 
-    private String buildTitle(Recording recording, boolean showCamera) {
-        LocalDateTime localDateTime = PlaylistUtils.extractTimestamp(
-                recording.getRecordingTriggerTimeStamp());
-        String time = localDateTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        PlaylistMetaData playlistMetadata = mDashcamViewModel.getRecordingPlayList().get(
-                recording);
-        String formattedTriggers = playlistMetadata.getSegments().stream().map(
-                SegmentMetaData::getTriggerName).distinct().collect(Collectors.joining(", "));
-        Location location = recording.getLocation();
-        String locationString;
-        if (location != null) {
-            locationString = String.format(Locale.getDefault(), "%f:%f", location.getLatitude(),
-                    location.getLongitude());
+    /** Handle a click by playing all segments in a the grouped recordings for that cameraType */
+    private void handleCarThumbnailClick(int cameraType, List<Recording> groupRecordings) {
+        if (groupRecordings == null || groupRecordings.isEmpty()) {
+            Toast.makeText(mContent.getContext(), R.string.toast_recording_playback_no_recording,
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        boolean hasCameraRecording = groupRecordings.stream().anyMatch(
+                recording -> recording.getSensorId() == cameraType);
+
+        if (hasCameraRecording) {
+            onSelectVideoPlaylist(groupRecordings, cameraType, buildTitle(groupRecordings, true));
         } else {
-            locationString = "Unknown Location";
-        }
-        if (showCamera) {
-            String camera = mDashcamViewModel.getCamera(recording.getSensorId()).getName();
-            return String.format("%s %s %s %s", camera, formattedTriggers, time, locationString);
-        } else {
-            return String.format("%s %s %s", formattedTriggers, time, locationString);
+            Toast.makeText(mContent.getContext(), R.string.toast_recording_playback_no_camera,
+                    Toast.LENGTH_SHORT).show();
         }
     }
 
-    private ImageView getThumbnailViewForCamera(int cameraType, View dialogView) {
-        switch (cameraType) {
-            case SERVICE_TYPE_FRONTVIEW:
-                return dialogView.findViewById(R.id.front_thumbnail);
-            case SERVICE_TYPE_LEFTVIEW:
-                return dialogView.findViewById(R.id.left_thumbnail);
-            case SERVICE_TYPE_RIGHTVIEW:
-                return dialogView.findViewById(R.id.right_thumbnail);
-            case SERVICE_TYPE_REARVIEW:
-                return dialogView.findViewById(R.id.rear_thumbnail);
-            default:
-                return null;
-        }
-    }
+    /** Plays playlist, pass in all recordings with the same groupId */
+    public void onSelectVideoPlaylist(List<Recording> groupedRecordings, int sensorId,
+            String title) {
+        Log.v(TAG, "Playing: " + groupedRecordings);
 
-    private void handleThumbnailClick(int cameraType, List<Recording> recordings) {
-        for (Recording recording : recordings) {
-            if (recording.getSensorId() == cameraType) {
-                onSelectVideoPlaylist(recording, buildTitle(recording, true));
-                return;
-            }
-        }
-        Toast.makeText(mContent.getContext(), "Recording not available", Toast.LENGTH_SHORT).show();
-    }
+        // Filter recordings for the selected camera
+        List<Recording> recordingsForGroupAndCamera = groupedRecordings.stream()
+                .filter(r -> r.getSensorId() == sensorId)
+                .collect(Collectors.toList());
 
-    /** Plays playlist */
-    public void onSelectVideoPlaylist(Recording playlist, String title) {
-        Log.v(TAG, "Playing: " + playlist);
-        mRecordingPlayer = new RecordingPlayer(mContainer.getContext(), title,
-                playlist.getM3u8File());
+        // Gather and sort segments (using the ViewModel's playlist data)
+        List<SegmentMetaData> allSegments = recordingsForGroupAndCamera.stream()
+                .flatMap(recording -> mDashcamViewModel.getRecordingsMetadata()
+                        .get(recording)
+                        .getSegments()
+                        .stream())
+                .distinct()
+                .sorted(Comparator.comparing(SegmentMetaData::getSegmentTimestamp))
+                .collect(Collectors.toList());
+
+        mRecordingPlayer = new RecordingPlayer(mContainer.getContext(), title, allSegments);
         mRecordingPlayer.setOnDismissListener(dialog -> Log.d(TAG, "Video dismissed"));
         mRecordingPlayer.play();
     }
@@ -251,5 +247,75 @@ public class RecordingsController extends Controller {
         shareIntent.putStringArrayListExtra(Intent.EXTRA_TEXT, metaDataJson);
         Intent chooserIntent = Intent.createChooser(shareIntent, "Share Dashcam Recording");
         startActivityForResult(mActivity, chooserIntent, SHARE_REQUEST_CODE, null);
+    }
+
+
+    private String buildTitle(List<Recording> groupedRecordings, boolean showCamera) {
+        Context context = mContainer.getContext();
+
+        if (groupedRecordings == null) {
+            return context.getString(R.string.list_recording_playback_title_unknown);
+        }
+
+        List<TriggerDesc> triggers = mDashcamViewModel.getTriggers();
+
+        StringBuilder sb = new StringBuilder();
+
+        Recording earliestRecording = groupedRecordings.stream()
+                .min(Comparator.comparing(Recording::getStartTime))
+                .orElse(null);
+
+        if (earliestRecording == null) {
+            return context.getString(R.string.list_recording_playback_title_unknown);
+        }
+
+        LocalDateTime localDateTime = PlaylistUtils.extractTimestamp(
+                earliestRecording.getRecordingTriggerTimeStamp());
+        String time = localDateTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        Location location = earliestRecording.getLocation();
+        String locationString = (location != null)
+                ? String.format(Locale.getDefault(),
+                "%f:%f", location.getLatitude(), location.getLongitude())
+                : context.getString(R.string.list_recording_playback_title_no_loc);
+
+        List<String> uniqueTriggerDescriptions = groupedRecordings.stream()
+                .filter(Objects::nonNull)
+                .flatMap(recording -> mDashcamViewModel.getRecordingsMetadata().get(recording)
+                        .getSegments().stream()
+                        .map(segment -> triggers.stream()
+                                .filter(trigger -> trigger.getTriggerName().equals(
+                                        segment.getTriggerName()))
+                                .map(TriggerDesc::getDescription)
+                                .findFirst()
+                                // Fallback to trigger name if no description is found
+                                .orElse(segment.getTriggerName())))
+                .distinct()
+                .collect(Collectors.toList());
+        String formattedTriggers = String.join(", ", uniqueTriggerDescriptions);
+        if (showCamera) {
+            String camera = mDashcamViewModel.getCamera(earliestRecording.getSensorId()).getName();
+            sb.append(context.getString(R.string.list_recording_playback_title_w_camera,
+                    camera, formattedTriggers, time, locationString));
+        } else {
+            sb.append(context.getString(R.string.list_recording_playback_title_wo_camera,
+                    formattedTriggers, time, locationString));
+        }
+
+        return sb.toString();
+    }
+
+    private ImageView getThumbnailViewForCamera(int cameraType, View dialogView) {
+        switch (cameraType) {
+            case SERVICE_TYPE_FRONTVIEW:
+                return dialogView.findViewById(R.id.front_thumbnail);
+            case SERVICE_TYPE_LEFTVIEW:
+                return dialogView.findViewById(R.id.left_thumbnail);
+            case SERVICE_TYPE_RIGHTVIEW:
+                return dialogView.findViewById(R.id.right_thumbnail);
+            case SERVICE_TYPE_REARVIEW:
+                return dialogView.findViewById(R.id.rear_thumbnail);
+            default:
+                return null;
+        }
     }
 }

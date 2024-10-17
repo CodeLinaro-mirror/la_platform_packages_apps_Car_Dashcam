@@ -16,13 +16,18 @@
 
 package com.android.car.dashcam.service;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Binder;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.util.Log;
+
+import androidx.core.content.FileProvider;
 
 import com.android.car.dashcam.recording.ErrorStatus;
 import com.android.car.dashcam.recording.IRecordingStateListener;
@@ -32,24 +37,28 @@ import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.recording.RecordingStateListener;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Default implementation of IRecorderService
  */
-public class RecorderService extends IRecorderService.Stub implements ICarDashcamServiceBase {
+public class RecorderModule extends CarDashcamModuleBase implements IRecorderModule {
 
-    public static final String TAG = RecorderService.class.getSimpleName();
+    public static final String TAG = RecorderModule.class.getSimpleName();
 
-    private final Context mContext;
+    private Context mContext;
     private final RemoteCallbackList<IRecordingStateListener> mListeners = new RemoteCallbackList();
     RecordingOrchestrator mRecordingOrchestrator;
     Handler mWatchHandler;
+    ReentrantLock mLock = new ReentrantLock();
 
     RecordingStateListener mRecordingStateListener = new RecordingStateListener() {
         @Override
         public void onStateUpdate(RecordingState state) {
+            mLock.lock();
             int count = mListeners.beginBroadcast();
             for (int i = 0; i < count; i++) {
                 try {
@@ -59,10 +68,12 @@ public class RecorderService extends IRecorderService.Stub implements ICarDashca
                 }
             }
             mListeners.finishBroadcast();
+            mLock.unlock();
         }
     };
 
-    public RecorderService(Context context, RecordingOrchestrator recordingOrchestrator) {
+    @Override
+    public void init(Context context, RecordingOrchestrator recordingOrchestrator) {
         this.mContext = context;
         mRecordingOrchestrator = recordingOrchestrator;
         recordingOrchestrator.setRecordingStateListener(mRecordingStateListener);
@@ -73,19 +84,7 @@ public class RecorderService extends IRecorderService.Stub implements ICarDashca
 
         // This is too buggy atm. We don't have a good way of knowing when a sink/source is down.
         //TODO(b/358428172): Fix recorder watchdog
-         //mWatchHandler.postDelayed(this::checkAndRestart, 30_000L);
-    }
-
-    /**
-     * Not implemented, we have a local instance of this service stub API in CarDashcamService
-     * which is a foreground service, so this API will not become unreachable. In the case
-     * there is a custom IRecordingService Implementation, we need to start the service
-     * foregrounded so it does not get collected or shut down by the system. Service is
-     * responsible for going foreground.
-     */
-    @Override
-    public void startForeground() throws RemoteException {
-
+        //mWatchHandler.postDelayed(this::checkAndRestart, 30_000L);
     }
 
     private void checkAndRestart() {
@@ -111,9 +110,18 @@ public class RecorderService extends IRecorderService.Stub implements ICarDashca
     @Override
     public long startRecording(RecordingRequest recordingRequest) {
         checkPermission();
-        long sessionId = recordSessionId();
-        recordingRequest.setSessionId(sessionId);
-        return mRecordingOrchestrator.handleNewRecordingRequest(recordingRequest);
+        if (recordingRequest == null) return ErrorStatus.INVALID_PARAMETERS;
+        // Temp sessionId until confirmed by recording module
+        long tempSessionId = generateSessionId();
+        // Set session ID here, if an ongoing recording, orchestrator will return that sessionId
+        recordingRequest.setSessionId(tempSessionId);
+        //This is caller package if IPC otherwise it is dashcam service package.
+        String clientPackage = getClientPackage();
+        // Handle new recording, and get confirmed sessionId
+        long confirmedSessionId =
+                mRecordingOrchestrator.handleNewRecordingRequest(recordingRequest, clientPackage);
+        mSessionPackageMap.put(confirmedSessionId, clientPackage);
+        return confirmedSessionId;
     }
 
     @Override
@@ -124,9 +132,17 @@ public class RecorderService extends IRecorderService.Stub implements ICarDashca
 
         List<Long> results = new ArrayList<>();
 
+        // Temp sessionId until confirmed by recording module
+        long tempSessionId = generateSessionId();
+        //This is caller package if IPC otherwise it is dashcam service package.
+        String clientPackage = getClientPackage();
         for (RecordingRequest request : recordingRequests) {
-            request.setSessionId(recordSessionId());
-            results.add(mRecordingOrchestrator.handleNewRecordingRequest(request));
+            // Set session ID here, if an ongoing recording, orchestrator will return that sessionId
+            request.setSessionId(tempSessionId);
+            long confirmedSessionId = mRecordingOrchestrator.handleNewRecordingRequest(request,
+                    clientPackage);
+            mSessionPackageMap.put(confirmedSessionId, clientPackage);
+            results.add(confirmedSessionId);
         }
 
         return results.stream()
@@ -136,7 +152,12 @@ public class RecorderService extends IRecorderService.Stub implements ICarDashca
 
     @Override
     public Recording stopRecording(long session) {
-        checkSessionId(session);
+        // Check to make sure the session is associated with the calling package, this way other
+        // clients can't cancel a recording from a different client.
+        if (!isValidSessionId(session)) {
+            return null;
+        }
+
         checkPermission();
         return mRecordingOrchestrator.cancelRecordingRequest(session);
     }
@@ -150,8 +171,52 @@ public class RecorderService extends IRecorderService.Stub implements ICarDashca
     @Override
     public List<Recording> getRecordings() {
         checkPermission();
-        //TODO: grantUriPermission for each file URI in the recordings.
-        return mRecordingOrchestrator.getAllRecordings();
+        List<Recording> recordings = mRecordingOrchestrator.getAllRecordings();
+
+        // Grant URI permissions for each file in the recordings
+        for (Recording recording : recordings) {
+            grantUriPermissionsForRecording(recording);
+        }
+
+        return recordings;
+    }
+
+    private void grantUriPermissionsForRecording(Recording recording) {
+        List<String> segmentFilePaths = recording.getActiveSegments();
+
+        // Grant permissions for each segment file
+        for (String segmentFilePath : segmentFilePaths) {
+            grantUriPermissionForFile(segmentFilePath);
+        }
+
+        // Grant permission for the m3u8 playlist file
+        grantUriPermissionForFile(recording.getM3u8File());
+
+        // Grant permission for the thumbnail file
+        if (recording.getThumbnailUri() != null) {
+            grantUriPermissionForFile(recording.getThumbnailUri());
+        }
+    }
+
+    @SuppressLint("SetWorldReadable")
+    private void grantUriPermissionForFile(String filePath) {
+        int callingUid = Binder.getCallingUid();
+        String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
+
+        File file = new File(filePath);
+
+        boolean wasSetWorldReadable = file.setReadable(true, false);
+
+        if (!wasSetWorldReadable) {
+            Log.i(TAG, "Cannot set world readable");
+        }
+
+        Uri contentUri = FileProvider.getUriForFile(mContext,
+                "com.android.car.dashcam.service.fileprovider",
+                file);
+
+        mContext.grantUriPermission(callingPackage, contentUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION);
     }
 
     @Override
@@ -162,23 +227,23 @@ public class RecorderService extends IRecorderService.Stub implements ICarDashca
 
     @Override
     public long recordSessionId() {
-        int callingUid = Binder.getCallingUid();
-        String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
-        long session = generateSessionId();
-        sSessionPackageMap.put(session, callingPackage);
-        return session;
+        // Not implemented
+        return -1L;
     }
 
     private void checkPermission() {
         enforcePermissions(mContext, "android.car.permission.USE_DASHCAM_RECORDER");
     }
 
-    private void checkSessionId(long sessionId) {
+    private boolean isValidSessionId(long sessionId) {
         int callingUid = Binder.getCallingUid();
         String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
-        if (!sSessionPackageMap.containsKey(sessionId) || !sSessionPackageMap.get(sessionId).equals(
-                callingPackage)) {
-            throw new SecurityException("Invalid SessionId");
-        }
+        return mSessionPackageMap.containsKey(sessionId)
+                && mSessionPackageMap.get(sessionId).equals(callingPackage);
+    }
+
+    private String getClientPackage() {
+        int callingUid = Binder.getCallingUid();
+        return mContext.getPackageManager().getNameForUid(callingUid);
     }
 }

@@ -59,18 +59,17 @@ public class DashcamViewModel extends AndroidViewModel {
     private static final String TAG = DashcamViewModel.class.getSimpleName();
     private final MutableLiveData<List<Recording>> mRecordings = new MutableLiveData<>(
             new ArrayList<>());
-    private final MutableLiveData<RecordingState> mRecordingState = new MutableLiveData<>();
+    private final MutableLiveData<RecordingState> mRecordingState = new MutableLiveData<>(
+            new RecordingState(-1, -1, -1, 0, null, RecordingState.STATE_UNAVAILABLE));
     private final CarDashcamManager mDashcamManager;
     private final LocationManager mLocationManager;
-    private Map<Integer, RecordingState> mRecordingStateMap = new HashMap<>();
-
+    private final Map<Integer, RecordingState> mRecordingStateMap = new HashMap<>();
     private final Map<Recording, PlaylistMetaData> mRecordingMetadataMap = new HashMap<>();
     private long mSessionId = -1;
     private CameraDescription mSelectedCamera = null;
     private long mSnapshotSessionId = ONE_SHOT_SESSION_ID;
-
     private long mSnapshotInterval = -1;
-    private final MutableLiveData<Long> mSnapshotIdLiveData = new MutableLiveData<>();
+    private final MutableLiveData<Long> mSnapshotIdLiveData = new MutableLiveData<>(0L);
     private boolean mIsLocalRendering = false;
     private List<ICarDashcamManager.SharableRecording> mSharableRecordings;
 
@@ -78,7 +77,8 @@ public class DashcamViewModel extends AndroidViewModel {
         @Override
         public void onStateUpdate(RecordingState state) {
             mRecordingState.postValue(state);
-            if (state.getState() == RecordingState.STATE_FINISHED) {
+            if (state.getState() == RecordingState.STATE_FINISHED
+                    || state.getState() == RecordingState.STATE_DELETE) {
                 fetchRecordings();
             }
             mRecordingStateMap.put(state.getCameraId(), state);
@@ -113,7 +113,7 @@ public class DashcamViewModel extends AndroidViewModel {
     }
 
     /** Returns the current camera type to preview */
-    public CameraDescription getCurrentCameraPreviewType() {
+    public CameraDescription getCurrentCameraPreview() {
         return mSelectedCamera;
     }
 
@@ -134,7 +134,7 @@ public class DashcamViewModel extends AndroidViewModel {
     /** Gets the currently selected camera */
     public CameraDescription getSelectedCamera() {
         return getCameras().stream()
-                .filter(it -> it.getSensorId() == getCurrentCameraPreviewType().getSensorId())
+                .filter(it -> it.getSensorId() == getCurrentCameraPreview().getSensorId())
                 .findFirst()
                 .orElse(null);
     }
@@ -278,12 +278,12 @@ public class DashcamViewModel extends AndroidViewModel {
         return mRecordingState;
     }
 
-    public Map<Recording, PlaylistMetaData> getRecordingPlayList() {
+    public Map<Recording, PlaylistMetaData> getRecordingsMetadata() {
         return mRecordingMetadataMap;
     }
 
     /** Returns the m3u8 playlist for the passed in recording */
-    public PlaylistMetaData getRecordingPlayList(Recording recordingMetaData) {
+    public PlaylistMetaData getRecordingsMetadata(Recording recordingMetaData) {
         return mRecordingMetadataMap.get(recordingMetaData);
     }
 
@@ -300,9 +300,6 @@ public class DashcamViewModel extends AndroidViewModel {
     /** Fetches and stores a list of recordings saved to disk */
     public void fetchRecordings() {
         List<Recording> recordings = mDashcamManager.getRecordings();
-
-        mRecordings.postValue(recordings);
-
         if (recordings != null) {
             for (Recording recording : recordings) {
                 PlaylistMetaData playlistMetaData = M3u8PlaylistReader.extractSegmentMetadata(
@@ -310,6 +307,7 @@ public class DashcamViewModel extends AndroidViewModel {
                 mRecordingMetadataMap.put(recording, playlistMetaData);
             }
         }
+        mRecordings.postValue(recordings);
     }
 
     /** Deletes the indicated recording */

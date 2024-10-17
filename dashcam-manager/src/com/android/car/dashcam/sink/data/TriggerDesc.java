@@ -21,6 +21,7 @@ import android.os.Parcelable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /** Describes a Trigger from config */
 public class TriggerDesc implements Parcelable {
@@ -164,5 +165,30 @@ public class TriggerDesc implements Parcelable {
                 + mThresholdType + '\'' + ", mThresholdValue='" + mThresholdValue + '\''
                 + ", mThresholdExtra='" + mThresholdExtra + '\'' + ", mRecordingLength="
                 + mRecordingLength + ", mTriggerCooldown=" + mTriggerCooldown + '}';
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        TriggerDesc that = (TriggerDesc) o;
+        return mMonitoringSensorId == that.mMonitoringSensorId
+                && mRecordingLength == that.mRecordingLength
+                && mTriggerCooldown == that.mTriggerCooldown && Objects.equals(mTriggerName,
+                that.mTriggerName) && Objects.equals(mDescription, that.mDescription)
+                && Objects.equals(mRecordingSensorNames, that.mRecordingSensorNames)
+                && Objects.equals(mMonitoringSensorType, that.mMonitoringSensorType)
+                && Objects.equals(mMonitoringSensorValueType, that.mMonitoringSensorValueType)
+                && Objects.equals(mThresholdType, that.mThresholdType) && Objects.equals(
+                mThresholdValue, that.mThresholdValue) && Objects.equals(mThresholdExtra,
+                that.mThresholdExtra);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(mTriggerName, mDescription, mRecordingSensorNames,
+                mMonitoringSensorType, mMonitoringSensorValueType, mMonitoringSensorId,
+                mThresholdType, mThresholdValue, mThresholdExtra, mRecordingLength,
+                mTriggerCooldown);
     }
 }

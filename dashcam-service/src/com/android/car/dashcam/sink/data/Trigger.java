@@ -41,13 +41,13 @@ public abstract class Trigger<T> implements SensorSink {
     @NonNull
     protected final Arithmetic<T> mReckoner;
     long mLastTriggerTimeStamp = -1;
-    private final long mSessionId;
+    private final String mClientId;
 
-    public Trigger(long sessionId, TriggerDesc triggerDesc,
+    public Trigger(String clientId, TriggerDesc triggerDesc,
             @NonNull TriggerDispatcher triggerDispatcher,
             @NonNull SensorDataSource sensorDataSource, @NonNull Evaluator<T> evaluator,
             @NonNull Arithmetic<T> mReckoner) {
-        this.mSessionId = sessionId;
+        this.mClientId = clientId;
         this.mTriggerDesc = triggerDesc;
         this.mTriggerCooldown = triggerDesc.getTriggerCooldown();
         this.mTriggerDispatcher = triggerDispatcher;
@@ -56,8 +56,8 @@ public abstract class Trigger<T> implements SensorSink {
         this.mReckoner = mReckoner;
     }
 
-    public long getSessionId() {
-        return mSessionId;
+    public String getClientId() {
+        return mClientId;
     }
 
     @NonNull

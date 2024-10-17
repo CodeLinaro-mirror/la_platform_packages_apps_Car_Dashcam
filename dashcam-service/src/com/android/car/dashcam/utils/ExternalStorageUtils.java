@@ -62,7 +62,14 @@ public class ExternalStorageUtils {
                 File directory = new File(volume.getDirectory(), VIDEO_DIRECTORY_NAME);
                 if (!directory.exists() && !directory.mkdirs()) {
                     Log.e(TAG, "Failed to create video directory: " + directory.getAbsolutePath());
-                    return dir;
+                    continue;
+                }
+
+                boolean isReadable = dir.setReadable(true, false);
+
+                if (!isReadable) {
+                    Log.e(TAG, "Dir created but could be make world readable : "
+                            + dir.getAbsolutePath());
                 }
 
                 return directory;

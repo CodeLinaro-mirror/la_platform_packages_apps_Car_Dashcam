@@ -16,8 +16,6 @@
 
 package com.android.car.dashcam.service;
 
-import static com.android.car.dashcam.service.StreamService.SnapshotSessionData.ONE_SHOT_SESSION_ID;
-
 import android.content.Context;
 import android.os.Binder;
 import android.os.Handler;
@@ -50,38 +48,24 @@ import java.util.stream.Collectors;
 /**
  * Default implementation of IStreamService.aidl
  */
-public class StreamService extends IStreamService.Stub implements ICarDashcamServiceBase {
-    public static final String TAG = StreamService.class.getSimpleName();
+public class StreamModule extends CarDashcamModuleBase implements IStreamModule {
+    public static final String TAG = StreamModule.class.getSimpleName();
 
     private final Map<Long, Set<FrameSink>> mSessionSinks = new ConcurrentHashMap<>();
-    private final Context mContext;
-    private final List<SensorGroup> mSensorFrameGroups;
-    private final Handler mHandler;
+    private Context mContext;
+    private List<SensorGroup> mSensorFrameGroups;
+    private Handler mHandler;
     private final Map<Long, SnapshotSessionData> mActiveSnapshotSessions =
             new ConcurrentHashMap<>();
 
-    public StreamService(Context context, List<SensorGroup> sensorGroups) {
+    @Override
+    public void init(Context context, List<SensorGroup> sensorGroups) {
         this.mContext = context;
         this.mSensorFrameGroups = sensorGroups;
         HandlerThread handlerThread = new HandlerThread("Snapshot Thread");
         handlerThread.start();
         this.mHandler = new Handler(handlerThread.getLooper());
-        init();
-    }
 
-    /**
-     * Not implemented, we have a local instance of this service stub API in CarDashcamService
-     * which is a foreground service, so this API will not become unreachable. In the case
-     * there is a custom IStreamService Implementation, we need to start the service
-     * foregrounded so it does not get collected or shut down by the system. Service is
-     * responsible for going foreground.
-     */
-    @Override
-    public void startForeground() throws RemoteException {
-
-    }
-
-    private void init() {
         //This builds all sources by asking each source toCreateOrGet sensor from supported
         // sensor list
         List<CameraDescription> cameras = getSupportedCameraDescriptions();
@@ -102,12 +86,6 @@ public class StreamService extends IStreamService.Stub implements ICarDashcamSer
     public long createSession() {
         enforcePermissions(mContext, "android.car.permission.USE_DASHCAM_STREAM");
         return recordSessionId();
-    }
-
-    @Override
-    public int getSupportedCameraCount() {
-        return mSensorFrameGroups.stream().mapToInt(
-                (group) -> Arrays.stream(group.getSupportedIds()).sum()).sum();
     }
 
     @Override
@@ -385,7 +363,7 @@ public class StreamService extends IStreamService.Stub implements ICarDashcamSer
             return snapshotSessionId;
         } else {
             captureSingleSnapshot(sink, listener);
-            return ONE_SHOT_SESSION_ID;
+            return SnapshotSessionData.ONE_SHOT_SESSION_ID;
         }
     }
 
@@ -467,7 +445,7 @@ public class StreamService extends IStreamService.Stub implements ICarDashcamSer
         int callingUid = Binder.getCallingUid();
         String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
         long session = generateSessionId();
-        sSessionPackageMap.put(session, callingPackage);
+        mSessionPackageMap.put(session, callingPackage);
         return session;
     }
 
@@ -475,7 +453,7 @@ public class StreamService extends IStreamService.Stub implements ICarDashcamSer
         enforcePermissions(mContext, "android.car.permission.USE_DASHCAM_STREAM");
         int callingUid = Binder.getCallingUid();
         String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
-        if (!sSessionPackageMap.containsKey(sessionId) || !sSessionPackageMap.get(sessionId)
+        if (!mSessionPackageMap.containsKey(sessionId) || !mSessionPackageMap.get(sessionId)
                 .equals(callingPackage)) {
             throw new SecurityException("Invalid SessionId");
         }

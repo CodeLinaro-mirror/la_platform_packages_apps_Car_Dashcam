@@ -23,6 +23,7 @@ import com.android.car.dashcam.config.EventTrigger;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /** Describes a Trigger from config */
 public class TriggerDesc implements Parcelable {
@@ -30,7 +31,7 @@ public class TriggerDesc implements Parcelable {
     public static int NO_SENSOR = -1;
     private final String mTriggerName;
     private final String mDescription;
-    private List<String> mRecordingSensorNames;
+    private final List<String> mRecordingSensorNames;
     private final String mMonitoringSensorType;
     private final String mMonitoringSensorValueType;
     private final int mMonitoringSensorId;
@@ -186,6 +187,31 @@ public class TriggerDesc implements Parcelable {
 
     public int getTriggerCooldown() {
         return mTriggerCooldown;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        TriggerDesc that = (TriggerDesc) o;
+        return mMonitoringSensorId == that.mMonitoringSensorId
+                && mRecordingLength == that.mRecordingLength
+                && mTriggerCooldown == that.mTriggerCooldown && Objects.equals(mTriggerName,
+                that.mTriggerName) && Objects.equals(mDescription, that.mDescription)
+                && Objects.equals(mRecordingSensorNames, that.mRecordingSensorNames)
+                && Objects.equals(mMonitoringSensorType, that.mMonitoringSensorType)
+                && Objects.equals(mMonitoringSensorValueType, that.mMonitoringSensorValueType)
+                && Objects.equals(mThresholdType, that.mThresholdType) && Objects.equals(
+                mThresholdValue, that.mThresholdValue) && Objects.equals(mThresholdExtra,
+                that.mThresholdExtra);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(mTriggerName, mDescription, mRecordingSensorNames,
+                mMonitoringSensorType, mMonitoringSensorValueType, mMonitoringSensorId,
+                mThresholdType, mThresholdValue, mThresholdExtra, mRecordingLength,
+                mTriggerCooldown);
     }
 
     @Override

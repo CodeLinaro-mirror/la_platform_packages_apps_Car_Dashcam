@@ -29,7 +29,7 @@ import androidx.core.app.ActivityCompat;
 import com.android.car.dashcam.recording.ErrorStatus;
 import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingRequestBuilder;
-import com.android.car.dashcam.service.IRecorderService;
+import com.android.car.dashcam.service.IRecorderModule;
 
 import java.util.List;
 
@@ -39,12 +39,12 @@ import java.util.List;
  */
 public class TriggerDispatcher {
     private static final String TAG = "dashcam-TriggerDispatcher";
-    private final IRecorderService mRecordingService;
+    private final IRecorderModule mRecordingService;
     private final LocationManager mLocationManager;
     private final Context mContext;
 
     /** Supplied Recording Service will be used for RecordingRequests */
-    public TriggerDispatcher(Context context, IRecorderService recordingService,
+    public TriggerDispatcher(Context context, IRecorderModule recordingService,
             LocationManager locationManager) {
         mContext = context;
         mRecordingService = recordingService;

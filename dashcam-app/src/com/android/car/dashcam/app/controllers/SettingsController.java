@@ -17,6 +17,7 @@
 package com.android.car.dashcam.app.controllers;
 
 import static com.android.car.dashcam.recording.RecordingState.STATE_ACCESSED;
+import static com.android.car.dashcam.recording.RecordingState.STATE_DELETE;
 import static com.android.car.dashcam.recording.RecordingState.STATE_ERROR;
 import static com.android.car.dashcam.recording.RecordingState.STATE_FINISHED;
 import static com.android.car.dashcam.recording.RecordingState.STATE_READY;
@@ -24,6 +25,8 @@ import static com.android.car.dashcam.recording.RecordingState.STATE_RECORDING;
 import static com.android.car.dashcam.recording.RecordingState.STATE_UNAVAILABLE;
 
 import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -32,6 +35,8 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -42,6 +47,8 @@ import android.widget.SpinnerAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.StringRes;
+
 import com.android.car.dashcam.app.R;
 import com.android.car.dashcam.app.adapters.CameraSpinnerAdapter;
 import com.android.car.dashcam.app.adapters.TriggerAdapter;
@@ -49,7 +56,6 @@ import com.android.car.dashcam.app.utils.PlaylistUtils;
 import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingState;
-import com.android.car.dashcam.recording.playlist.SegmentMetaData;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.source.frame.CameraDescription;
 
@@ -59,7 +65,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -75,6 +80,7 @@ public class SettingsController extends Controller {
 
     public SettingsController(View view, DashcamViewModel mDashcamViewModel) {
         super(view, view.findViewById(R.id.settings_view), mDashcamViewModel);
+        Context context = view.getContext();
 
         view.findViewById(R.id.delete_recordings_button).setOnClickListener(
                 v -> showRecordingsListDialog(recording -> {
@@ -86,16 +92,26 @@ public class SettingsController extends Controller {
             mDashcamViewModel.fetchRecordings();
             List<Recording> recordings = mDashcamViewModel.getRecordings().getValue();
             if (recordings == null || recordings.isEmpty()) {
-                Toast.makeText(mContainer.getContext(), "No recordings found.",
+                Toast.makeText(context, R.string.toast_delete_all_no_found,
                         Toast.LENGTH_SHORT).show();
                 Log.w(TAG, "No recordings found.");
                 return;
             }
 
-            for (Recording recordingMetaData :
-                    mDashcamViewModel.getRecordings().getValue()) {
-                mDashcamViewModel.deleteRecording(recordingMetaData);
-            }
+            AlertDialog.Builder builder = new AlertDialog.Builder(context);
+            builder.setTitle(R.string.dialog_delete_all_title);
+            builder.setMessage(R.string.dialog_delete_all_desc);
+            builder.setPositiveButton(R.string.dialog_delete_all_confirm_button,
+                    (dialog, which) -> {
+                        for (Recording recordingMetaData :
+                                mDashcamViewModel.getRecordings().getValue()) {
+                            mDashcamViewModel.deleteRecording(recordingMetaData);
+                        }
+                    });
+            builder.setNegativeButton(R.string.dialog_delete_all_cancel_button, (dialog, which) -> {
+            });
+            AlertDialog dialog = builder.create();
+            dialog.show();
         });
     }
 
@@ -125,10 +141,8 @@ public class SettingsController extends Controller {
         mDashcamViewModel.getRecordingState().observeForever(this::updateRecordingStatusButton);
 
         // Camera picker
-        List<String> cameraNames =
-                cameras.stream()
-                        .map(CameraDescription::getName)
-                        .collect(Collectors.toCollection(ArrayList::new));
+        List<String> cameraNames = cameras.stream().map(CameraDescription::getName).collect(
+                Collectors.toCollection(ArrayList::new));
 
         mCameraPicker = mContent.findViewById(R.id.camera_picker);
         mCameraSpinnerAdapter = new CameraSpinnerAdapter(mContent.getContext(), cameraNames);
@@ -159,13 +173,14 @@ public class SettingsController extends Controller {
     }
 
     private void updateRecordingStatusButton(RecordingState state) {
+        if (state == null) return;
 
         CameraDescription camera = mDashcamViewModel.getCamera(state.getCameraId());
 
         Button mRecordingStatusButton = mCameraToButtonMap.get(camera);
 
         if (mRecordingStatusButton != null) {
-            String message = getRecordingButtonMessage(state);
+            String message = mContainer.getContext().getString(getRecordingButtonMessage(state));
             mRecordingStatusButton.setText(message);
 
             switch (state.getState()) {
@@ -184,75 +199,50 @@ public class SettingsController extends Controller {
         }
     }
 
-    private String getRecordingButtonMessage(RecordingState state) {
-        if (state == null) return "Initializing";
-
-        String message = "";
-        switch (state.getState()) {
-            case STATE_UNAVAILABLE:
-                message = "Unavailable";
-                break;
-            case STATE_ACCESSED:
-                message = "Accessed";
-                break;
-            case STATE_READY:
-                message = "Ready";
-                break;
-            case STATE_RECORDING:
-                message = "Recording";
-                break;
-            case STATE_FINISHED:
-                message = "Finished";
-                break;
-            case STATE_ERROR:
-                message = "Error";
-                break;
+    private @StringRes int getRecordingButtonMessage(RecordingState state) {
+        if (state == null) {
+            return R.string.button_state_recording_init;
         }
-        return message;
+
+        return switch (state.getState()) {
+            case STATE_UNAVAILABLE -> R.string.button_state_recording_unavailable;
+            case STATE_ACCESSED -> R.string.button_state_recording_accessed;
+            case STATE_READY -> R.string.button_state_recording_ready;
+            case STATE_RECORDING -> R.string.button_state_recording_recording;
+            case STATE_FINISHED -> R.string.button_state_recording_finished;
+            case STATE_ERROR -> R.string.button_state_recording_error;
+            case STATE_DELETE -> R.string.button_state_recording_deleted;
+            default -> R.string.button_state_recording_init;
+        };
     }
 
     private String getRecordingStatusMessage(RecordingState state, CameraDescription camera) {
-        if (state == null) return "Initializing";
+        Context context = mContainer.getContext();
 
-        String message = "";
-        switch (state.getState()) {
-            case STATE_UNAVAILABLE:
-                message = "Unavailable - No external storage";
-                break;
-            case STATE_ACCESSED:
-                message = "Stream is being accessed";
-                break;
-            case STATE_READY:
-                message = "Ready to record";
-                break;
-            case STATE_RECORDING:
-                String trigger = state.getTrigger() == null
-                        ? "Manual"
-                        : state.getTrigger().getDescription();
-                message = String.format(Locale.getDefault(),
-                        "Recording %s on camera %s in progress. SessionId: %d GroupId %d",
-                        trigger,
-                        camera.getName(),
-                        state.getSessionId(),
-                        state.getGroupId());
-                break;
-            case STATE_FINISHED:
-                message = String.format(Locale.getDefault(),
-                        "Recording camera %s is finished. SessionId: %d GroupId %d",
-                        camera.getName(),
-                        state.getSessionId(),
-                        state.getGroupId());
-                break;
-            case STATE_ERROR:
-                message = "Recording Error";
-                break;
-        }
-        return message;
+        if (state == null) return context.getString(R.string.state_recording_init);
+
+        return switch (state.getState()) {
+            case STATE_UNAVAILABLE -> context.getString(R.string.state_recording_unavailable);
+            case STATE_ACCESSED -> context.getString(R.string.state_recording_accessed);
+            case STATE_READY -> context.getString(R.string.state_recording_ready);
+            case STATE_RECORDING -> {
+                String trigger =
+                        state.getTrigger() == null ? "Manual" : state.getTrigger().getDescription();
+                yield context.getString(R.string.state_recording_recording,
+                        trigger, camera.getName(), state.getSessionId(), state.getGroupId());
+            }
+            case STATE_FINISHED -> context.getString(R.string.state_recording_finished,
+                    camera.getName(),
+                    state.getSessionId(), state.getGroupId());
+            case STATE_DELETE -> context.getString(R.string.state_recording_deleted);
+            case STATE_ERROR -> context.getString(R.string.state_recording_error);
+            default -> "";
+        };
     }
 
     private void showRecordingStatusDialog(CameraDescription camera) {
         AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext());
-        builder.setTitle("Recording status:");
+        builder.setTitle(R.string.dialog_state_recording_title);
 
         // Get the current recording state from your ViewModel
         RecordingState state = mDashcamViewModel.getRecordingStateForCamera(camera.getSensorId());
@@ -279,18 +269,27 @@ public class SettingsController extends Controller {
         List<Recording> recordings = mDashcamViewModel.getRecordings().getValue();
 
         if (recordings == null || recordings.isEmpty()) {
-            Toast.makeText(mContainer.getContext(), "No recordings found.",
+            Toast.makeText(mContainer.getContext(), R.string.dialog_recordings_list_no_found,
                     Toast.LENGTH_SHORT).show();
             Log.w(TAG, "No recordings found.");
             return;
         }
 
-        recordings.sort(Comparator.comparing(
+        // Group recordings by session ID
+        Map<Long, List<Recording>> groupedRecordings = recordings.stream().collect(
+                Collectors.groupingBy(Recording::getSessionId));
+
+        // Create a list of unique recordings (one per session)
+        List<Recording> uniqueRecordings = new ArrayList<>(groupedRecordings.values().stream()
+                .map(group -> group.get(0)) // Take the first recording from each group
+                .collect(Collectors.toList()));
+
+        uniqueRecordings.sort(Comparator.comparing(
                 recording -> PlaylistUtils.extractTimestamp(recording.getM3u8File())));
 
         // Create a custom ArrayAdapter for the list items
         ArrayAdapter<Recording> adapter = new ArrayAdapter<>(mContainer.getContext(), 0,
-                recordings) {
+                uniqueRecordings) {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
                 Recording recording = getItem(position);
@@ -306,24 +305,36 @@ public class SettingsController extends Controller {
                 TextView triggerTextView = convertView.findViewById(R.id.trigger_text_view);
                 ImageView thumbnailImageView = convertView.findViewById(R.id.thumbnail_image_view);
 
-                if (mDashcamViewModel.getRecordingPlayList(recording) == null) {
+                String camera = PlaylistUtils.extractCamera(recording.getM3u8File());
+                String time = PlaylistUtils.extractTimestamp(recording.getM3u8File()).toString();
+                fileNameTextView.setText(this.getContext().getString(
+                        R.string.dialog_recordings_list_file_name, camera, time));
+
+                if (mDashcamViewModel.getRecordingsMetadata(recording) == null) {
                     Log.e(TAG, "Failed to read and parse segments in m3u8: "
                             + recording.getM3u8File());
                     return convertView;
                 }
 
-                List<SegmentMetaData> segments = mDashcamViewModel.getRecordingPlayList(
-                        recording).getSegments();
-                String title = PlaylistUtils.extractCamera(recording.getM3u8File());
-                title += " : " + PlaylistUtils.extractTimestamp(recording.getM3u8File());
-                fileNameTextView.setText(title);
-                Set<String> triggers = segments.stream().map(
-                        SegmentMetaData::getTriggerName).collect(Collectors.toSet());
-                String formattedTriggers = String.join(", ", triggers);
+                List<TriggerDesc> triggers = mDashcamViewModel.getTriggers();
 
+                // Use groupedRecordings to get all segments for the session
+                Set<String> uniqueTriggerDescriptions =
+                        groupedRecordings.get(recording.getSessionId()).stream()
+                                .flatMap(r -> mDashcamViewModel.getRecordingsMetadata()
+                                        .get(r).getSegments().stream()
+                                        .map(segment -> triggers.stream()
+                                                .filter(trigger -> trigger.getTriggerName()
+                                                        .equals(segment.getTriggerName())).map(
+                                TriggerDesc::getDescription)
+                                                .findFirst()
+                                                .orElse(segment.getTriggerName())))
+                                .collect(Collectors.toSet());
+
+                String formattedTriggers = String.join(", ", uniqueTriggerDescriptions);
                 triggerTextView.setText(formattedTriggers);
 
-                // Set the thumbnail (using Glide or other image loading library)
+                // Set the thumbnail
                 if (recording.getThumbnailUri() != null && !TextUtils.isEmpty(
                         recording.getThumbnailUri())) {
                     try (FileInputStream fis = new FileInputStream(recording.getThumbnailUri())) {
@@ -351,9 +362,18 @@ public class SettingsController extends Controller {
         };
 
         AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext());
-        builder.setTitle("Recordings");
+        builder.setTitle(R.string.dialog_recordings_list_title);
         builder.setAdapter(adapter,
-                (dialog, which) -> recordingSelecteCallback.accept(recordings.get(which)));
-        builder.show();
+                (dialog, which) -> recordingSelecteCallback.accept(uniqueRecordings.get(which)));
+        Dialog dialog = builder.show();
+
+        WindowManager.LayoutParams layoutParams = new WindowManager.LayoutParams();
+        Window window = dialog.getWindow();
+        layoutParams.copyFrom(window.getAttributes());
+
+        layoutParams.width = 800;
+        layoutParams.height = 600;
+
+        window.setAttributes(layoutParams);
     }
 }

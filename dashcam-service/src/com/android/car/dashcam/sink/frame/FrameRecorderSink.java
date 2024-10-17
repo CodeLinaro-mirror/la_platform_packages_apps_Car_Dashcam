@@ -31,7 +31,7 @@ public class FrameRecorderSink extends FrameSink {
     public static final String TAG = FrameRecorderSink.class.getSimpleName();
     private IFrameRecorder mFrameRecorder;
     SensorFrameCallback mSensorFrameCallback;
-
+    private File mCurrentFile;
 
     public FrameRecorderSink(SensorFrameSource sensorFrameSource,
             FrameReleaseCallback frameReleaseCallback, File videoFile, boolean nativeRecorder) {
@@ -39,6 +39,7 @@ public class FrameRecorderSink extends FrameSink {
         this.mFrameRecorder = nativeRecorder
                 ? new FrameRecorderNative(videoFile)
                 : new FrameRecorder(videoFile);
+        this.mCurrentFile = videoFile;
 
         mSensorFrameCallback = new SensorFrameCallback() {
             @Override
@@ -70,13 +71,20 @@ public class FrameRecorderSink extends FrameSink {
         };
     }
 
-    /** Change the file where new frames are saved */
-    public void updateFile(File file) {
+    /**
+     * Change the file where new frames are saved
+     */
+    public File updateFile(File file) {
+        File previousFile = mCurrentFile;
+        mCurrentFile = file;
+
         IFrameRecorder prevFrameRecorder = mFrameRecorder;
         prevFrameRecorder.cleanup();
 
         mFrameRecorder = new FrameRecorder(file);
         mFrameRecorder.start();
+
+        return previousFile;
     }
 
     @Override

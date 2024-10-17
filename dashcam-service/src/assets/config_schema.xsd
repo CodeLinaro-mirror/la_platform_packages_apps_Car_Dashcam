@@ -32,7 +32,6 @@
 
     <xs:complexType name="recordType">
         <xs:attribute name="save_location" type="xs:string" use="required" />
-        <xs:attribute name="recorder_service" type="xs:string" use="required" />
         <xs:attribute name="segment_length" type="xs:integer" use="required" />
         <xs:attribute name="max_storage" type="xs:integer" use="required" />
         <xs:attribute name="max_age" type="xs:integer" use="required" />
@@ -82,7 +81,7 @@
             type="xs:string"
             use="required" />
         <xs:attribute
-            name="propertyDesc"
+            name="description"
             default=""
             type="xs:string" />
         <xs:attribute name="threshold_type">

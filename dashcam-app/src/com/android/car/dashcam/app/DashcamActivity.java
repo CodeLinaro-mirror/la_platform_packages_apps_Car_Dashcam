@@ -114,26 +114,26 @@ public class DashcamActivity extends AppCompatActivity {
         mFab.show();
 
         mToolbarController = CarUi.requireToolbar(this);
-        mToolbarController.setTitle("Dashcam");
-        mToolbarController.setLogo(getResources().getDrawable(R.drawable.ic_camera));
+        mToolbarController.setTitle(R.string.toolbar_title);
+        mToolbarController.setLogo(getDrawable(R.drawable.ic_camera));
         mToolbarController.setShowTabsInSubpage(true);
 
         mTabs = new ArrayList<>();
-        mTabs.add(Tab.builder().setText("Live")
-                .setIcon(getResources().getDrawable(R.drawable.live_view))
+        mTabs.add(Tab.builder().setText(getString(R.string.tab_label_live))
+                .setIcon(getDrawable(R.drawable.live_view))
                 .setSelectedListener(tab -> onLiveClicked())
                 .build());
-        mTabs.add(Tab.builder().setText("Snapshot")
-                .setIcon(getResources().getDrawable(R.drawable.ic_snapshot))
+        mTabs.add(Tab.builder().setText(getString(R.string.tab_label_snapshot))
+                .setIcon(getDrawable(R.drawable.ic_snapshot))
                 .setSelectedListener(tab -> onSnapshotClicked())
                 .build());
-        mTabs.add(Tab.builder().setText("Recordings")
-                .setIcon(getResources().getDrawable(R.drawable.recents))
+        mTabs.add(Tab.builder().setText(getString(R.string.tab_label_recordings))
+                .setIcon(getDrawable(R.drawable.recents))
                 //TODO check for permissions first.
                 .setSelectedListener(tab -> onRecordingsClicked())
                 .build());
-        mTabs.add(Tab.builder().setText("Settings")
-                .setIcon(getResources().getDrawable(R.drawable.settings))
+        mTabs.add(Tab.builder().setText(getString(R.string.tab_label_settings))
+                .setIcon(getDrawable(R.drawable.settings))
                 .setSelectedListener(tab -> onSettingsClicked())
                 .build());
 
@@ -255,8 +255,12 @@ public class DashcamActivity extends AppCompatActivity {
     }
 
     private void startRecording() {
+        if (mDashcamViewModel.getCurrentCameraPreview() == null) {
+            return;
+        }
+
         List<Long> sessions = mDashcamViewModel.startRecording(
-                List.of(mDashcamViewModel.getCurrentCameraPreviewType().getName()),
+                List.of(mDashcamViewModel.getCurrentCameraPreview().getName()),
                 new RecordingLength(RecordingLength.INDEFINITE, -1L));
 
         mSessionId = (sessions == null || sessions.isEmpty()) ? -1L : sessions.get(0);

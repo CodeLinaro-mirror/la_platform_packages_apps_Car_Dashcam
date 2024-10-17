@@ -41,10 +41,11 @@ public class RecordingState implements Parcelable {
     // Show recording indicator in sysUI, and dashcam app
     public static final int STATE_RECORDING = 3;
     public static final int STATE_FINISHED = 4;
+    public static final int STATE_DELETE = 5;
     public static final int STATE_ERROR = -2;
     // State is used by UI to indicate recording state.
     @IntDef(value = {STATE_UNAVAILABLE, STATE_ACCESSED, STATE_READY, STATE_RECORDING,
-            STATE_FINISHED, STATE_ERROR})
+            STATE_FINISHED, STATE_DELETE, STATE_ERROR})
     @Retention(RetentionPolicy.SOURCE)
     public @interface State {
     }

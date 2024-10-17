@@ -17,10 +17,13 @@
 package com.android.car.dashcam.app.controllers;
 
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.util.Log;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
@@ -100,7 +103,7 @@ public class PreviewController extends Controller {
         List<CameraDescription> cameras = mDashcamViewModel.getCameras();
 
         if (cameras == null || cameras.isEmpty()) {
-            Toast.makeText(mContainer.getContext(), "No cameras available.",
+            Toast.makeText(mContainer.getContext(), R.string.toast_camera_picker_no_cameras,
                     Toast.LENGTH_SHORT).show();
             Log.w(TAG, "No available cameras found.");
             return;
@@ -112,13 +115,22 @@ public class PreviewController extends Controller {
                 .toArray(String[]::new);
 
         AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext());
-        builder.setTitle("Select Camera");
+        builder.setTitle(R.string.dialog_camera_picker_title);
         builder.setItems(cameraNames, (dialog, which) -> {
             cleanup();
             mDashcamViewModel.setCurrentCamera(cameras.get(which));
             startPreview();
         });
-        builder.show();
+        Dialog dialog = builder.show();
+
+        WindowManager.LayoutParams layoutParams = new WindowManager.LayoutParams();
+        Window window = dialog.getWindow();
+        layoutParams.copyFrom(window.getAttributes());
+
+        layoutParams.width = 800;
+        layoutParams.height = 600;
+
+        window.setAttributes(layoutParams);
     }
 
     private void startPreview() {

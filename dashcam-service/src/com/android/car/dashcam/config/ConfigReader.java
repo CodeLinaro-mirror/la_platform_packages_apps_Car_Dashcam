@@ -165,8 +165,8 @@ public class ConfigReader {
                 eventTriggerElement.getAttribute("threshold_type")));
         eventTrigger.setThresholdValue(eventTriggerElement.getAttribute("threshold_value"));
 
-        if (eventTriggerElement.hasAttribute("propertyDesc")) {
-            eventTrigger.setDescription(eventTriggerElement.getAttribute("propertyDesc"));
+        if (eventTriggerElement.hasAttribute("description")) {
+            eventTrigger.setDescription(eventTriggerElement.getAttribute("description"));
         } else {
             eventTrigger.setDescription("");
         }
@@ -208,7 +208,7 @@ public class ConfigReader {
             Document doc = dBuilder.parse(inputStream);
             doc.getDocumentElement().normalize();
 
-            printNode(doc.getDocumentElement(), 0); // Start printing from the root element
+            printNode(doc.getDocumentElement(), 0);
 
         } catch (Exception e) {
             Log.e(TAG, "Error reading or printing config file: " + e.getMessage());

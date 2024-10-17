@@ -37,9 +37,7 @@ import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingStateListener;
 import com.android.car.dashcam.renderer.FrameRenderer;
-import com.android.car.dashcam.service.IRecorderService;
-import com.android.car.dashcam.service.IStreamService;
-import com.android.car.dashcam.service.ITriggerService;
+import com.android.car.dashcam.service.ICarDashcamServiceApi1;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.SnapshotCallback;
@@ -60,13 +58,11 @@ public final class CarDashcamManager implements ICarDashcamManager{
     public static final String TAG = CarDashcamManager.class.getSimpleName();
     private static final int RETRY_MAX = 10;
     private static final long RETRY_TIMEOUT = 25L;
+    private static final String ACTION = "android.intent.action.dashcam.dashcam_service_api1";
+    private static final String PACKAGE = "com.android.car.dashcam.service";
     private final Context mContext;
-    int mStreamRetry = 0, mRecorderRetry = 0, mTriggerRetry = 0;
-
-    private IStreamService mStreamService;
-    private IRecorderService mRecorderService;
-    private ITriggerService mTriggerService;
-
+    int mServiceConnectRetryCount = 0;
+    private static ICarDashcamServiceApi1 sCarDashcamService;
     private final Handler mHandler;
     private final Map<Integer, SensorFrameCallback> mCameraTypeCallbackMap = new HashMap<>();
 
@@ -121,32 +117,18 @@ public final class CarDashcamManager implements ICarDashcamManager{
     }
 
     public static class ConnectionState {
-        public ServiceConnectionStatus mStreamStatus = new ServiceConnectionStatus(
-                ServiceConnectionStatus.NOT_CONNECTED);
-        public ServiceConnectionStatus mRecorderStatus =
-                new ServiceConnectionStatus(ServiceConnectionStatus.NOT_CONNECTED);
-        public ServiceConnectionStatus mTriggerStatus = new ServiceConnectionStatus(
+        public ServiceConnectionStatus mServiceConnectionStatus = new ServiceConnectionStatus(
                 ServiceConnectionStatus.NOT_CONNECTED);
 
         public ConnectionState() {
         }
 
         public boolean isConnected() {
-            return mStreamStatus.status == ServiceConnectionStatus.CONNECTED
-                    && mRecorderStatus.status == ServiceConnectionStatus.CONNECTED
-                    && mTriggerStatus.status == ServiceConnectionStatus.CONNECTED;
+            return mServiceConnectionStatus.status == ServiceConnectionStatus.CONNECTED;
         }
 
         public boolean isReady() {
-            return mStreamStatus.status == ServiceConnectionStatus.READY
-                    && mRecorderStatus.status == ServiceConnectionStatus.READY
-                    && mTriggerStatus.status == ServiceConnectionStatus.READY;
-        }
-
-        @Override
-        public String toString() {
-            return "ConnectionState{" + "mStreamStatus=" + mStreamStatus + ", mRecorderStatus="
-                    + mRecorderStatus + ", mTriggerStatus=" + mTriggerStatus + '}';
+            return mServiceConnectionStatus.status == ServiceConnectionStatus.READY;
         }
     }
 
@@ -163,202 +145,74 @@ public final class CarDashcamManager implements ICarDashcamManager{
         mConnectionStateMutableLiveData.observeForever(connectionStateObserver);
 
         startDashcamService();
-
-        connectToStreamService();
-        connectToRecorderService();
-        connectToTriggerService();
+        connectToService();
     }
 
     private void startDashcamService() {
         Intent dashcamService = new Intent();
-        dashcamService.setAction("android.intent.action.dashcam.dashcam_service");
-        dashcamService.setPackage("com.android.car.dashcam.service");
+        dashcamService.setAction(ACTION);
+        dashcamService.setPackage(PACKAGE);
         mContext.startForegroundService(dashcamService);
     }
 
-    ServiceConnection mStreamServiceConnection = new ServiceConnection() {
+    ServiceConnection mServiceConnection = new ServiceConnection() {
         @Override
         public void onNullBinding(ComponentName name) {
             // Most likely trying to bind before service is ready;
             Log.d(TAG, "onNullBinding to stream service, retrying...");
-            mContext.unbindService(mStreamServiceConnection); // Unbind previous attempts
-            if (mStreamRetry > RETRY_MAX) {
-                updateState(STREAM_SERVICE, new ServiceConnectionStatus(
-                        ServiceConnectionStatus.ERROR));
-                Toast.makeText(mContext, "mStreamServiceConnection max retry, giving up.",
+            mContext.unbindService(mServiceConnection); // Unbind previous attempts
+            if (mServiceConnectRetryCount > RETRY_MAX) {
+                updateState(new ServiceConnectionStatus(ServiceConnectionStatus.ERROR));
+                Toast.makeText(mContext, "Service connections max retry, giving up.",
                         Toast.LENGTH_LONG).show();
                 return;
             }
-            mStreamRetry++;
-            mHandler.postDelayed(() -> connectToStreamService(), RETRY_TIMEOUT);
+            mServiceConnectRetryCount++;
+            mHandler.postDelayed(() -> connectToService(), RETRY_TIMEOUT);
         }
 
         @Override
         public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
             Log.d(TAG, "Connected to stream service");
-            mStreamService = IStreamService.Stub.asInterface(iBinder);
-            updateState(STREAM_SERVICE, new ServiceConnectionStatus(
-                    ServiceConnectionStatus.CONNECTED));
-            checkIfReady();
+            sCarDashcamService = ICarDashcamServiceApi1.Stub.asInterface(iBinder);
+            updateState(new ServiceConnectionStatus(ServiceConnectionStatus.CONNECTED));
+            updateIfReady();
         }
 
         @Override
         public void onServiceDisconnected(ComponentName componentName) {
             Log.d(TAG, "Disconnected to stream service");
-            updateState(STREAM_SERVICE, new ServiceConnectionStatus(
-                    ServiceConnectionStatus.DISCONNECTED));
-            mStreamService = null;
+            updateState(new ServiceConnectionStatus(ServiceConnectionStatus.DISCONNECTED));
+            sCarDashcamService = null;
         }
     };
 
-    private void connectToStreamService() {
-        Log.d(TAG, "connecting to stream service");
-        Intent streamServiceIntent = new Intent();
-        streamServiceIntent.setAction("android.intent.action.dashcam.stream_service");
-        streamServiceIntent.setPackage("com.android.car.dashcam.service");
+    private void connectToService() {
+        Log.d(TAG, "connecting to service");
+        Intent dashcamServiceIntent = new Intent();
+        dashcamServiceIntent.setAction(ACTION);
+        dashcamServiceIntent.setPackage(PACKAGE);
 
-        updateState(STREAM_SERVICE, new ServiceConnectionStatus(
-                ServiceConnectionStatus.CONNECTING));
+        updateState(new ServiceConnectionStatus(ServiceConnectionStatus.CONNECTING));
 
-        boolean canBind = mContext.bindService(streamServiceIntent, mStreamServiceConnection,
+        boolean canBind = mContext.bindService(dashcamServiceIntent, mServiceConnection,
                 Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
 
         if (canBind) {
-            Log.d(TAG, "canBind to stream service");
+            Log.d(TAG, "canBind to service");
         } else {
-            Log.w(TAG, "can not Bind to stream service");
+            Log.w(TAG, "can not Bind to service");
         }
     }
 
-    private void connectToRecorderService() {
-        Log.d(TAG, "connecting to recorder service");
-        Intent recorderServiceIntent = new Intent();
-        recorderServiceIntent.setAction("android.intent.action.dashcam.recorder_service");
-        recorderServiceIntent.setPackage("com.android.car.dashcam.service");
-
-        boolean canBind = mContext.bindService(recorderServiceIntent, mRecordingServiceConnection,
-                Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
-
-        if (canBind) {
-            Log.d(TAG, "canBind to stream service");
-        } else {
-            Log.w(TAG, "can not Bind to stream service");
-        }
-    }
-
-    ServiceConnection mRecordingServiceConnection = new ServiceConnection() {
-        @Override
-        public void onNullBinding(ComponentName name) {
-            // Most likely trying to bind before service is ready;
-            Log.d(TAG, "onNullBinding to recorder service, retrying...");
-            mContext.unbindService(mRecordingServiceConnection); // Unbind previous attempts
-            if (mRecorderRetry > RETRY_MAX) {
-                updateState(RECORDING_SERVICE, new ServiceConnectionStatus(
-                        ServiceConnectionStatus.ERROR));
-                Toast.makeText(mContext, "mRecordingServiceConnection max retry, giving up.",
-                        Toast.LENGTH_LONG).show();
-                return;
-            }
-            mRecorderRetry++;
-            mHandler.postDelayed(() -> connectToRecorderService(), RETRY_TIMEOUT);
-        }
-
-        @Override
-        public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
-            Log.d(TAG, "Connected to recorder service");
-            mRecorderService = IRecorderService.Stub.asInterface(iBinder);
-            updateState(RECORDING_SERVICE, new ServiceConnectionStatus(
-                    ServiceConnectionStatus.CONNECTED));
-            checkIfReady();
-        }
-
-        @Override
-        public void onServiceDisconnected(ComponentName componentName) {
-            Log.d(TAG, "Disconnected to recorder service");
-            updateState(RECORDING_SERVICE, new ServiceConnectionStatus(
-                    ServiceConnectionStatus.DISCONNECTED));
-            mRecorderService = null;
-        }
-    };
-
-    private void connectToTriggerService() {
-        Log.d(TAG, "connecting to trigger service");
-        Intent triggerServiceIntent = new Intent();
-        triggerServiceIntent.setAction("android.intent.action.dashcam.trigger_service");
-        triggerServiceIntent.setPackage("com.android.car.dashcam.service");
-
-        updateState(TRIGGER_SERVICE, new ServiceConnectionStatus(
-                ServiceConnectionStatus.CONNECTING));
-
-        //Bind
-        boolean canBind = mContext.bindService(triggerServiceIntent, mTriggerServiceConnection,
-                Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
-        if (canBind) {
-            Log.d(TAG, "canBind to trigger service");
-        } else {
-            Log.w(TAG, "can not Bind to trigger service");
-        }
-    }
-
-    ServiceConnection mTriggerServiceConnection = new ServiceConnection() {
-        @Override
-        public void onNullBinding(ComponentName name) {
-            // Most likely trying to bind before service is ready;
-            Log.d(TAG, "onNullBinding to trigger service, retrying...");
-            mContext.unbindService(mTriggerServiceConnection); // Unbind previous attempts
-            if (mTriggerRetry > RETRY_MAX) {
-                updateState(TRIGGER_SERVICE, new ServiceConnectionStatus(
-                        ServiceConnectionStatus.ERROR));
-                Toast.makeText(mContext, "mStreamServiceConnection max retry, giving up.",
-                        Toast.LENGTH_LONG).show();
-                return;
-            }
-            mTriggerRetry++;
-            mHandler.postDelayed(() -> connectToTriggerService(), RETRY_TIMEOUT);
-        }
-
-        @Override
-        public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
-            Log.d(TAG, "Connected to trigger service");
-            mTriggerService = ITriggerService.Stub.asInterface(iBinder);
-            updateState(TRIGGER_SERVICE, new ServiceConnectionStatus(
-                    ServiceConnectionStatus.CONNECTED));
-            checkIfReady();
-        }
-
-        @Override
-        public void onServiceDisconnected(ComponentName componentName) {
-            Log.d(TAG, "Disconnected to trigger service");
-            updateState(TRIGGER_SERVICE, new ServiceConnectionStatus(
-                    ServiceConnectionStatus.DISCONNECTED));
-            mTriggerService = null;
-        }
-    };
-
-    private void checkIfReady() {
+    private void updateIfReady() {
         if (mConnectionState.isConnected()) {
-            updateState(RECORDING_SERVICE,
-                    new ServiceConnectionStatus(ServiceConnectionStatus.READY));
-            updateState(STREAM_SERVICE,
-                    new ServiceConnectionStatus(ServiceConnectionStatus.READY));
-            updateState(TRIGGER_SERVICE,
-                    new ServiceConnectionStatus(ServiceConnectionStatus.READY));
+            updateState(new ServiceConnectionStatus(ServiceConnectionStatus.READY));
         }
     }
 
-    private void updateState(@ServiceModule int serviceModule,
-            ServiceConnectionStatus connectionState) {
-        switch (serviceModule) {
-            case RECORDING_SERVICE:
-                mConnectionState.mRecorderStatus = connectionState;
-                break;
-            case STREAM_SERVICE:
-                mConnectionState.mStreamStatus = connectionState;
-                break;
-            case TRIGGER_SERVICE:
-                mConnectionState.mTriggerStatus = connectionState;
-                break;
-        }
+    private void updateState(ServiceConnectionStatus connectionState) {
+        mConnectionState.mServiceConnectionStatus = connectionState;
         mConnectionStateMutableLiveData.postValue(mConnectionState);
     }
 
@@ -368,12 +222,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
      * @return Unique session Id.
      */
     public long createStreamSessionId() {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            return mStreamService.createSession();
+            return sCarDashcamService.createStreamSession();
         } catch (RemoteException remoteException) {
             Log.e(TAG, "createSession: RemoteException");
             return ERROR_REMOTE_ERROR;
@@ -381,27 +235,13 @@ public final class CarDashcamManager implements ICarDashcamManager{
     }
 
     @Override
-    public int getCameraCount() {
-        if (mStreamService == null || !mConnectionState.isReady()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        try {
-            return mStreamService.getSupportedCameraCount();
-        } catch (RemoteException remoteException) {
-            Log.e(TAG, "getCameraCount: RemoteException");
-            return ERROR_REMOTE_ERROR;
-        }
-    }
-
-    @Override
     public List<CameraDescription> getSupportedCameras() {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return null;
         }
 
         try {
-            return mStreamService.getSupportedCameraDescriptions();
+            return sCarDashcamService.getSupportedCameraDescriptions();
         } catch (RemoteException e) {
             Log.e(TAG, "getSupportedCameras: RemoteException" + e.getLocalizedMessage());
             return null;
@@ -411,12 +251,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public CameraDescription getCameraDescription(int sensorId) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return null;
         }
 
         try {
-            return mStreamService.getCameraDescription(sensorId);
+            return sCarDashcamService.getCameraDescription(sensorId);
         } catch (RemoteException remoteException) {
             Log.e(TAG, "getSupportedCameras: RemoteException");
             return null;
@@ -426,12 +266,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
     @Override
     public int startCameraPreview(OutputSurface outputSurface, int cameraType,
             long sessionId) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mStreamService.previewStartCameraSurface(outputSurface, cameraType, sessionId);
+            sCarDashcamService.previewStartCameraSurface(outputSurface, cameraType, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -440,12 +280,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int stopCameraPreview(int cameraType, long sessionId) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mStreamService.previewStopCameraSurface(cameraType, sessionId);
+            sCarDashcamService.previewStopCameraSurface(cameraType, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -454,7 +294,7 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int startCameraPreviewLocalRenderer(Surface surface, int cameraType, long sessionId) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
@@ -468,7 +308,7 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int stopCameraPreviewLocalRenderer(int cameraType, long sessionId) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
@@ -483,12 +323,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
     @Override
     public int setVideoStreamCallback(int cameraType, long sessionId,
             @NonNull SensorFrameCallback streamCallback) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mStreamService.setStreamCallback(cameraType, sessionId, streamCallback);
+            sCarDashcamService.setStreamCallback(cameraType, sessionId, streamCallback);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -498,12 +338,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
     @Override
     public int removeVideoStreamCallback(int cameraType, long sessionId,
             @NonNull SensorFrameCallback streamCallback) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mStreamService.removeStreamCallback(cameraType, sessionId,
+            sCarDashcamService.removeStreamCallback(cameraType, sessionId,
                     streamCallback);
             return ERROR_NONE;
         } catch (RemoteException exception) {
@@ -513,12 +353,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int startVideoStream(int cameraType, long sessionId) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mStreamService.startStream(cameraType, sessionId);
+            sCarDashcamService.startStream(cameraType, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -527,16 +367,16 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int stopAllVideoStreams(long sessionId) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            if (mStreamService.getSupportedCameraDescriptions().isEmpty()) {
+            if (sCarDashcamService.getSupportedCameraDescriptions().isEmpty()) {
                 return SensorFrameCallback.ERROR_UNAVAILABLE;
             }
 
-            List<CameraDescription> cameras = mStreamService.getSupportedCameraDescriptions();
+            List<CameraDescription> cameras = sCarDashcamService.getSupportedCameraDescriptions();
             for (CameraDescription camera : cameras) {
                 stopVideoStream(camera.getSensorId(), sessionId);
             }
@@ -548,12 +388,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int stopVideoStream(int cameraType, long sessionId) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mStreamService.stopStream(cameraType, sessionId);
+            sCarDashcamService.stopStream(cameraType, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -563,12 +403,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
     @Override
     public int returnFrameBuffer(int cameraType,
             SensorFrameDescriptor carDashcamBufferDescriptor) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mStreamService.returnFrameBuffer(cameraType, carDashcamBufferDescriptor);
+            sCarDashcamService.returnFrameBuffer(cameraType, carDashcamBufferDescriptor);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             Log.e(TAG, "returnFrameBuffer fails! " + carDashcamBufferDescriptor.getId());
@@ -585,12 +425,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
      * @param callback The callback to receive the snapshots.
      */
     public long captureSnapshot(SnapshotRequest request, SnapshotCallback callback) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            return mStreamService.captureSnapshot(request, callback);
+            return sCarDashcamService.captureSnapshot(request, callback);
         } catch (RemoteException e) {
             Log.e(TAG, "captureSnapshot fails! " + e);
             return ERROR_REMOTE_ERROR;
@@ -603,12 +443,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
      * @param snapshotSessionId SessionId returned in captureSnapshot
      */
     public int cancelSnapshotRequest(long snapshotSessionId) {
-        if (mStreamService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            return mStreamService.cancelSnapshotRequest(snapshotSessionId);
+            return sCarDashcamService.cancelSnapshotRequest(snapshotSessionId);
         } catch (RemoteException e) {
             Log.e(TAG, "cancelSnapshotRequest fails! " + e);
             return ERROR_REMOTE_ERROR;
@@ -617,12 +457,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int addRecordingStateListener(RecordingStateListener listener) {
-        if (mRecorderService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mRecorderService.addRecordingStateListener(listener);
+            sCarDashcamService.addRecordingStateListener(listener);
             return ERROR_NONE;
         } catch (RemoteException remoteException) {
             Log.d(TAG, "addRecordingStateListener: RemoteException");
@@ -632,12 +472,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int removeRecordingStateListener(RecordingStateListener listener) {
-        if (mRecorderService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mRecorderService.removeRecordingStateListener(listener);
+            sCarDashcamService.removeRecordingStateListener(listener);
             return ERROR_NONE;
         } catch (RemoteException remoteException) {
             Log.e(TAG, "removeRecordingStateListener: RemoteException");
@@ -647,12 +487,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public long startRecordings(RecordingRequest recordingRequest) {
-        if (mRecorderService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            return mRecorderService.startRecording(recordingRequest);
+            return sCarDashcamService.startRecording(recordingRequest);
         } catch (RemoteException remoteException) {
             Log.e(TAG, "startRecording: RemoteException");
             return ERROR_REMOTE_ERROR;
@@ -661,13 +501,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public long[] startRecordings(@NonNull List<RecordingRequest> recordingRequests) {
-
-        if (mRecorderService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return new long[]{ERROR_DISCONNECTED};
         }
 
         try {
-            return mRecorderService.startRecordings(recordingRequests);
+            return sCarDashcamService.startRecordings(recordingRequests);
         } catch (RemoteException remoteException) {
             Log.e(TAG, "startRecording: RemoteException");
             return new long[]{ERROR_REMOTE_ERROR};
@@ -676,12 +515,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public Recording stopRecording(long sessionId) {
-        if (mRecorderService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return null;
         }
 
         try {
-            return mRecorderService.stopRecording(sessionId);
+            return sCarDashcamService.stopRecording(sessionId);
         } catch (RemoteException remoteException) {
             Log.e(TAG, "stopRecording: RemoteException");
             return null;
@@ -690,12 +529,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public List<RecordingRequest> getActiveRecordings() {
-        if (mRecorderService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return null;
         }
 
         try {
-            return new ArrayList<>(mRecorderService.getActiveRecordings());
+            return new ArrayList<>(sCarDashcamService.getActiveRecordings());
         } catch (RemoteException remoteException) {
             Log.e(TAG, "getActiveRecordings: RemoteException");
             return null;
@@ -704,12 +543,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public List<Recording> getRecordings() {
-        if (mRecorderService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return null;
         }
 
         try {
-            return mRecorderService.getRecordings();
+            return sCarDashcamService.getRecordings();
         } catch (RemoteException remoteException) {
             Log.e(TAG, "getRecordings: RemoteException");
             return null;
@@ -718,12 +557,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int deleteRecording(Recording recordingMetaData) {
-        if (mRecorderService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            return mRecorderService.deleteRecording(recordingMetaData) ? ERROR_NONE
+            return sCarDashcamService.deleteRecording(recordingMetaData) ? ERROR_NONE
                     : ERROR_OPERATION_FAILED;
         } catch (RemoteException remoteException) {
             Log.e(TAG, "deleteRecording: RemoteException");
@@ -733,12 +572,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public long createTriggerSessionId() {
-        if (mTriggerService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            return mTriggerService.createSession();
+            return sCarDashcamService.createTriggerSession();
         } catch (RemoteException remoteException) {
             Log.e(TAG, "getActiveTriggers: RemoteException");
             return ERROR_REMOTE_ERROR;
@@ -747,12 +586,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public List<TriggerDesc> getActiveTriggers() {
-        if (mTriggerService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return null;
         }
 
         try {
-            return new ArrayList<>(mTriggerService.getTriggers());
+            return new ArrayList<>(sCarDashcamService.getTriggers());
         } catch (RemoteException remoteException) {
             Log.e(TAG, "getActiveTriggers: RemoteException");
             return null;
@@ -761,12 +600,12 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int addTrigger(TriggerDesc triggerDesc, int sessionId) {
-        if (mTriggerService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mTriggerService.addTrigger(triggerDesc, sessionId);
+            sCarDashcamService.addTrigger(triggerDesc, sessionId);
             return ERROR_NONE;
         } catch (RemoteException remoteException) {
             Log.e(TAG, "getActiveTriggers: RemoteException");
@@ -776,17 +615,21 @@ public final class CarDashcamManager implements ICarDashcamManager{
 
     @Override
     public int removeTrigger(TriggerDesc triggerDesc, long sessionId) {
-        if (mTriggerService == null || !mConnectionState.isReady()) {
+        if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            mTriggerService.removeTrigger(triggerDesc, sessionId);
+            sCarDashcamService.removeTrigger(triggerDesc, sessionId);
             return ERROR_NONE;
         } catch (RemoteException remoteException) {
             Log.e(TAG, "getActiveTriggers: RemoteException");
             return ERROR_REMOTE_ERROR;
         }
+    }
+
+    private boolean isRemoteAvailable() {
+        return sCarDashcamService != null && mConnectionState.isReady();
     }
 
     @Override

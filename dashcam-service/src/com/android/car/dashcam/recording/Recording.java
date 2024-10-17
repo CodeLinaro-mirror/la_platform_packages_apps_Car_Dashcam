@@ -45,6 +45,7 @@ public final class Recording implements Parcelable {
     private final List<String> mActiveSegments;
     private transient M3u8PlaylistWriter mPlaylistWriter;
     private RecordingLength mRecordingLength;
+    private transient String mClientId;
 
     // Metadata fields
     private final int mSensorId;
@@ -57,13 +58,13 @@ public final class Recording implements Parcelable {
     private final int mVideoBitrate;
     private Location mLocation;
 
-    public Recording(int sensorId, @Nullable String thumbnailUri, @Nullable String m3u8File,
-            long timeStamp, String resolution, long segmentLengthMs,
-            RecordingLength recordingLength, String videoCodec,
-            int videoBitrate, @Nullable TriggerDesc triggerDesc,
-            @Nullable Location location, long sessionId, long groupId,
-            @Nullable List<String> segments) {
+    public Recording(int sensorId, String clientId, @Nullable String thumbnailUri,
+            @Nullable String m3u8File, long timeStamp, String resolution, long segmentLengthMs,
+            RecordingLength recordingLength, String videoCodec, int videoBitrate,
+            @Nullable TriggerDesc triggerDesc, @Nullable Location location, long sessionId,
+            long groupId, @Nullable List<String> segments) {
         this.mSensorId = sensorId;
+        this.mClientId = clientId;
         this.mThumbnailUri = thumbnailUri;
         this.mM3u8File = m3u8File;
         this.mRecordingTriggerTimeStamp = timeStamp;
@@ -188,13 +189,17 @@ public final class Recording implements Parcelable {
     /** Adds a file segment to the list of file segments */
     public void addSegment(File segmentFile) throws IOException {
         mActiveSegments.add(segmentFile.toString());
-        mPlaylistWriter.addSegment(segmentFile, this);
+        if (mPlaylistWriter != null) {
+            mPlaylistWriter.addSegment(segmentFile, this);
+        }
     }
 
     /** Adds a file segment to the list of file segments */
     public void removeSegment(File segmentFile) throws IOException {
         mActiveSegments.remove(segmentFile.toString());
-        mPlaylistWriter.removeSegment(segmentFile, this);
+        if (mPlaylistWriter != null) {
+            mPlaylistWriter.removeSegment(segmentFile, this);
+        }
     }
 
     public void setPlaylistWriter(M3u8PlaylistWriter m3u8PlaylistWriter) {
@@ -258,6 +263,14 @@ public final class Recording implements Parcelable {
 
     public Location getLocation() {
         return mLocation;
+    }
+
+    public String getClientId() {
+        return mClientId;
+    }
+
+    public void setClientId(String clientId) {
+        this.mClientId = clientId;
     }
 
     @Override

@@ -16,6 +16,8 @@
 
 package com.android.car.dashcam.app.utils;
 
+import android.text.TextUtils;
+
 import java.io.File;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -46,7 +48,7 @@ public class PlaylistUtils {
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
             return LocalDateTime.parse(timestampString, formatter);
         } catch (DateTimeParseException e) {
-            return LocalDateTime.MIN; // Or another default value
+            return LocalDateTime.MIN;
         }
     }
 
@@ -54,16 +56,33 @@ public class PlaylistUtils {
     public static String extractCamera(String filePath) {
         File file = new File(filePath);
         String fileName = file.getName();
+
+        if (TextUtils.isEmpty(fileName)) {
+            return "Unknown";
+        }
+
         String[] parts = fileName.split("-");
-        if (parts.length == 3) {
+        if (parts.length > 0) {
             return parts[0];
         } else {
-            return "UNKNOWN"; // Or handle invalid filename format differently
+            return "Unknown";
         }
     }
 
     /** Extracts the recording session ID from the m3u8 playlist filename */
     public static long extractSession(String filePath) {
+        File file = new File(filePath);
+        String fileName = file.getName();
+        String[] parts = fileName.split("-");
+        if (parts.length == 3) {
+            return Long.parseLong(parts[2]);
+        } else {
+            return -1;
+        }
+    }
+
+    /** Extracts the recording group ID from the segment filename */
+    public static long extractGroup(String filePath) {
         File file = new File(filePath);
         String fileName = file.getName();
         String[] parts = fileName.split("-");

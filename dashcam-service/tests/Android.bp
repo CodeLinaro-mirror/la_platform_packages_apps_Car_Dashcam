@@ -18,28 +18,26 @@ package {
 
 android_test {
     name: "DashcamServiceTests",
-    enabled: false,
+    enabled: true,
     certificate: "platform",
     privileged: true,
     enforce_uses_libs: false,
+    platform_apis : true,
 
-    min_sdk_version: "33",
-    target_sdk_version: "33",
-    sdk_version: "system_current",
-
-    resource_dirs: ["res"],
+    manifest: "AndroidManifest.xml",
 
     srcs: [
         "src/**/*.java",
     ],
 
+    instrumentation_for: "DashcamService",
+
     libs: [
         "android.car-stubs",
         "android.car-system-stubs",
-        "android.test.base",
-        "android.test.mock",
+        "android.test.base.stubs",
         "android.test.mock.stubs",
-        "android.test.runner",
+        "android.test.runner.stubs",
     ],
 
     static_libs: [
@@ -62,7 +60,10 @@ android_test {
         "libstaticjvmtiagent",
     ],
 
-    manifest: "AndroidManifest.xml",
+    use_embedded_native_libs: true,
 
-    instrumentation_for: "DashcamService",
+    optional_uses_libs: [
+        "androidx.window.extensions",
+        "androidx.window.sidecar",
+    ],
 }

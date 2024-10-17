@@ -35,14 +35,14 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Base class for Dashcam local service implementations.
+ * Base class for Dashcam module implementations.
  */
-public interface ICarDashcamServiceBase {
-    String TAG = ICarDashcamServiceBase.class.getSimpleName();
-    Map<Long, String> sSessionPackageMap = new HashMap<>();
+public abstract class CarDashcamModuleBase {
+    public static String TAG = CarDashcamModuleBase.class.getSimpleName();
+    Map<Long, String> mSessionPackageMap = new HashMap<>();
 
     /** Enforces the list of permissions for callers UID, PID */
-    default void enforcePermissions(Context context, String... permissions) {
+    void enforcePermissions(Context context, String... permissions) {
         if ("eng".equals(Build.TYPE) || "userdebug".equals(Build.TYPE)) {
             Log.w(TAG, "Skipping permission checks in userdebug/eng build");
             return;
@@ -66,7 +66,7 @@ public interface ICarDashcamServiceBase {
     }
 
     /** Searches all passed in sensorGroups for supplied sensorId. */
-    default SensorSource getSource(int sensorId, List<SensorGroup> sensorGroups) {
+    public SensorSource getSource(int sensorId, List<SensorGroup> sensorGroups) {
         // Find source group with ID.
         Optional<SensorGroup> sensorGroup = SensorUtils.getSensorGroupForId(sensorId, sensorGroups);
 
@@ -82,16 +82,16 @@ public interface ICarDashcamServiceBase {
     }
 
     /** Searches all passed in sensorGroups for supplied sensorId. */
-    default SensorGroup getSourceGroup(int sensorId, List<SensorGroup> sensorGroups) {
+    public SensorGroup getSourceGroup(int sensorId, List<SensorGroup> sensorGroups) {
         Optional<SensorGroup> sensorGroup = SensorUtils.getSensorGroupForId(sensorId, sensorGroups);
         return sensorGroup.orElse(null);
     }
 
     /** Returns a unique long sessionId */
-    default long generateSessionId() {
+    public long generateSessionId() {
         return SessionIdGenerator.generateUniqueSessionId();
     }
 
     /** Creates a record of package to sessionId */
-    long recordSessionId();
+    abstract long recordSessionId();
 }

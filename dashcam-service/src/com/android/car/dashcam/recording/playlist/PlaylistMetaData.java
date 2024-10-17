@@ -28,7 +28,6 @@ public class PlaylistMetaData implements Parcelable {
     private List<SegmentMetaData> mSegments;
     private final String mThumbnailUri;
     private final long mSessionId;
-
     private final long mGroupId;
     private final long mStartTimeStamp;
     private final Location mLocation;

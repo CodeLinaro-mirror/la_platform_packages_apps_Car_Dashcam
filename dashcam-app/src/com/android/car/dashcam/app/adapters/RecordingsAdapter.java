@@ -33,7 +33,7 @@ import com.android.car.dashcam.app.R;
 import com.android.car.dashcam.app.utils.PlaylistUtils;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.playlist.PlaylistMetaData;
-import com.android.car.dashcam.recording.playlist.SegmentMetaData;
+import com.android.car.dashcam.sink.data.TriggerDesc;
 
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -51,29 +51,49 @@ import java.util.stream.Collectors;
 public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.ViewHolder> {
 
     private static final String TAG = RecordingsAdapter.class.getSimpleName();
-    private List<Recording> mRecordings;
+    private final List<TriggerDesc> mTriggers;
+    private List<Recording> mRecordingsUnfiltered;
+    private List<Recording> mRecordingsFiltered;
     private final Map<Recording, PlaylistMetaData> mRecordingMetadataMap;
     private final Consumer<Recording> mOnRecordingSelected;
 
     // Constructor
     public RecordingsAdapter(List<Recording> recordings,
             Map<Recording, PlaylistMetaData> recordingMetadataMap,
+            List<TriggerDesc> triggers,
             Consumer<Recording> onRecordingSelected) {
         updateRecordings(recordings);
         this.mRecordingMetadataMap = recordingMetadataMap;
+        this.mTriggers = triggers;
         this.mOnRecordingSelected = onRecordingSelected;
     }
 
-    /** Update recordings in the adapter */
+//    /** Update recordings in the adapter, shows unique sessionIds */
+//    public void updateRecordings(List<Recording> newRecordings) {
+//        Set<Long> seenSessionIds = new HashSet<>(); // Track seen session IDs
+//
+//        if (newRecordings == null) return;
+//
+//        this.mRecordings = newRecordings.stream().filter(
+//                recording -> seenSessionIds.add(recording.getSessionId())).sorted(
+//                Comparator.comparing(recording -> PlaylistUtils.extractTimestamp(
+//                        recording.getM3u8File()))).collect(Collectors.toList());
+//        notifyDataSetChanged();
+//    }
+
+    /** Update recordings in the adapter, shows unique groupIds */
     public void updateRecordings(List<Recording> newRecordings) {
-        Set<Long> seenSessionIds = new HashSet<>(); // Track seen session IDs
+        Set<Long> seenGroupIds = new HashSet<>();
 
         if (newRecordings == null) return;
 
-        this.mRecordings = newRecordings.stream().filter(
-                recording -> seenSessionIds.add(recording.getSessionId())).sorted(
-                Comparator.comparing(recording -> PlaylistUtils.extractTimestamp(
-                        recording.getM3u8File()))).collect(Collectors.toList());
+        this.mRecordingsUnfiltered = newRecordings;
+        this.mRecordingsFiltered = newRecordings.stream()
+                .filter(recording -> seenGroupIds.add(recording.getGroupId()))
+                .sorted(Comparator.comparing(recording -> PlaylistUtils.extractTimestamp(
+                        recording.getM3u8File())))
+                .collect(Collectors.toList());
+
         notifyDataSetChanged();
     }
 
@@ -95,19 +115,43 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Vi
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View itemView = LayoutInflater.from(parent.getContext()).inflate(
-                R.layout.recording_list_item, parent, false);
+                R.layout.recording_grid_item, parent, false);
         return new ViewHolder(itemView);
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        Recording recording = mRecordings.get(position);
-        PlaylistMetaData playlistMetadata = mRecordingMetadataMap.get(recording);
+        Recording recording = mRecordingsFiltered.get(position);
 
-        if (recording == null || playlistMetadata == null) return;
+        if (recording == null) {
+            return;
+        }
 
+        // Find all recordings with the same group ID
+        List<Recording> groupRecordings = mRecordingsUnfiltered.stream()
+                .filter(r -> r.getGroupId() == recording.getGroupId())
+                .collect(Collectors.toList());
+
+        // Find the earliest recording in the group
+        Recording earliestRecording = groupRecordings.stream()
+                .min(Comparator.comparing(Recording::getStartTime))
+                .orElse(recording);
+
+        //Find the latest recording in the group
+        Recording latestRecording = groupRecordings.stream()
+                .max(Comparator.comparing(Recording::getStartTime))
+                .orElse(recording);
+
+        // Use earliest recording in the recording group as the time and location, maybe use latest?
+        PlaylistMetaData earliestPlaylistMetadata = mRecordingMetadataMap.get(earliestRecording);
+
+        if (earliestPlaylistMetadata == null) {
+            return;
+        }
+
+        // Extract date, time, and location from the earliest recording
         LocalDateTime localDateTime = PlaylistUtils.extractTimestamp(
-                playlistMetadata.getStartTimeStamp());
+                earliestRecording.getRecordingTriggerTimeStamp());
         if (localDateTime != null) {
             String timestamp = localDateTime.format(
                     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
@@ -116,16 +160,24 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Vi
             holder.fileNameTextView.setText("Unknown time");
         }
 
-        List<SegmentMetaData> segments = playlistMetadata.getSegments();
-
-        String formattedTriggers = segments.stream().map(
-                SegmentMetaData::getTriggerName).distinct().collect(Collectors.joining(", "));
+        // Compile unique triggers across all recordings in the group
+        List<String> uniqueTriggerDescriptions = groupRecordings.stream()
+                .flatMap(r -> mRecordingMetadataMap.get(r).getSegments().stream()
+                        .map(segment -> mTriggers.stream()
+                                .filter(trigger -> trigger.getTriggerName().equals(
+                                        segment.getTriggerName()))
+                                .map(TriggerDesc::getDescription)
+                                .findFirst()
+                                .orElse(segment.getTriggerName())))
+                .distinct()
+                .collect(Collectors.toList());
+        String formattedTriggers = String.join(", ", uniqueTriggerDescriptions);
         holder.triggerTextView.setText(formattedTriggers);
 
-        // Set thumbnail (use your preferred image loading library)
-        if (playlistMetadata.getThumbnailUri() != null && !TextUtils.isEmpty(
-                playlistMetadata.getThumbnailUri())) {
-            try (FileInputStream fis = new FileInputStream(playlistMetadata.getThumbnailUri())) {
+        // Set thumbnail from latest recording
+        if (latestRecording.getThumbnailUri() != null && !TextUtils.isEmpty(
+                latestRecording.getThumbnailUri())) {
+            try (FileInputStream fis = new FileInputStream(latestRecording.getThumbnailUri())) {
                 Bitmap bitmap = BitmapFactory.decodeStream(fis);
                 holder.thumbnailImageView.setImageBitmap(bitmap);
             } catch (IOException e) {
@@ -143,6 +195,6 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Vi
 
     @Override
     public int getItemCount() {
-        return mRecordings.size();
+        return mRecordingsFiltered == null ? 0 : mRecordingsFiltered.size();
     }
 }

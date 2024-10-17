@@ -1,5 +1,5 @@
 Client side API for DashcamService.
 
-Handles connecting to DashcamService and exposes public API to DashcamService.
+Handles connecting to DashcamService and exposes public API to clients.
 
 Include in Dashcam apps to use DashcamService Apis.

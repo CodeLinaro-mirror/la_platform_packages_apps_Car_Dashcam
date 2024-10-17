@@ -72,9 +72,10 @@ public class M3u8PlaylistReader {
                 float duration = Float.parseFloat(
                         segment.getAttributes().get(Element.KEY_ELEMENT_VALUE));
 
-                Location location = new Location(LocationManager.GPS_PROVIDER);
+                Location location = null;
                 String locationString = segment.getAttributes().get("LOCATION");
                 if (locationString != null) {
+                    location = new Location(LocationManager.GPS_PROVIDER);
                     location.setLatitude(Float.parseFloat(locationString.split(":")[0]));
                     location.setLongitude(Float.parseFloat(locationString.split(":")[1]));
                 }
@@ -103,11 +104,12 @@ public class M3u8PlaylistReader {
                     groupElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE));
 
             StreamInfo streamInfoElement = playlist.getElement(StreamInfo.class);
-            Location location = new Location(LocationManager.GPS_PROVIDER);
+            Location location = null;
             String locationString = streamInfoElement.getAttributes().get("LOCATION");
             if (locationString != null) {
-                location.setLatitude(Double.parseDouble(locationString.split(":")[0]));
-                location.setLongitude(Double.parseDouble(locationString.split(":")[1]));
+                location = new Location(LocationManager.GPS_PROVIDER);
+                location.setLatitude(Float.parseFloat(locationString.split(":")[0]));
+                location.setLongitude(Float.parseFloat(locationString.split(":")[1]));
             }
 
             return new PlaylistMetaData(metadataList, thumbnailUri, startTime, location,
@@ -119,7 +121,7 @@ public class M3u8PlaylistReader {
     }
 
     /**
-     * Extracts metadata from an M3U8 playlist file and creates a RecordingMetaData object.
+     * Extracts metadata from an M3U8 playlist file and creates a Recording object.
      *
      * @param m3u8File The File object representing the M3U8 playlist.
      * @return A RecordingMetaData object containing the extracted metadata, or null if an error
@@ -153,11 +155,12 @@ public class M3u8PlaylistReader {
             int bitrate = Integer.parseInt(
                     streamInfo.getAttributes().get(StreamInfo.KEY_REQUIRED_BITRATE));
             String resolution = streamInfo.getAttributes().get(StreamInfo.KEY_REQUIRED_RESOLUTION);
-            Location location = new Location(LocationManager.GPS_PROVIDER);
+            Location location = null;
             String locationString = streamInfo.getAttributes().get("LOCATION");
             if (locationString != null) {
-                location.setLatitude(Double.parseDouble(locationString.split(":")[0]));
-                location.setLongitude(Double.parseDouble(locationString.split(":")[1]));
+                location = new Location(LocationManager.GPS_PROVIDER);
+                location.setLatitude(Float.parseFloat(locationString.split(":")[0]));
+                location.setLongitude(Float.parseFloat(locationString.split(":")[1]));
             }
 
             ProgramDateTime programDateTime = playlist.getElement(ProgramDateTime.class);
@@ -177,7 +180,7 @@ public class M3u8PlaylistReader {
 
             List<String> segments = parsePlaylistToFiles(m3u8File);
 
-            return new Recording(cameraType, thumbnailUri, m3u8File.getAbsolutePath(),
+            return new Recording(cameraType, "", thumbnailUri, m3u8File.getAbsolutePath(),
                     startTime, resolution, duration, recordingLength, encodingString, bitrate,
                     null, location, sessionId, groupId, segments);
 

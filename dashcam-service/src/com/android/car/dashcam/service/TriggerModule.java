@@ -16,11 +16,9 @@
 
 package com.android.car.dashcam.service;
 
-import android.car.Car;
 import android.content.Context;
 import android.location.LocationManager;
 import android.os.Binder;
-import android.os.RemoteException;
 import android.util.Log;
 
 import com.android.car.dashcam.config.ConfigReader;
@@ -53,7 +51,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * Default implementation of  {@link ITriggerService}.
+ * Default implementation of  {@link ITriggerModule}.
  * <p>
  * Builds <@link Trigger> list with all {@link SensorGroup}s.
  * </p>
@@ -62,112 +60,94 @@ import java.util.stream.Collectors;
  * Provides list of active triggers, and allows add and remove of non-OEM triggers.
  * </p>
  */
-public class TriggerService extends ITriggerService.Stub implements ICarDashcamServiceBase {
-    //Default OEM ID.
-    private static final String TAG = TriggerService.class.getSimpleName();
-    public static final long OEM_TRIGGER_SESSION_ID = 555;
-    private final Context mContext;
-    private final Car mCar;
-    private final List<SensorGroup> mSensorGroups;
-    private final TriggerDispatcher mTriggerDispatcher;
-    private final List<TriggerDesc> mConfigTriggerDescs = new ArrayList<>();
+public class TriggerModule extends CarDashcamModuleBase implements ITriggerModule {
+    private static final String TAG = TriggerModule.class.getSimpleName();
+    public static String mOemClientId;
+    private Context mContext;
+    private List<SensorGroup> mSensorGroups;
+    private TriggerDispatcher mTriggerDispatcher;
     private final List<Trigger<?>> mActiveTriggers = new ArrayList<>();
-
-    /**
-     * @param context        used to grab SensorManager
-     * @param car            - Connected car reference.
-     * @param recorderBinder handle to IRecorderService
-     * @param oemSessionId   - SessionID to indicate a trigger is an OEM trigger.
-     */
-    public TriggerService(Context context, Car car, IRecorderService recorderBinder,
-            List<SensorGroup> sensorGroups, long oemSessionId) {
-        this.mContext = context;
-        this.mCar = car;
-        this.mTriggerDispatcher = new TriggerDispatcher(mContext, recorderBinder,
-                context.getSystemService(LocationManager.class));
-        this.mSensorGroups = sensorGroups;
-        init(oemSessionId);
-    }
-
-    /**
-     * Not implemented, we have a local instance of this service stub API in CarDashcamService
-     * which is a foreground service, so this API will not become unreachable. In the case
-     * there is a custom ITriggerService Implementation, we need to start the service
-     * foregrounded so it does not get collected or shut down by the system. Service is
-     * responsible for going foreground.
-     */
-    @Override
-    public void startForeground() throws RemoteException {
-
-    }
 
     @Override
     public void addTrigger(TriggerDesc trigger, long sessionId) {
         checkPermissions(sessionId);
-        buildTrigger(trigger, sessionId);
+        String clientId = mSessionPackageMap.get(sessionId);
+        buildTrigger(trigger, clientId);
     }
 
     @Override
     public void removeTrigger(TriggerDesc trigger, long sessionId) {
         checkPermissions(sessionId);
 
-        //prevent removal of OEM config triggers
-        if (mConfigTriggerDescs.contains(trigger)) return;
+        String clientId = mSessionPackageMap.get(sessionId);
 
+        //Filter out OEM triggers, match client ID and trigger Descriptions.
         List<Trigger<?>> triggers =
                 mActiveTriggers
                         .stream()
-                        .filter(it -> it.getSessionId() == sessionId)
+                        .filter(it -> !Objects.equals(it.getClientId(), mOemClientId))
+                        .filter(it -> Objects.equals(it.getClientId(), clientId))
                         .filter(it -> it.getTriggerDesc().equals(trigger))
                         .collect(Collectors.toCollection(ArrayList::new));
 
         mActiveTriggers.removeAll(triggers);
     }
 
-    private void init(long sessionId) {
+    @Override
+    public void init(Context context, IRecorderModule recorderBinder,
+            List<SensorGroup> sensorGroups, String oemClientId) {
+        this.mContext = context;
 
-        Log.i(TAG, "SupportedIDs: " + mSensorGroups.stream().map(
+        mOemClientId = context.getPackageName();
+
+        this.mTriggerDispatcher = new TriggerDispatcher(mContext, recorderBinder,
+                context.getSystemService(LocationManager.class));
+        this.mSensorGroups = sensorGroups;
+
+        Log.v(TAG, "SupportedIDs: " + mSensorGroups.stream().map(
                 it -> Arrays.toString(it.getSupportedIds())).collect(Collectors.joining()));
 
         List<EventTrigger> triggers = Objects.requireNonNull(
                 ConfigReader.readConfig(mContext)).getEventTriggers().getEventTriggers();
 
+        List<TriggerDesc> oemTriggerDescs = new ArrayList<>();
+
         for (EventTrigger eventTrigger : triggers) {
-            mConfigTriggerDescs.add(new TriggerDesc(eventTrigger));
+            oemTriggerDescs.add(new TriggerDesc(eventTrigger));
         }
 
-        buildTriggers(sessionId);
+        buildTriggers(oemTriggerDescs, oemClientId);
     }
 
-    private void buildTriggers(long sessionId) {
-        for (TriggerDesc triggerDesc : mConfigTriggerDescs) {
-            buildTrigger(triggerDesc, sessionId);
+    private void buildTriggers(List<TriggerDesc> triggerDescs, String clientId) {
+        for (TriggerDesc triggerDesc : triggerDescs) {
+            buildTrigger(triggerDesc, clientId);
         }
-        Log.v(TAG,
-                "buildTriggers built: " + mActiveTriggers.stream().map(Objects::toString).collect(
-                        Collectors.joining()));
+        Log.v(TAG, "buildTriggers built: " + mActiveTriggers.stream()
+                .map(Objects::toString)
+                .collect(Collectors.joining()));
     }
 
-    private void buildTrigger(TriggerDesc triggerDesc, long sessionId) {
+    private void buildTrigger(TriggerDesc triggerDesc, String clientId) {
         switch (EventTrigger.SensorType.valueOf(triggerDesc.getMonitoringSensorType())) {
             case VHAL:
-                buildVHALTrigger(triggerDesc, sessionId);
+                buildVHALTrigger(triggerDesc, clientId);
                 break;
             case COMPOSITE:
-                buildCompositeTrigger(triggerDesc, sessionId);
+                buildCompositeTrigger(triggerDesc, clientId);
                 break;
             case PERCEPTION:
-                buildPerceptionTrigger(triggerDesc, sessionId);
+                buildPerceptionTrigger(triggerDesc, clientId);
                 break;
             case SENSOR_MANAGER:
-                buildSensorManagerTrigger(triggerDesc, sessionId);
+                buildSensorManagerTrigger(triggerDesc, clientId);
                 break;
             case MANUAL:
                 //Nothing needs to be built
         }
     }
 
-    private void buildVHALTrigger(TriggerDesc triggerDesc, long sessionId) {
+    private void buildVHALTrigger(TriggerDesc triggerDesc, String clientId) {
         SensorDataSource sensorDataSource = (SensorDataSource) getSource(
                 triggerDesc.getMonitoringSensorId(), mSensorGroups);
 
@@ -180,7 +160,7 @@ public class TriggerService extends ITriggerService.Stub implements ICarDashcamS
         switch (EventTrigger.SensorValueType.valueOf(triggerDesc.getMonitoringSensorValueType())) {
             case INT_ARRAY:
             case FLOAT_ARRAY:
-                Trigger<? extends List<Number>> triggerArray = new VHALTrigger<>(sessionId,
+                Trigger<? extends List<Number>> triggerArray = new VHALTrigger<>(clientId,
                         triggerDesc, mTriggerDispatcher, sensorDataSource,
                         createEvaluator(triggerDesc), new NumberArrayArithmetic());
                 triggerArray.start();
@@ -189,7 +169,7 @@ public class TriggerService extends ITriggerService.Stub implements ICarDashcamS
 
             case INT:
             case FLOAT:
-                Trigger<Number> triggerNum = new VHALTrigger<>(sessionId, triggerDesc,
+                Trigger<Number> triggerNum = new VHALTrigger<>(clientId, triggerDesc,
                         mTriggerDispatcher, sensorDataSource, createEvaluator(triggerDesc),
                         new NumberArithmetic<>());
                 triggerNum.start();
@@ -197,7 +177,7 @@ public class TriggerService extends ITriggerService.Stub implements ICarDashcamS
                 break;
 
             case BOOLEAN:
-                Trigger<Boolean> triggerBool = new VHALTrigger<>(sessionId, triggerDesc,
+                Trigger<Boolean> triggerBool = new VHALTrigger<>(clientId, triggerDesc,
                         mTriggerDispatcher, sensorDataSource, createEvaluator(triggerDesc),
                         new BooleanArithmetic());
                 triggerBool.start();
@@ -205,7 +185,7 @@ public class TriggerService extends ITriggerService.Stub implements ICarDashcamS
                 break;
 
             case STRING:
-                Trigger<String> triggerString = new VHALTrigger<>(sessionId, triggerDesc,
+                Trigger<String> triggerString = new VHALTrigger<>(clientId, triggerDesc,
                         mTriggerDispatcher, sensorDataSource, createEvaluator(triggerDesc),
                         new StringArithmetic());
                 triggerString.start();
@@ -215,7 +195,7 @@ public class TriggerService extends ITriggerService.Stub implements ICarDashcamS
         }
     }
 
-    private void buildSensorManagerTrigger(TriggerDesc triggerDesc, long sessionId) {
+    private void buildSensorManagerTrigger(TriggerDesc triggerDesc, String clientId) {
         SensorDataSource sensorDataSource = (SensorDataSource) getSource(
                 triggerDesc.getMonitoringSensorId(), mSensorGroups);
         if (sensorDataSource == null) {
@@ -223,18 +203,18 @@ public class TriggerService extends ITriggerService.Stub implements ICarDashcamS
                     + "supported.");
             return;
         }
-        SensorManagerTrigger<Number> trigger = new SensorManagerTrigger<>(sessionId, triggerDesc,
+        SensorManagerTrigger<Number> trigger = new SensorManagerTrigger<>(clientId, triggerDesc,
                 mTriggerDispatcher, sensorDataSource, createEvaluator(triggerDesc),
                 new NumberArrayArithmetic());
         trigger.start();
         mActiveTriggers.add(trigger);
     }
 
-    private void buildCompositeTrigger(TriggerDesc unusedTriggerDesc, long unusedSessionId) {
+    private void buildCompositeTrigger(TriggerDesc unusedTriggerDesc, String unusedclientId) {
         // TODO:
     }
 
-    private void buildPerceptionTrigger(TriggerDesc unusedTriggerDesc, long unusedSessionId) {
+    private void buildPerceptionTrigger(TriggerDesc unusedTriggerDesc, String unusedclientId) {
         // TODO:
     }
 
@@ -284,7 +264,7 @@ public class TriggerService extends ITriggerService.Stub implements ICarDashcamS
         int callingUid = Binder.getCallingUid();
         String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
         long session = generateSessionId();
-        sSessionPackageMap.put(session, callingPackage);
+        mSessionPackageMap.put(session, callingPackage);
         return session;
     }
 
@@ -292,8 +272,8 @@ public class TriggerService extends ITriggerService.Stub implements ICarDashcamS
         enforcePermissions(mContext, "android.car.permission.USE_DASHCAM_TRIGGER");
         int callingUid = Binder.getCallingUid();
         String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
-        if (!sSessionPackageMap.containsKey(sessionId) || !sSessionPackageMap.get(sessionId).equals(
-                callingPackage)) {
+        if (!mSessionPackageMap.containsKey(sessionId)
+                || !mSessionPackageMap.get(sessionId).equals(callingPackage)) {
             throw new SecurityException("Invalid SessionId");
         }
     }

@@ -33,13 +33,11 @@ import com.android.car.dashcam.source.SnapshotCallback;
 import com.android.car.dashcam.source.frame.CameraDescription;
 
 import java.util.List;
-import java.util.Locale;
 
 public class SnapshotController extends Controller implements CameraPicker.CameraPickerCallback {
 
     public static final String TAG = SnapshotController.class.getSimpleName();
 
-    private Spinner mCameraPicker;
     private Button mStartStopButton;
     private ImageView mSnapshotImage;
     private Spinner mIntervalSpinner;
@@ -74,16 +72,15 @@ public class SnapshotController extends Controller implements CameraPicker.Camer
     @Override
     public void setup() {
         mIntervalSpinner = mContent.findViewById(R.id.interval_picker);
-        mCameraPicker = mContent.findViewById(R.id.camera_picker);
+        Spinner cameraPicker = mContent.findViewById(R.id.camera_picker);
         mStartStopButton = mContent.findViewById(R.id.start_stop_button);
         mSnapshotImage = mContent.findViewById(R.id.snapshot_image);
 
         List<CameraDescription> cameras = mDashcamViewModel.getCameras();
-        CameraPicker.createCameraPicker(mCameraPicker, cameras, this);
+        CameraPicker.createCameraPicker(cameraPicker, cameras, this);
 
         ArrayAdapter<String> adapter = new ArrayAdapter<>(mContent.getContext(),
-                R.layout.dropdown_item,
-                getIntervalLabels());
+                R.layout.dropdown_item, getIntervalLabels());
         adapter.setDropDownViewResource(R.layout.dropdown_item);
         mIntervalSpinner.setAdapter(adapter);
         mIntervalSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -91,18 +88,20 @@ public class SnapshotController extends Controller implements CameraPicker.Camer
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 mDashcamViewModel.setSnapshotInterval(INTERVAL_VALUES[position]);
             }
+
             @Override
-            public void onNothingSelected(AdapterView<?> parent) { }
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
         });
         mIntervalSpinner.setSelection(0);
 
         mDashcamViewModel.getSnapshotSessionIdLiveData().observeForever(snapshotSessionId -> {
             if (snapshotSessionId == ONE_SHOT_SESSION_ID) {
-                mStartStopButton.setText("Start");
+                mStartStopButton.setText(R.string.button_snapshot_start);
                 mStartStopButton.setBackgroundColor(mContent.getContext().getResources().getColor(
                         R.color.snapshot_status_start));
             } else {
-                mStartStopButton.setText("Stop");
+                mStartStopButton.setText(R.string.button_snapshot_stop);
                 mStartStopButton.setBackgroundColor(mContent.getContext().getResources().getColor(
                         R.color.snapshot_status_stop));
             }
@@ -141,10 +140,14 @@ public class SnapshotController extends Controller implements CameraPicker.Camer
         String[] labels = new String[INTERVAL_VALUES.length];
         for (int i = 0; i < INTERVAL_VALUES.length; i++) {
             if (INTERVAL_VALUES[i] == -1) {
-                labels[i] = "One-shot";
+                labels[i] = mContainer.getContext().getString(R.string.label_snapshot_one_shot);
+            }
+            if (INTERVAL_VALUES[i] == 1000) {
+                labels[i] = mContainer.getContext().getString(
+                        R.string.label_snapshot_seconds_single, 1);
             } else {
-                labels[i] = String.format(Locale.getDefault(), "%d seconds",
-                        INTERVAL_VALUES[i] / 1000);
+                labels[i] = mContainer.getContext().getString(
+                        R.string.label_snapshot_seconds_plural, INTERVAL_VALUES[i] / 1000);
             }
         }
         return labels;

@@ -2,7 +2,7 @@
 
 ## Project Structure
 
-* **Dashcam-service:** Facade over Stream, Recording, and Trigger services.
+* **Dashcam-service:** Facade over Stream, Recording, and Trigger modules.
 * **Dashcam-manager:** Connects to DashcamService, exposes API to client.
 * **Dashcam-app:** Client using DashcamManager as a reference.
 
@@ -298,6 +298,6 @@ Run . ./tools/update.so.py from service module directory
 
 ### OEM customization
 
-Service dashcam-service/res/values/config.xml
+Modules dashcam-service/res/values/config.xml
 Camera and Trigger dashcam-service/src/assets/config.xml
 Or RROdashcam-service/src/assets/config.xml config_file with name of custom config file in assets folder.

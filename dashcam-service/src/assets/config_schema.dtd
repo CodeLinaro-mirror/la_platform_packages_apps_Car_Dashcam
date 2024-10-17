@@ -11,7 +11,6 @@
     <!ELEMENT record EMPTY>
     <!ATTLIST record
         save_location CDATA #REQUIRED
-        recorder_service CDATA #REQUIRED
         segment_length CDATA #REQUIRED
         max_storage CDATA #REQUIRED
         max_age CDATA #REQUIRED
@@ -26,7 +25,7 @@
         sensor_type (VHAL|COMPOSITE|PERCEPTION|SENSOR_MANAGER) #REQUIRED
         sensor_value_type (INT|INT_ARRAY|FLOAT|FLOAT_ARRAY|BOOLEAN|STRING) #REQUIRED
         propertyID CDATA #REQUIRED
-        propertyDesc CDATA ""
+        description CDATA ""
         threshold_type (AVERAGE|BOOLEAN|EQUALS|LEAP|LEAP_AVERAGE|LEAP_OVER|PEAK|PEAK_HOLD) #REQUIRED
         threshold_value CDATA #REQUIRED
         threshold_extra CDATA "0"

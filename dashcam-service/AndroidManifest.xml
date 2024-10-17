@@ -25,18 +25,15 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Only needed for internal fallback when no external drive -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.SYSTEM_CAMERA" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
 
     <uses-permission android:name="android.permission.SEND_CATEGORY_CAR_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
@@ -111,6 +108,17 @@
         android:directBootAware="true"
         android:requestLegacyExternalStorage="true">
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.android.car.dashcam.service.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"
+            />
+        </provider>
+
         <receiver android:name="com.android.car.dashcam.BootBroadcastReceiver"
             android:enabled="true"
             android:exported="true">
@@ -122,12 +130,9 @@
 
         <service android:name="com.android.car.dashcam.service.CarDashcamService"
             android:exported="true"
-            android:foregroundServiceType="systemExempted|camera">
+            android:foregroundServiceType="systemExempted">
             <intent-filter>
-                <action android:name="android.intent.action.dashcam.dashcam_service"/>
-                <action android:name="android.intent.action.dashcam.stream_service"/>
-                <action android:name="android.intent.action.dashcam.recorder_service"/>
-                <action android:name="android.intent.action.dashcam.trigger_service"/>
+                <action android:name="android.intent.action.dashcam.dashcam_service_api1"/>
             </intent-filter>
         </service>
     </application>

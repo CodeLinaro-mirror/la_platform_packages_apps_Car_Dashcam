@@ -37,15 +37,6 @@ import java.util.List;
  */
 public interface ICarDashcamManager {
 
-    int STREAM_SERVICE = 0;
-    int RECORDING_SERVICE = 1;
-    int TRIGGER_SERVICE = 2;
-
-    /** enumeration for services */
-    @IntDef(value = {STREAM_SERVICE, RECORDING_SERVICE, TRIGGER_SERVICE})
-    @interface ServiceModule {
-    }
-
     int ERROR_NONE = 0;
     int ERROR_DISCONNECTED = -5;
     int ERROR_INVALID_PARAMETERS = -2;
@@ -65,9 +56,6 @@ public interface ICarDashcamManager {
      * @return Unique session Id, or {@link ManagerError} if an error occurs.
      */
     long createStreamSessionId();
-
-    /** Returns the number of supported cameras */
-    int getCameraCount();
 
     /**
      * Returns a list of supporterd {@link CameraDescription}s.

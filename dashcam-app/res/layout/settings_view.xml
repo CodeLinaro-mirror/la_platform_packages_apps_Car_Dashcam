@@ -26,7 +26,7 @@
         android:id="@+id/camera_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Select Camera:"
+        android:text="@string/label_settings_select_camera"
         android:layout_marginTop="16dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/recording_status_buttons_scroll_view" />
@@ -43,7 +43,7 @@
         android:id="@+id/delete_recordings_button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Delete Recordings"
+        android:text="@string/button_settings_delete_recording"
         android:layout_marginTop="16dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/camera_picker" />
@@ -53,7 +53,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
-        android:text="Delete All"
+        android:text="@string/button_settings_delete_all"
         app:layout_constraintStart_toEndOf="@id/delete_recordings_button"
         app:layout_constraintTop_toTopOf="@id/delete_recordings_button"
         app:layout_constraintBottom_toBottomOf="@id/delete_recordings_button" />
