@@ -198,6 +198,8 @@ public class DashcamViewModel extends AndroidViewModel {
      * @param callback callback to receive the snapshot
      */
     public void requestSnapshot(SnapshotCallback callback) {
+        if (mSelectedCamera == null) return;
+
         boolean isRepeating = mSnapshotInterval > 0;
 
         SnapshotRequest request = new SnapshotRequest(mSelectedCamera.getSensorId(),

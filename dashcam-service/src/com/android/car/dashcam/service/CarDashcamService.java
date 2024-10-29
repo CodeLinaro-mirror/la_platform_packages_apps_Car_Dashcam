@@ -69,6 +69,8 @@ public final class CarDashcamService extends Service {
     private static final String NOTIFICATION_CHANNEL_ID_HIGH = "android.car.dashcam.service.high";
     private static final String NOTIFICATION_CHANNEL_ID_LOW = "android.car.dashcam.service.low";
     private static final String NOTIFICATION_CHANNEL_NAME = "Dashcam";
+    public static final String CATEGORY_CAR_WARNING = "car_warning";
+    public static final String CATEGORY_CAR_INFORMATION = "car_information";
     private IRecorderModule mRecorderModule;
     private IStreamModule mStreamModule;
     private ITriggerModule mTriggerModule;
@@ -328,7 +330,7 @@ public final class CarDashcamService extends Service {
         String newTitle = getResources().getString(R.string.default_notification_title);
         String newText = getResources().getString(R.string.ready_notification_text);
         String channelId = NOTIFICATION_CHANNEL_ID_LOW;
-        String category = Notification.CATEGORY_CAR_INFORMATION;
+        String category = CATEGORY_CAR_INFORMATION;
 
         switch (state.getState()) {
             case RecordingState.STATE_ACCESSED:
@@ -338,7 +340,7 @@ public final class CarDashcamService extends Service {
                 newTitle = getResources().getString(R.string.recording_notification_title);
                 newText = getResources().getString(R.string.recording_notification_text);
                 channelId = NOTIFICATION_CHANNEL_ID_HIGH;
-                category = Notification.CATEGORY_CAR_WARNING;
+                category = CATEGORY_CAR_WARNING;
                 break;
             case RecordingState.STATE_FINISHED:
                 newTitle = getResources().getString(R.string.recording_notification_title);
@@ -348,7 +350,7 @@ public final class CarDashcamService extends Service {
             case RecordingState.STATE_UNAVAILABLE:
                 newTitle = getResources().getString(R.string.error_notification_title);
                 newText = getResources().getString(R.string.error_notification_text);
-                category = Notification.CATEGORY_CAR_WARNING;
+                category = CATEGORY_CAR_WARNING;
                 break;
         }
 
@@ -360,7 +362,7 @@ public final class CarDashcamService extends Service {
                 .setTicker(NOTIFICATION_CHANNEL_NAME)
                 .setOngoing(state.getState() == RecordingState.STATE_RECORDING)
                 .setAutoCancel(state.getState() != RecordingState.STATE_RECORDING)
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentInfo(NOTIFICATION_CHANNEL_NAME)
                 .setCategory(category)
                 .build();

@@ -33,7 +33,6 @@ import java.util.concurrent.locks.ReentrantLock;
 public class FrameRenderer implements IFrameRenderer {
     private static final String TAG = FrameRenderer.class.getSimpleName();
     Surface mInputSurface;
-    private final FrameBufferPool mFrameBufferPool;
     ReentrantLock mLock = new ReentrantLock();
     private ThumbnailCallback mThumbnailCallback;
     private boolean mShouldCaptureThumbnail = false;
@@ -41,7 +40,6 @@ public class FrameRenderer implements IFrameRenderer {
 
     public FrameRenderer(Surface surface) {
         mInputSurface = surface;
-        mFrameBufferPool = new FrameBufferPool(3, SensorFrameDescriptor::close);
     }
 
     @Override
@@ -57,7 +55,9 @@ public class FrameRenderer implements IFrameRenderer {
         }
 
         if (mShouldCaptureThumbnail) {
-            captureThumbnailFromBuffer(buffer);
+            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBufferBuffer(
+                    buffer.getHardwareBuffer());
+            captureThumbnailFromBuffer(copiedHwBuffer);
             mShouldCaptureThumbnail = false;
         }
 
@@ -68,11 +68,9 @@ public class FrameRenderer implements IFrameRenderer {
         FrameUtils.bufferToSurface(hardwareBuffer, surface);
     }
 
-    private void captureThumbnailFromBuffer(SensorFrameDescriptor buffer) {
-        try {
-            HardwareBuffer hardwareBuffer = buffer.getHardwareBuffer();
-            ByteBuffer byteBuffer = FrameUtils.createByteBufferFromHardwareBuffer(
-                    buffer.getHardwareBuffer());
+    private void captureThumbnailFromBuffer(HardwareBuffer hardwareBuffer) {
+        try (hardwareBuffer) {
+            ByteBuffer byteBuffer = FrameUtils.createByteBufferFromHardwareBuffer(hardwareBuffer);
             Bitmap bitmap = Bitmap.createBitmap(hardwareBuffer.getWidth(),
                     hardwareBuffer.getHeight(), Bitmap.Config.ARGB_8888);
             bitmap.copyPixelsFromBuffer(byteBuffer);
@@ -107,7 +105,6 @@ public class FrameRenderer implements IFrameRenderer {
         if (mInputSurface.isValid()) {
             mInputSurface.release();
         }
-        mFrameBufferPool.cleanup();
 
         mLock.unlock();
     }

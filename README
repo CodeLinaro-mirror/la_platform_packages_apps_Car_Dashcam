@@ -1,5 +1,15 @@
 # Prototype for Dashcam
 
+## Build
+
+* **Gradle**
+* ./gradelw :dashcam-service:assemble
+* ./gradelw :dashcam-app:assemble
+*  **Soong**
+* m DashcamService
+* m DashcamApp
+
+
 ## Project Structure
 
 * **Dashcam-service:** Facade over Stream, Recording, and Trigger modules.

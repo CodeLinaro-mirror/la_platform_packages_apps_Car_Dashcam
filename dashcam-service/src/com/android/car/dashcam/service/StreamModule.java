@@ -256,10 +256,13 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         }
 
         Set<FrameSink> sinks = mSessionSinks.get(sessionId);
+
+        if (sinks == null) return;
+
         List<FrameSink> activeSinks = sinks
                 .stream()
                 .filter(s -> s.getSource().getSensorId() == cameraType)
-                .collect(Collectors.toList());
+                .toList();
 
         activeSinks.forEach(it -> {
             it.stop();

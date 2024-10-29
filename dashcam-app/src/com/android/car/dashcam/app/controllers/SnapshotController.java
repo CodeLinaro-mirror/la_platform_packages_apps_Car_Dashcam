@@ -139,10 +139,9 @@ public class SnapshotController extends Controller implements CameraPicker.Camer
     private String[] getIntervalLabels() {
         String[] labels = new String[INTERVAL_VALUES.length];
         for (int i = 0; i < INTERVAL_VALUES.length; i++) {
-            if (INTERVAL_VALUES[i] == -1) {
+            if (INTERVAL_VALUES[i] < 0) {
                 labels[i] = mContainer.getContext().getString(R.string.label_snapshot_one_shot);
-            }
-            if (INTERVAL_VALUES[i] == 1000) {
+            } else if (INTERVAL_VALUES[i] == 1000) {
                 labels[i] = mContainer.getContext().getString(
                         R.string.label_snapshot_seconds_single, 1);
             } else {

@@ -223,14 +223,16 @@ public class FrameRecorder implements IFrameRecorder {
             if (copiedHwBuffer != null) {
                 //Adding will remove the oldest if full.
                 mFrameBufferPool.addBuffer(new SensorFrameDescriptor(mFrameId++, copiedHwBuffer,
-                                buffer.getTimestampMs()));
+                        buffer.getTimestampMs()));
             } else {
                 Log.e(TAG, "Failed to copy bb into hwb");
             }
         }
 
         if (mShouldCaptureThumbnail) {
-            captureThumbnailFromBuffer(buffer);
+            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBufferBuffer(
+                    buffer.getHardwareBuffer());
+            captureThumbnailFromBuffer(copiedHwBuffer);
             mShouldCaptureThumbnail = false;
         }
     }
@@ -240,11 +242,10 @@ public class FrameRecorder implements IFrameRecorder {
         return (frameTimestampMs * 1000) + 1000;
     }
 
-    private void captureThumbnailFromBuffer(SensorFrameDescriptor buffer) {
-        try {
-            HardwareBuffer hardwareBuffer = buffer.getHardwareBuffer();
-            ByteBuffer byteBuffer = FrameUtils.createByteBufferFromHardwareBuffer(
-                    buffer.getHardwareBuffer());
+    private void captureThumbnailFromBuffer(HardwareBuffer buffer) {
+        try (buffer) {
+            HardwareBuffer hardwareBuffer = buffer;
+            ByteBuffer byteBuffer = FrameUtils.createByteBufferFromHardwareBuffer(buffer);
             Bitmap bitmap = Bitmap.createBitmap(hardwareBuffer.getWidth(),
                     hardwareBuffer.getHeight(), Bitmap.Config.ARGB_8888);
             bitmap.copyPixelsFromBuffer(byteBuffer);
