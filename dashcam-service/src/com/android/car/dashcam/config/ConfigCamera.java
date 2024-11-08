@@ -17,20 +17,15 @@
 package com.android.car.dashcam.config;
 
 /** Preroll camera definition */
-public class Camera {
+public class ConfigCamera {
 
     private CameraType mCameraType;
     private long mLength;
 
-    public enum CameraType {
-        REARVIEW, SURROUNDVIEW, FRONTVIEW, LEFTVIEW, RIGHTVIEW, FRONT_PASSENGERSVIEW,
-        REAR_PASSENGERSVIEW
+    public ConfigCamera() {
     }
 
-    public Camera() {
-    }
-
-    public Camera(CameraType mCameraType, long length) {
+    public ConfigCamera(CameraType mCameraType, long length) {
         this.mCameraType = mCameraType;
         this.mLength = length;
     }

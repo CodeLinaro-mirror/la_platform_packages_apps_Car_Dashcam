@@ -62,11 +62,37 @@ import java.util.stream.Collectors;
  */
 public class TriggerModule extends CarDashcamModuleBase implements ITriggerModule {
     private static final String TAG = TriggerModule.class.getSimpleName();
-    public static String mOemClientId;
+    private String mOemClientId;
     private Context mContext;
     private List<SensorGroup> mSensorGroups;
     private TriggerDispatcher mTriggerDispatcher;
     private final List<Trigger<?>> mActiveTriggers = new ArrayList<>();
+
+    @Override
+    public void init(Context context, IRecorderModule recorderBinder,
+            List<SensorGroup> sensorGroups, String oemClientId) {
+        this.mContext = context;
+
+        mOemClientId = oemClientId;
+
+        this.mTriggerDispatcher = new TriggerDispatcher(mContext, recorderBinder,
+                context.getSystemService(LocationManager.class));
+        this.mSensorGroups = sensorGroups;
+
+        Log.v(TAG, "SupportedIDs: " + mSensorGroups.stream().map(
+                it -> Arrays.toString(it.getSupportedIds())).collect(Collectors.joining()));
+
+        List<EventTrigger> triggers = Objects.requireNonNull(
+                ConfigReader.readConfig(mContext)).getEventTriggers().getEventTriggers();
+
+        List<TriggerDesc> oemTriggerDescs = new ArrayList<>();
+
+        for (EventTrigger eventTrigger : triggers) {
+            oemTriggerDescs.add(new TriggerDesc(eventTrigger));
+        }
+
+        buildTriggers(oemTriggerDescs, oemClientId);
+    }
 
     @Override
     public void addTrigger(TriggerDesc trigger, long sessionId) {
@@ -91,32 +117,6 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
                         .collect(Collectors.toCollection(ArrayList::new));
 
         mActiveTriggers.removeAll(triggers);
-    }
-
-    @Override
-    public void init(Context context, IRecorderModule recorderBinder,
-            List<SensorGroup> sensorGroups, String oemClientId) {
-        this.mContext = context;
-
-        mOemClientId = context.getPackageName();
-
-        this.mTriggerDispatcher = new TriggerDispatcher(mContext, recorderBinder,
-                context.getSystemService(LocationManager.class));
-        this.mSensorGroups = sensorGroups;
-
-        Log.v(TAG, "SupportedIDs: " + mSensorGroups.stream().map(
-                it -> Arrays.toString(it.getSupportedIds())).collect(Collectors.joining()));
-
-        List<EventTrigger> triggers = Objects.requireNonNull(
-                ConfigReader.readConfig(mContext)).getEventTriggers().getEventTriggers();
-
-        List<TriggerDesc> oemTriggerDescs = new ArrayList<>();
-
-        for (EventTrigger eventTrigger : triggers) {
-            oemTriggerDescs.add(new TriggerDesc(eventTrigger));
-        }
-
-        buildTriggers(oemTriggerDescs, oemClientId);
     }
 
     private void buildTriggers(List<TriggerDesc> triggerDescs, String clientId) {

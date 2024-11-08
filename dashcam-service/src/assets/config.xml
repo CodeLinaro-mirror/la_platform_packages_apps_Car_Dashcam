@@ -45,9 +45,9 @@
     </preroll>
     <record
         save_location="/storage/emulated/10/Recordings/dashcam"
-        segment_length="5"
-        max_storage="500"
-        max_age="7" />
+        segment_length_seconds="5"
+        max_storage_mb="500"
+        max_age_days="7" />
     <event_triggers>
         <event_trigger
             name="SPEED"

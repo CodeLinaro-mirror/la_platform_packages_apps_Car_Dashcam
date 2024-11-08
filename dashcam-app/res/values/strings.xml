@@ -84,7 +84,7 @@
     <string name="label_snapshot_select_interval">Select interval</string>
 
     <!-- Preview strings -->
-    <string name="toast_camera_picker_no_cameras">No cameras available.</string>
+    <string name="toast_camera_picker_no_cameras">No camera available.</string>
     <string name="dialog_camera_picker_title">Select camera</string>
 
     <!-- playback string -->

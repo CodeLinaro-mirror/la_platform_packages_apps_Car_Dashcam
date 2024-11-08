@@ -16,6 +16,7 @@
 
 package com.android.car.dashcam.service;
 
+import com.android.car.dashcam.recording.IRecordingDeleteResultListener;
 import com.android.car.dashcam.recording.IRecordingStateListener;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingRequest;
@@ -90,9 +91,9 @@ interface ICarDashcamServiceApi1 {
      * Deletes a recording.
      *
      * @param recording The recording to delete.
-     * @return True if the recording was deleted successfully, false otherwise.
+     * @param result listener
      */
-    boolean deleteRecording(in Recording recording);
+    void deleteRecording(in Recording recording, in IRecordingDeleteResultListener listener);
 
     /***************************
      * Stream API

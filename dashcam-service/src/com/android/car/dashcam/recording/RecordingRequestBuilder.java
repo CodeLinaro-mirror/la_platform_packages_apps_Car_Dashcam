@@ -39,8 +39,8 @@ public class RecordingRequestBuilder {
             new RecordingRequestResultListener();
 
     /**
-     * Build a recording request. Converts Camera Name {@link
-     * com.android.car.dashcam.config.Camera.CameraType} string to camera type int.
+     * Build a recording request. Converts camera type name
+     * {@link com.android.car.dashcam.config.CameraType} string to camera type int.
      *
      * @param trigger description of the trigger that started this recording.
      */

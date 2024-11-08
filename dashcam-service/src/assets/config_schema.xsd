@@ -21,6 +21,7 @@
                     <xs:enumeration value="SURROUNDVIEW" />
                     <xs:enumeration value="FRONT_PASSENGERSVIEW" />
                     <xs:enumeration value="REAR_PASSENGERSVIEW" />
+                    <xs:enumeration value="OTHER" />
                 </xs:restriction>
             </xs:simpleType>
         </xs:attribute>
@@ -32,9 +33,9 @@
 
     <xs:complexType name="recordType">
         <xs:attribute name="save_location" type="xs:string" use="required" />
-        <xs:attribute name="segment_length" type="xs:integer" use="required" />
-        <xs:attribute name="max_storage" type="xs:integer" use="required" />
-        <xs:attribute name="max_age" type="xs:integer" use="required" />
+        <xs:attribute name="segment_length_seconds" type="xs:integer" use="required" />
+        <xs:attribute name="max_storage_mb" type="xs:integer" use="required" />
+        <xs:attribute name="max_age_days" type="xs:integer" use="required" />
     </xs:complexType>
 
     <xs:complexType name="eventTriggersType">
@@ -51,9 +52,20 @@
             name="name"
             type="xs:string"
             use="required" />
-        <xs:attribute
-            name="camera"
-            type="xs:string" />
+        <xs:attribute name="camera">
+            <xs:simpleType>
+                <xs:restriction base="xs:string">
+                    <xs:enumeration value="FRONTVIEW" />
+                    <xs:enumeration value="LEFTVIEW" />
+                    <xs:enumeration value="RIGHTVIEW" />
+                    <xs:enumeration value="REARVIEW" />
+                    <xs:enumeration value="SURROUNDVIEW" />
+                    <xs:enumeration value="FRONT_PASSENGERSVIEW" />
+                    <xs:enumeration value="REAR_PASSENGERSVIEW" />
+                    <xs:enumeration value="OTHER" />
+                </xs:restriction>
+            </xs:simpleType>
+        </xs:attribute>
         <xs:attribute name="sensor_type">
             <xs:simpleType>
                 <xs:restriction base="xs:string">

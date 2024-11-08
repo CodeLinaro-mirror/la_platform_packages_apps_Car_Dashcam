@@ -4,16 +4,16 @@
 
     <!ELEMENT camera EMPTY>
     <!ATTLIST camera
-        type (FRONTVIEW|LEFTVIEW|RIGHTVIEW|REARVIEW|SURROUNDVIEW|FRONT_PASSENGERSVIEW|REAR_PASSENGERSVIEW) #REQUIRED
+        type (FRONTVIEW|LEFTVIEW|RIGHTVIEW|REARVIEW|SURROUNDVIEW|FRONT_PASSENGERSVIEW|REAR_PASSENGERSVIEW|OTHER) #REQUIRED
         value CDATA #REQUIRED
         >
 
     <!ELEMENT record EMPTY>
     <!ATTLIST record
         save_location CDATA #REQUIRED
-        segment_length CDATA #REQUIRED
-        max_storage CDATA #REQUIRED
-        max_age CDATA #REQUIRED
+        segment_length_seconds CDATA #REQUIRED
+        max_storage_mb CDATA #REQUIRED
+        max_age_days CDATA #REQUIRED
         >
 
     <!ELEMENT event_triggers (event_trigger)+>
@@ -21,7 +21,7 @@
     <!ELEMENT event_trigger EMPTY>
     <!ATTLIST event_trigger
         name CDATA #REQUIRED
-        camera CDATA #REQUIRED
+        camera (FRONTVIEW|LEFTVIEW|RIGHTVIEW|REARVIEW|SURROUNDVIEW|FRONT_PASSENGERSVIEW|REAR_PASSENGERSVIEW|OTHER) #REQUIRED #REQUIRED
         sensor_type (VHAL|COMPOSITE|PERCEPTION|SENSOR_MANAGER) #REQUIRED
         sensor_value_type (INT|INT_ARRAY|FLOAT|FLOAT_ARRAY|BOOLEAN|STRING) #REQUIRED
         propertyID CDATA #REQUIRED

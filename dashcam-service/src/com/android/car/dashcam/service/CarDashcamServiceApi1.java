@@ -18,6 +18,7 @@ package com.android.car.dashcam.service;
 
 import android.os.RemoteException;
 
+import com.android.car.dashcam.recording.IRecordingDeleteResultListener;
 import com.android.car.dashcam.recording.IRecordingStateListener;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingRequest;
@@ -82,8 +83,9 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     }
 
     @Override
-    public boolean deleteRecording(Recording recording) throws RemoteException {
-        return mRecorderModule.deleteRecording(recording);
+    public void deleteRecording(Recording recording, IRecordingDeleteResultListener listener)
+            throws RemoteException {
+        mRecorderModule.deleteRecording(recording, listener);
     }
 
     @Override

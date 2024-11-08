@@ -110,11 +110,11 @@ public class ConfigReader {
         return preroll;
     }
 
-    private static Camera parseCamera(Element cameraElement) {
-        Camera camera = new Camera();
-        camera.setCameraType(Camera.CameraType.valueOf(cameraElement.getAttribute("type")));
-        camera.setLength(Long.parseLong(cameraElement.getAttribute("value")));
-        return camera;
+    private static ConfigCamera parseCamera(Element cameraElement) {
+        ConfigCamera configCamera = new ConfigCamera();
+        configCamera.setCameraType(CameraType.valueOf(cameraElement.getAttribute("type")));
+        configCamera.setLength(Long.parseLong(cameraElement.getAttribute("value")));
+        return configCamera;
     }
 
     private static Record parseRecord(Element recordElement) {
@@ -124,9 +124,11 @@ public class ConfigReader {
 
         try {
             record.setSegmentLengthSeconds(
-                    Integer.parseInt(recordElement.getAttribute("segment_length")));
-            record.setMaxStorageMb(Integer.parseInt(recordElement.getAttribute("max_storage")));
-            record.setMaxAgeDays(Integer.parseInt(recordElement.getAttribute("max_age")));
+                    Integer.parseInt(recordElement.getAttribute("segment_length_seconds")));
+            record.setMaxStorageMb(
+                    Integer.parseInt(recordElement.getAttribute("max_storage_mb")));
+            record.setMaxAgeDays(
+                    Integer.parseInt(recordElement.getAttribute("max_age_days")));
         } catch (NumberFormatException e) {
             Log.e(TAG, "Error parsing integer attributes for <record>", e);
         }
@@ -151,7 +153,7 @@ public class ConfigReader {
         eventTrigger.setName(eventTriggerElement.getAttribute("name"));
         String[] cameraTypeStrings = eventTriggerElement.getAttribute("camera").split(",");
         for (String cameraTypeString : cameraTypeStrings) {
-            EventTrigger.CameraType cameraType = EventTrigger.CameraType.valueOf(
+            CameraType cameraType = CameraType.valueOf(
                     cameraTypeString.trim());
             eventTrigger.addCameraType(cameraType);
         }

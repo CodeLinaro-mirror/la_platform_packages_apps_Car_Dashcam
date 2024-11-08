@@ -21,20 +21,16 @@ import java.util.List;
 
 /** Defines preroll for sensors */
 public class Preroll {
-    private List<Camera> mCameras = new ArrayList<>();
-
-    public Preroll(List<Camera> cameras) {
-        this.mCameras = cameras;
-    }
+    private List<ConfigCamera> mConfigCameras = new ArrayList<>();
 
     public Preroll() {
     }
 
-    public List<Camera> getCameras() {
-        return mCameras;
+    public List<ConfigCamera> getCameras() {
+        return mConfigCameras;
     }
 
-    public void setCameras(List<Camera> cameras) {
-        this.mCameras = cameras;
+    public void setCameras(List<ConfigCamera> configCameras) {
+        this.mConfigCameras = configCameras;
     }
 }

@@ -27,9 +27,11 @@ import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
 import androidx.core.content.FileProvider;
 
 import com.android.car.dashcam.recording.ErrorStatus;
+import com.android.car.dashcam.recording.IRecordingDeleteResultListener;
 import com.android.car.dashcam.recording.IRecordingStateListener;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingOrchestrator;
@@ -48,43 +50,50 @@ import java.util.concurrent.locks.ReentrantLock;
 public class RecorderModule extends CarDashcamModuleBase implements IRecorderModule {
 
     public static final String TAG = RecorderModule.class.getSimpleName();
-
     private Context mContext;
     private final RemoteCallbackList<IRecordingStateListener> mListeners = new RemoteCallbackList();
     RecordingOrchestrator mRecordingOrchestrator;
-    Handler mWatchHandler;
+    Handler mHandler;
     ReentrantLock mLock = new ReentrantLock();
+    private String mOEMAppPackage;
+
 
     RecordingStateListener mRecordingStateListener = new RecordingStateListener() {
         @Override
         public void onStateUpdate(RecordingState state) {
             mLock.lock();
             int count = mListeners.beginBroadcast();
+
             for (int i = 0; i < count; i++) {
                 try {
+                    //TODO: Only send messages to valid clients for the message see isValidClientId
                     mListeners.getBroadcastItem(i).onStateUpdate(state);
                 } catch (RemoteException e) {
                     Log.w(TAG, "onStateUpdate -> Client died while sending callback", e);
                 }
             }
+
             mListeners.finishBroadcast();
             mLock.unlock();
         }
     };
 
     @Override
-    public void init(Context context, RecordingOrchestrator recordingOrchestrator) {
+    public void init(Context context, RecordingOrchestrator recordingOrchestrator,
+            String oemAppPackage) {
         this.mContext = context;
         mRecordingOrchestrator = recordingOrchestrator;
         recordingOrchestrator.setRecordingStateListener(mRecordingStateListener);
 
         HandlerThread ht = new HandlerThread("recorder");
         ht.start();
-        mWatchHandler = new Handler(ht.getLooper());
+        mHandler = new Handler(ht.getLooper());
+
+        this.mOEMAppPackage = oemAppPackage;
 
         // This is too buggy atm. We don't have a good way of knowing when a sink/source is down.
         //TODO(b/358428172): Fix recorder watchdog
-        //mWatchHandler.postDelayed(this::checkAndRestart, 30_000L);
+        //mHandler.postDelayed(this::checkAndRestart, 30_000L);
     }
 
     private void checkAndRestart() {
@@ -92,7 +101,7 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
             Log.e(TAG, "checkAndRestart -> mRecordingOrchestrator not running! Restarting");
             mRecordingOrchestrator.restart();
         }
-        mWatchHandler.postDelayed(this::checkAndRestart, 30_000L);
+        mHandler.postDelayed(this::checkAndRestart, 30_000L);
     }
 
     @Override
@@ -134,11 +143,15 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
 
         // Temp sessionId until confirmed by recording module
         long tempSessionId = generateSessionId();
+
         //This is caller package if IPC otherwise it is dashcam service package.
         String clientPackage = getClientPackage();
+
         for (RecordingRequest request : recordingRequests) {
             // Set session ID here, if an ongoing recording, orchestrator will return that sessionId
             request.setSessionId(tempSessionId);
+            // Get confirmed sessionId, will be tempSessionId unless there is a current recording
+            // for the same client and camera, and in that case it will be that sessionId
             long confirmedSessionId = mRecordingOrchestrator.handleNewRecordingRequest(request,
                     clientPackage);
             mSessionPackageMap.put(confirmedSessionId, clientPackage);
@@ -152,14 +165,24 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
 
     @Override
     public Recording stopRecording(long session) {
-        // Check to make sure the session is associated with the calling package, this way other
-        // clients can't cancel a recording from a different client.
         if (!isValidSessionId(session)) {
             return null;
         }
 
         checkPermission();
-        return mRecordingOrchestrator.cancelRecordingRequest(session);
+
+        String clientId = getClientPackage();
+
+        Recording recording = mRecordingOrchestrator.getActiveRecording(session);
+
+        if (recording != null
+                && (recording.getClientId().equals(clientId) || clientId.equals(mOEMAppPackage))) {
+            return mRecordingOrchestrator.cancelRecordingRequest(session);
+        } else {
+            Log.w(TAG, "deleteRecording: Invalid clientId or invalid sessionId");
+        }
+
+        return null;
     }
 
     @Override
@@ -171,10 +194,17 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     @Override
     public List<Recording> getRecordings() {
         checkPermission();
+
         List<Recording> recordings = mRecordingOrchestrator.getAllRecordings();
 
+        String clientId = getClientPackage();
+
+        List<Recording> filterRecordings = recordings.stream()
+                .filter(it -> isValidClientId(it.getClientId(), clientId))
+                .toList();
+
         // Grant URI permissions for each file in the recordings
-        for (Recording recording : recordings) {
+        for (Recording recording : filterRecordings) {
             grantUriPermissionsForRecording(recording);
         }
 
@@ -220,9 +250,29 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     }
 
     @Override
-    public boolean deleteRecording(Recording recording) {
+    public void deleteRecording(Recording recording,
+                                @Nullable IRecordingDeleteResultListener listener) {
         checkPermission();
-        return mRecordingOrchestrator.deleteRecording(recording);
+
+        String clientId = getClientPackage();
+
+        //We need a better check here, client can spoof the clientId
+        if (isValidClientId(recording.getClientId(), clientId)) {
+            mHandler.post(() -> {
+                boolean result = mRecordingOrchestrator.deleteRecording(recording);
+                if (listener != null) {
+                    mHandler.post(() -> {
+                        try {
+                            listener.onDeleteResult(result);
+                        } catch (RemoteException e) {
+                            Log.w(TAG, "deleteRecording callback RemoteException: " + e);
+                        }
+                    });
+                }
+            });
+        } else {
+            Log.w(TAG, "deleteRecording: Invalid clientId");
+        }
     }
 
     @Override
@@ -240,6 +290,14 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
         String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
         return mSessionPackageMap.containsKey(sessionId)
                 && mSessionPackageMap.get(sessionId).equals(callingPackage);
+    }
+
+    private boolean isValidClientId(String targetId, String callerId) {
+        return targetId == null //No target
+                || targetId.equals(mContext.getPackageName()) // Service
+                || targetId.equals(RecordingState.GLOBAL_CLIENT) //Global
+                || targetId.equals(callerId) // Target & Caller
+                || callerId.equals(mOEMAppPackage); // Oem app
     }
 
     private String getClientPackage() {

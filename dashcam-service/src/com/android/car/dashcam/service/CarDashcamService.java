@@ -50,7 +50,6 @@ import com.android.car.dashcam.source.frame.EVSSensorFrameGroup;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -71,6 +70,7 @@ public final class CarDashcamService extends Service {
     private static final String NOTIFICATION_CHANNEL_NAME = "Dashcam";
     public static final String CATEGORY_CAR_WARNING = "car_warning";
     public static final String CATEGORY_CAR_INFORMATION = "car_information";
+    private String mClientAppPackage;
     private IRecorderModule mRecorderModule;
     private IStreamModule mStreamModule;
     private ITriggerModule mTriggerModule;
@@ -220,6 +220,8 @@ public final class CarDashcamService extends Service {
         Log.d(TAG, "initModules");
         if (isInit() || isIniting()) return;
 
+        mClientAppPackage = getResources().getString(R.string.default_app_package);
+
         Log.d(TAG, "initSources");
         initSources(mCar);
 
@@ -227,7 +229,7 @@ public final class CarDashcamService extends Service {
         sInitStateStreamService = INITING;
         Log.d(TAG, "init Stream module");
         Log.e(TAG, new ComponentName(this, StreamModule.class).flattenToString());
-        logConstructors(StreamModule.class);
+
         mStreamModule = instantiateModule(streamComponentName);
         if (mStreamModule == null) {
             Log.e(TAG, "Stream module failed to instantiate, using default");
@@ -241,7 +243,7 @@ public final class CarDashcamService extends Service {
         sInitStateRecorderService = INITING;
         Log.d(TAG, "init recording module");
         Log.e(TAG, new ComponentName(this, RecorderModule.class).flattenToString());
-        logConstructors(RecorderModule.class);
+
         mRecorderModule = instantiateModule(recordingComponentName);
         if (mRecorderModule == null) {
             Log.e(TAG, "Recording module failed to instantiate, using default");
@@ -251,7 +253,7 @@ public final class CarDashcamService extends Service {
                 mFrameSensorGroups, mStreamModule);
         recordingOrchestrator.init();
 
-        mRecorderModule.init(this, recordingOrchestrator);
+        mRecorderModule.init(this, recordingOrchestrator, mClientAppPackage);
         mRecorderModule.addRecordingStateListener(new RecordingStateListener() {
             @Override
             public void onStateUpdate(RecordingState state) {
@@ -269,39 +271,17 @@ public final class CarDashcamService extends Service {
         sInitStateTriggerService = INITING;
         Log.d(TAG, "init trigger module");
         Log.e(TAG, new ComponentName(this, TriggerModule.class).flattenToString());
-        logConstructors(TriggerModule.class);
+
         mTriggerModule = instantiateModule(triggerComponentName);
         if (mTriggerModule == null) {
             Log.e(TAG, "Trigger module failed to instantiate, using default");
             mTriggerModule = new TriggerModule();
         }
-        mTriggerModule.init(this, mRecorderModule, mDataSensorGroups,
-                TriggerModule.mOemClientId);
+        mTriggerModule.init(this, mRecorderModule, mDataSensorGroups, mClientAppPackage);
         sInitStateTriggerService = INITED;
 
         mCarDashcamServiceApi = new CarDashcamServiceApi1(mRecorderModule, mStreamModule,
                 mTriggerModule);
-    }
-
-    private void logConstructors(Class<?> clazz) {
-        StringBuilder sb = new StringBuilder(); // Use StringBuilder for efficiency
-        Constructor<?>[] constructors = clazz.getDeclaredConstructors();
-
-        for (Constructor<?> constructor : constructors) {
-            sb.append("Constructor: ").append(constructor).append("\n");
-            sb.append("  Parameter Types: ");
-
-            Class<?>[] parameterTypes = constructor.getParameterTypes();
-            for (Class<?> parameterType : parameterTypes) {
-                sb.append(parameterType.getName()).append("");
-            }
-            sb.append("\n");
-
-            int modifiers = constructor.getModifiers();
-            sb.append("  Modifiers: ").append(Modifier.toString(modifiers)).append("\n\n");
-        }
-
-        Log.e(TAG, "Constructors:\n" + sb); // Log the single string
     }
 
     private void createNotificationChannel() {

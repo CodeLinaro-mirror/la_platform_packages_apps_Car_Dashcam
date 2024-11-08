@@ -18,6 +18,9 @@ package com.android.car.dashcam.service;
 
 import android.content.Context;
 
+import androidx.annotation.Nullable;
+
+import com.android.car.dashcam.recording.IRecordingDeleteResultListener;
 import com.android.car.dashcam.recording.IRecordingStateListener;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingOrchestrator;
@@ -32,7 +35,7 @@ public interface IRecorderModule {
      * @param context               The application context.
      * @param recordingOrchestrator The recording orchestrator to use.
      */
-    void init(Context context, RecordingOrchestrator recordingOrchestrator);
+    void init(Context context, RecordingOrchestrator recordingOrchestrator, String oemAppPackage);
 
     /**
      * Adds a recording state listener to receive updates about recording state changes.
@@ -95,7 +98,7 @@ public interface IRecorderModule {
      * Deletes a recording.
      *
      * @param recording The recording to delete.
-     * @return True if the recording was deleted successfully, false otherwise.
      */
-    boolean deleteRecording(Recording recording);
+    void deleteRecording(Recording recording,
+                            @Nullable IRecordingDeleteResultListener listener);
 }

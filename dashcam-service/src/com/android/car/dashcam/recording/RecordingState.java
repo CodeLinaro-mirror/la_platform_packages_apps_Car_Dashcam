@@ -49,6 +49,8 @@ public class RecordingState implements Parcelable {
     @Retention(RetentionPolicy.SOURCE)
     public @interface State {
     }
+    public static final String GLOBAL_CLIENT = "global_client";
+
     /** 0 indicated preroll recording. */
     @RecordingSession
     private long mSessionId;
@@ -57,6 +59,7 @@ public class RecordingState implements Parcelable {
     private long mCurrRecordingLength;
     private TriggerDesc mTrigger;
     private @State int mState;
+    private transient String mClientId = "GLOBAL_CLIENT";
 
     public RecordingState(@Nullable RecordingState previousState) {
         if (previousState == null) return;
@@ -161,4 +164,11 @@ public class RecordingState implements Parcelable {
         this.mState = state;
     }
 
+    public String getClientId() {
+        return mClientId;
+    }
+
+    public void setClientId(String clientId) {
+        mClientId = clientId;
+    }
 }

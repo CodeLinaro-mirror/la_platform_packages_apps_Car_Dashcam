@@ -62,7 +62,7 @@ public final class Recording implements Parcelable {
             @Nullable String m3u8File, long timeStamp, String resolution, long segmentLengthMs,
             RecordingLength recordingLength, String videoCodec, int videoBitrate,
             @Nullable TriggerDesc triggerDesc, @Nullable Location location, long sessionId,
-            long groupId, @Nullable List<String> segments) {
+            long groupId, @Nullable List<String> segments, long endTime) {
         this.mSensorId = sensorId;
         this.mClientId = clientId;
         this.mThumbnailUri = thumbnailUri;
@@ -79,7 +79,7 @@ public final class Recording implements Parcelable {
         this.mGroupId = groupId;
         this.mStartTime = System.currentTimeMillis();
         this.mActiveSegments = segments == null ? new ArrayList<>() : segments;
-        this.mEndTime = -1L;
+        this.mEndTime = endTime;
     }
 
     private Recording(Parcel in) {
@@ -141,7 +141,7 @@ public final class Recording implements Parcelable {
     }
 
     public boolean isActive() {
-        return getEndTime() == -1;
+        return getEndTime() <= 0;
     }
 
     /** Ends the recording session by setting the end time and cleaning up resources */

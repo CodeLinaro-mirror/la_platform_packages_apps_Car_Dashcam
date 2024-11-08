@@ -55,6 +55,7 @@ import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.playlist.SegmentMetaData;
 import com.android.car.dashcam.sink.data.TriggerDesc;
+import com.android.car.dashcam.source.frame.CameraDescription;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -269,6 +270,8 @@ public class RecordingsController extends Controller {
             return context.getString(R.string.list_recording_playback_title_unknown);
         }
 
+        CameraDescription camera = mDashcamViewModel.getCamera(earliestRecording.getSensorId());
+
         LocalDateTime localDateTime = PlaylistUtils.extractTimestamp(
                 earliestRecording.getRecordingTriggerTimeStamp());
         String time = localDateTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
@@ -292,10 +295,9 @@ public class RecordingsController extends Controller {
                 .distinct()
                 .collect(Collectors.toList());
         String formattedTriggers = String.join(", ", uniqueTriggerDescriptions);
-        if (showCamera) {
-            String camera = mDashcamViewModel.getCamera(earliestRecording.getSensorId()).getName();
+        if (showCamera && camera != null) {
             sb.append(context.getString(R.string.list_recording_playback_title_w_camera,
-                    camera, formattedTriggers, time, locationString));
+                    camera.getName(), formattedTriggers, time, locationString));
         } else {
             sb.append(context.getString(R.string.list_recording_playback_title_wo_camera,
                     formattedTriggers, time, locationString));

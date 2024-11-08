@@ -34,6 +34,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.android.car.dashcam.CarDashcamManager;
 import com.android.car.dashcam.ICarDashcamManager;
 import com.android.car.dashcam.recording.Recording;
+import com.android.car.dashcam.recording.RecordingDeleteResultListener;
 import com.android.car.dashcam.recording.RecordingLength;
 import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingRequestBuilder;
@@ -313,8 +314,8 @@ public class DashcamViewModel extends AndroidViewModel {
     }
 
     /** Deletes the indicated recording */
-    public int deleteRecording(Recording recording) {
-        return mDashcamManager.deleteRecording(recording);
+    public int deleteRecording(Recording recording, RecordingDeleteResultListener listener) {
+        return mDashcamManager.deleteRecording(recording, listener);
     }
 
     /** Returns a list of active triggers */

@@ -16,20 +16,26 @@
 
 package com.android.car.dashcam.sink.frame;
 
+import android.graphics.Bitmap;
 import android.hardware.HardwareBuffer;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
 import android.os.ParcelFileDescriptor;
+import android.util.Log;
 
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
+import com.android.car.dashcam.utils.FrameUtils;
 import com.android.car.dashcam.utils.VideoEncoderUtils;
 
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 
 /** Frame recorder that uses native NDK APIs */
 public class FrameRecorderNative implements IFrameRecorder {
+
+    private static final String TAG = FrameRecorderNative.class.getSimpleName();
 
     static {
         System.loadLibrary("dashcam");
@@ -46,7 +52,13 @@ public class FrameRecorderNative implements IFrameRecorder {
     native void cleanupRecorderNative(long sessionId);
 
     private final File mVideoFile;
-    private long mSessionId;
+    private long mSessionId = -1L;
+    private ThumbnailCallback mThumbnailCallback;
+    private boolean mShouldCaptureThumbnail = false;
+    private boolean mShouldRecord = false;
+    private boolean mIsFirstFrame;
+    private int mHeight;
+    private int mWidth;
 
     public FrameRecorderNative(File videoFile) {
         this.mVideoFile = videoFile;
@@ -54,17 +66,49 @@ public class FrameRecorderNative implements IFrameRecorder {
 
     @Override
     public void onNewFrame(SensorFrameDescriptor buffer) {
-        onNewFrameBufferNative(buffer.getHardwareBuffer(), mSessionId);
+        if (mShouldRecord) {
+            if (mIsFirstFrame) {
+                mIsFirstFrame = false;
+                mHeight = buffer.getHardwareBuffer().getHeight();
+                mWidth = buffer.getHardwareBuffer().getWidth();
+                setupCodec();
+            } else {
+                onNewFrameBufferNative(buffer.getHardwareBuffer(), mSessionId);
+            }
+        }
+
+        if (mShouldCaptureThumbnail) {
+            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBufferBuffer(
+                    buffer.getHardwareBuffer());
+            captureThumbnailFromBuffer(copiedHwBuffer);
+            mShouldCaptureThumbnail = false;
+        }
     }
 
-    @Override
-    public void start() {
+    private void captureThumbnailFromBuffer(HardwareBuffer buffer) {
+        try (buffer) {
+            ByteBuffer byteBuffer = FrameUtils.createByteBufferFromHardwareBuffer(buffer);
+            Bitmap bitmap = Bitmap.createBitmap(buffer.getWidth(),
+                    buffer.getHeight(), Bitmap.Config.ARGB_8888);
+            bitmap.copyPixelsFromBuffer(byteBuffer);
+            if (mThumbnailCallback != null) {
+                mThumbnailCallback.onThumbnailCaptured(bitmap);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error creating thumbnail: " + e.getMessage());
+            if (mThumbnailCallback != null) {
+                mThumbnailCallback.onThumbnailCaptured(null);
+            }
+        }
+    }
+
+    private void setupCodec() {
         try (ParcelFileDescriptor pfd = ParcelFileDescriptor.open(mVideoFile,
                 ParcelFileDescriptor.MODE_READ_WRITE)) {
             FileDescriptor fd = pfd.getFileDescriptor();
             MediaFormat format = VideoEncoderUtils.getMediaFormat(MediaFormat.MIMETYPE_VIDEO_AVC,
-                    1080, 640, MediaCodecInfo.CodecCapabilities.COLOR_FormatRGBAFlexible, BIT_RATE,
-                    I_FRAME_S, FRAME_RATE);
+                    mWidth, mHeight, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar,
+                    BIT_RATE, I_FRAME_S, FRAME_RATE);
             String codecName = VideoEncoderUtils.getPreferredCodec(MediaFormat.MIMETYPE_VIDEO_AVC,
                     format);
             mSessionId = setupRecorderNative(codecName, fd);
@@ -74,27 +118,36 @@ public class FrameRecorderNative implements IFrameRecorder {
     }
 
     @Override
+    public void start() {
+        mShouldRecord = true;
+    }
+
+    @Override
     public void stop() {
+        mShouldRecord = false;
         stopRecordingNative(mSessionId);
     }
 
     @Override
     public void resume() {
+        mShouldRecord = true;
         resumeRecordingNative(mSessionId);
     }
 
     @Override
     public void cleanup() {
+        mShouldRecord = false;
         cleanupRecorderNative(mSessionId);
     }
 
     @Override
     public boolean isRunning() {
-        return true; // TODO(): Make native method that checks if we are recording
+        return mShouldRecord;
     }
 
     @Override
     public void captureThumbnail(ThumbnailCallback thumbnailCallback) {
-        //TODO(): Implement
+        this.mThumbnailCallback = thumbnailCallback;
+        this.mShouldCaptureThumbnail = true;
     }
 }

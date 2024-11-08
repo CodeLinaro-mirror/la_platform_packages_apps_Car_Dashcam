@@ -34,6 +34,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
 
 import com.android.car.dashcam.recording.Recording;
+import com.android.car.dashcam.recording.RecordingDeleteResultListener;
 import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingStateListener;
 import com.android.car.dashcam.renderer.FrameRenderer;
@@ -556,14 +557,15 @@ public final class CarDashcamManager implements ICarDashcamManager{
     }
 
     @Override
-    public int deleteRecording(Recording recordingMetaData) {
+    public int deleteRecording(Recording recordingMetaData,
+                               RecordingDeleteResultListener listener) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            return sCarDashcamService.deleteRecording(recordingMetaData) ? ERROR_NONE
-                    : ERROR_OPERATION_FAILED;
+            sCarDashcamService.deleteRecording(recordingMetaData, listener);
+            return ERROR_NONE;
         } catch (RemoteException remoteException) {
             Log.e(TAG, "deleteRecording: RemoteException");
             return ERROR_REMOTE_ERROR;

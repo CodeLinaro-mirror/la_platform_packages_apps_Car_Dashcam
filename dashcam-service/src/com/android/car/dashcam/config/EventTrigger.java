@@ -36,16 +36,6 @@ public class EventTrigger {
     private int mRecordingLength;
     private int mTriggerCooldown;
 
-    public enum CameraType {
-        FRONTVIEW,
-        LEFTVIEW,
-        RIGHTVIEW,
-        REARVIEW,
-        SURROUNDVIEW,
-        FRONT_PASSENGERSVIEW,
-        REAR_PASSENGERSVIEW
-    }
-
     public enum SensorType {
         VHAL,
         COMPOSITE,

@@ -45,9 +45,9 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Locale;
-import java.util.Queue;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -76,7 +76,7 @@ public class M3u8PlaylistWriter {
     /**
      * Writes the initial elements including resolution, thumbnail, preroll segments.
      */
-    public void writePreroll(Recording recording, Queue<File> segmentFiles) {
+    public void writePreroll(Recording recording, Collection<File> segmentFiles) {
         Log.d(TAG, "M3u8PlaylistWriter Attempting to write this metadata: " + recording
                 + " queue has: " + segmentFiles.stream().map(File::getName)
                 .collect(Collectors.joining()));
@@ -152,6 +152,12 @@ public class M3u8PlaylistWriter {
             groupIdMap.put(Custom.KEY_ELEMENT_VALUE, String.valueOf(recording.getGroupId()));
             Element groupIdType = new Custom(groupIdMap);
             mM3u8PlayList.addAndWriteElement(groupIdType, mWriter);
+
+            LinkedHashMap<String, String> clientIdMap = new LinkedHashMap<>();
+            clientIdMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-CLIENT-ID");
+            clientIdMap.put(Custom.KEY_ELEMENT_VALUE, recording.getClientId());
+            Element clientIdType = new Custom(clientIdMap);
+            mM3u8PlayList.addAndWriteElement(clientIdType, mWriter);
 
             LinkedHashMap<String, String> durationMap = new LinkedHashMap<>();
             durationMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-DURATION");

@@ -84,7 +84,7 @@ public class SettingsController extends Controller {
 
         view.findViewById(R.id.delete_recordings_button).setOnClickListener(
                 v -> showRecordingsListDialog(recording -> {
-                    mDashcamViewModel.deleteRecording(recording);
+                    mDashcamViewModel.deleteRecording(recording, null);
                     mDashcamViewModel.fetchRecordings();
                 }));
 
@@ -105,7 +105,7 @@ public class SettingsController extends Controller {
                     (dialog, which) -> {
                         for (Recording recordingMetaData :
                                 mDashcamViewModel.getRecordings().getValue()) {
-                            mDashcamViewModel.deleteRecording(recordingMetaData);
+                            mDashcamViewModel.deleteRecording(recordingMetaData, null);
                         }
                     });
             builder.setNegativeButton(R.string.dialog_delete_all_cancel_button, (dialog, which) -> {

@@ -68,28 +68,4 @@ public class PlaylistUtils {
             return "Unknown";
         }
     }
-
-    /** Extracts the recording session ID from the m3u8 playlist filename */
-    public static long extractSession(String filePath) {
-        File file = new File(filePath);
-        String fileName = file.getName();
-        String[] parts = fileName.split("-");
-        if (parts.length == 3) {
-            return Long.parseLong(parts[2]);
-        } else {
-            return -1;
-        }
-    }
-
-    /** Extracts the recording group ID from the segment filename */
-    public static long extractGroup(String filePath) {
-        File file = new File(filePath);
-        String fileName = file.getName();
-        String[] parts = fileName.split("-");
-        if (parts.length == 3) {
-            return Long.parseLong(parts[2]);
-        } else {
-            return -1;
-        }
-    }
 }

@@ -22,6 +22,7 @@ import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
 
 import com.android.car.dashcam.recording.Recording;
+import com.android.car.dashcam.recording.RecordingDeleteResultListener;
 import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingStateListener;
 import com.android.car.dashcam.sink.data.TriggerDesc;
@@ -237,7 +238,7 @@ public interface ICarDashcamManager {
      * @param recording Recording to be deleted.
      * @return {@link ManagerError} if error.
      */
-    int deleteRecording(Recording recording);
+    int deleteRecording(Recording recording, RecordingDeleteResultListener listener);
 
     /**
      * Creates sessionID.

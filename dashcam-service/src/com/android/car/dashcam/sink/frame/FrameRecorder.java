@@ -69,7 +69,7 @@ public class FrameRecorder implements IFrameRecorder {
             try {
                 ByteBuffer inputBuffer = codec.getInputBuffer(index);
 
-                if (!mShouldRecord.get() && mFrameBufferPool.isEmpty()) {
+                if (!mShouldRecord.get() && mFrameBufferPool.isEmpty() && !mIsFirstFrame) {
                     //Empty buffer tells codec and muxer we are done.
                     codec.queueInputBuffer(index, 0, 0, 0, 0);
                     return;
@@ -145,16 +145,18 @@ public class FrameRecorder implements IFrameRecorder {
         public void onOutputFormatChanged(@NonNull MediaCodec codec, @NonNull MediaFormat format) {
             try {
                 MediaMuxer prevMuxer = mMuxer;
+
+                if (prevMuxer != null) {
+                    prevMuxer.stop();
+                    prevMuxer.release();
+                }
+
                 mMuxer = new MediaMuxer(mVideoFile.getAbsolutePath(),
                         MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
                 mVideoFormat = format;
                 mTrackIndex = mMuxer.addTrack(format);
                 mMuxer.start();
 
-                if (prevMuxer != null) {
-                    prevMuxer.stop(); // Stop the previous muxer
-                    prevMuxer.release(); // Release the previous muxer
-                }
             } catch (Exception e) {
                 Log.e(TAG, "Error handling output format change", e);
             }
@@ -172,7 +174,7 @@ public class FrameRecorder implements IFrameRecorder {
         mHandlerThread.start();
         mHandler = new Handler(mHandlerThread.getLooper());
 
-        mFrameBufferPool = new FrameBufferPool(3, SensorFrameDescriptor::close);
+        mFrameBufferPool = new FrameBufferPool(5, SensorFrameDescriptor::close);
     }
 
     private void setupCodec() {
@@ -184,11 +186,13 @@ public class FrameRecorder implements IFrameRecorder {
 
             mMuxer = new MediaMuxer(mVideoFile.getAbsolutePath(),
                     MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+
             mTrackIndex = mMuxer.addTrack(mVideoFormat);
             mMuxer.start();
 
             String codecName = VideoEncoderUtils.getPreferredCodec(MediaFormat.MIMETYPE_VIDEO_AVC,
                     mVideoFormat);
+
             mCodec = MediaCodec.createByCodecName(codecName);
             mCodec.setCallback(mCodecCallback, mHandler);
 
@@ -244,10 +248,9 @@ public class FrameRecorder implements IFrameRecorder {
 
     private void captureThumbnailFromBuffer(HardwareBuffer buffer) {
         try (buffer) {
-            HardwareBuffer hardwareBuffer = buffer;
             ByteBuffer byteBuffer = FrameUtils.createByteBufferFromHardwareBuffer(buffer);
-            Bitmap bitmap = Bitmap.createBitmap(hardwareBuffer.getWidth(),
-                    hardwareBuffer.getHeight(), Bitmap.Config.ARGB_8888);
+            Bitmap bitmap = Bitmap.createBitmap(buffer.getWidth(),
+                    buffer.getHeight(), Bitmap.Config.ARGB_8888);
             bitmap.copyPixelsFromBuffer(byteBuffer);
             if (mThumbnailCallback != null) {
                 mThumbnailCallback.onThumbnailCaptured(bitmap);
@@ -278,8 +281,6 @@ public class FrameRecorder implements IFrameRecorder {
 
     @Override
     public void cleanup() {
-        mLock.lock();
-
         try {
             mShouldRecord.set(false);
 
@@ -292,6 +293,7 @@ public class FrameRecorder implements IFrameRecorder {
                 }
 
                 if (mMuxer != null) {
+                    mMuxer.stop();
                     mMuxer.release();
                     mMuxer = null;
                 }
@@ -303,8 +305,6 @@ public class FrameRecorder implements IFrameRecorder {
             }, 1_000);
         } catch (IllegalStateException e) {
             Log.e(TAG, "Failed cleanup ", e);
-        } finally {
-            mLock.unlock();
         }
     }
 

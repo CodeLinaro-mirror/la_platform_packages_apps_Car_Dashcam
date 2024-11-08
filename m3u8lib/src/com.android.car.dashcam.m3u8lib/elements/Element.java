@@ -19,6 +19,8 @@ package com.android.car.dashcam.m3u8lib.elements;
 
 import android.util.Log;
 
+import com.android.car.dashcam.m3u8lib.M3u8Playlist;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -65,13 +67,19 @@ public abstract class Element {
      */
     public void checkRequiredKeys() throws IllegalArgumentException {
         if (mAttributes == null || !containsAllRequiredKeys()) {
-            Log.d("Element", "Attributes: " + mAttributes);
-            Log.d("Element", "Required keys: " + mRequiredKeys);
-            // Find and log the missing keys
             Set<String> missingKeys = new HashSet<>(mRequiredKeys);
-            missingKeys.removeAll(mAttributes.keySet());
-            Log.d("Element", "Missing keys: " + missingKeys);
-            throw new IllegalArgumentException("Missing required keys");
+            if (mAttributes != null) {
+                missingKeys.removeAll(mAttributes.keySet());
+            }
+
+            // Print the missing keys to the console
+            if (!missingKeys.isEmpty()) {
+                Log.e(M3u8Playlist.class.getSimpleName(),
+                        "Missing required keys: " + String.join(", ", missingKeys));
+            }
+
+            throw new IllegalArgumentException("Missing required keys"
+                    + String.join(", ", missingKeys));
         }
     }
 
