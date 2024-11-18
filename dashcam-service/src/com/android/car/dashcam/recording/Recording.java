@@ -44,7 +44,7 @@ public final class Recording implements Parcelable {
     private TriggerDesc mTrigger;
     private final List<String> mActiveSegments;
     private transient M3u8PlaylistWriter mPlaylistWriter;
-    private RecordingLength mRecordingLength;
+    private final RecordingLength mRecordingLength;
     private transient String mClientId;
 
     // Metadata fields

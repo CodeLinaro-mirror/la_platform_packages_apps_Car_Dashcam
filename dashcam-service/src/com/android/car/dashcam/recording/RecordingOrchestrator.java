@@ -208,7 +208,7 @@ public class RecordingOrchestrator {
                 .filter(it -> it.getCameraType().name().equals(camera.getName()))
                 .findAny()
                 .filter(Objects::nonNull)
-                .map(ConfigCamera::getLength)
+                .map(ConfigCamera::getPrerollLengthMs)
                 .orElse(DEFAULT_PREROLL_LENGTH_MS);
     }
 
@@ -488,13 +488,13 @@ public class RecordingOrchestrator {
             // We need to update the length.
             if (activeRequest.getRecordingLength().getLengthType() != RecordingLength.INDEFINITE
                     && request.getRecordingLength().getLengthType() != RecordingLength.INDEFINITE) {
-                long activeRecordingEndTime = activeRequest.getRecordingLength().getLength()
+                long activeRecordingEndTime = activeRequest.getRecordingLength().getLengthMs()
                         + activeRequest.getTimeStamp();
                 long newRequestEndTime =
-                        request.getRecordingLength().getLength() + request.getTimeStamp();
+                        request.getRecordingLength().getLengthMs() + request.getTimeStamp();
                 if (newRequestEndTime > activeRecordingEndTime) {
-                    activeRequest.getRecordingLength().setLength(
-                            request.getRecordingLength().getLength());
+                    activeRequest.getRecordingLength().setLengthMs(
+                            request.getRecordingLength().getLengthMs());
                 }
             } else {
                 // We are indefinite.
@@ -586,7 +586,7 @@ public class RecordingOrchestrator {
         }
 
         long now = ZonedDateTime.now().toInstant().toEpochMilli();
-        return (request.getRecordingLength().getLength() + request.getStartTime()) < now;
+        return (request.getRecordingLength().getLengthMs() + request.getStartTime()) < now;
     }
 
     /** Returns recording associated with unique sessionId */

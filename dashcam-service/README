@@ -2,13 +2,13 @@
 
 ##Build:
 mma DashcamService
-./gradelw :dashcam-service:assemble
+./gradlew :dashcam-service:assemble
 
 NOTE: mma DashcamService may fail after a gradle build as there will be cpp file collisions, run
     ./gradlew clean or manually delete .cxx directory between gradle and soong builds.
 
 ##Main functions:
-- Fascade for Stream, Recording, Trigger modules -> CarDashcamService
+- Facade for Stream, Recording, Trigger modules -> CarDashcamService
 - Default implementations for Stream(service/StreamModule), Recording(service/RecordingModule),
 and Trigger(service/TriggerModule). Most of module is default implementations.
 

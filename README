@@ -3,12 +3,13 @@
 ## Build
 
 * **Gradle**
-* ./gradelw :dashcam-service:assemble
-* ./gradelw :dashcam-app:assemble
+* ./gradlew :dashcam-service:assemble
+* ./gradlew :dashcam-app:assemble
 *  **Soong**
 * m DashcamService
 * m DashcamApp
 
+Note: delete .cxx directories when building with soong after a gradle build.
 
 ## Project Structure
 

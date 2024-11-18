@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 
+    <!-- This needs to be expanded to include names from camera2 cameras. OEM can add here for
+    now -->
+    <xs:simpleType name="cameraEnumType">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="FRONTVIEW" />
+            <xs:enumeration value="LEFTVIEW" />
+            <xs:enumeration value="RIGHTVIEW" />
+            <xs:enumeration value="REARVIEW" />
+            <xs:enumeration value="SURROUNDVIEW" />
+            <xs:enumeration value="FRONT_PASSENGERSVIEW" />
+            <xs:enumeration value="REAR_PASSENGERSVIEW" />
+            <xs:enumeration value="OTHER" />
+        </xs:restriction>
+    </xs:simpleType>
+
     <xs:complexType name="prerollType">
         <xs:sequence>
             <xs:element
@@ -11,23 +26,12 @@
     </xs:complexType>
 
     <xs:complexType name="cameraType">
-        <xs:attribute name="type">
-            <xs:simpleType>
-                <xs:restriction base="xs:string">
-                    <xs:enumeration value="FRONTVIEW" />
-                    <xs:enumeration value="LEFTVIEW" />
-                    <xs:enumeration value="RIGHTVIEW" />
-                    <xs:enumeration value="REARVIEW" />
-                    <xs:enumeration value="SURROUNDVIEW" />
-                    <xs:enumeration value="FRONT_PASSENGERSVIEW" />
-                    <xs:enumeration value="REAR_PASSENGERSVIEW" />
-                    <xs:enumeration value="OTHER" />
-                </xs:restriction>
-            </xs:simpleType>
-        </xs:attribute>
         <xs:attribute
-            name="value"
-            type="xs:string"
+            name="name"
+            type="cameraEnumType"/>
+        <xs:attribute
+            name="pre_roll_length_ms"
+            type="xs:integer"
             use="required" />
     </xs:complexType>
 
@@ -54,16 +58,7 @@
             use="required" />
         <xs:attribute name="camera">
             <xs:simpleType>
-                <xs:restriction base="xs:string">
-                    <xs:enumeration value="FRONTVIEW" />
-                    <xs:enumeration value="LEFTVIEW" />
-                    <xs:enumeration value="RIGHTVIEW" />
-                    <xs:enumeration value="REARVIEW" />
-                    <xs:enumeration value="SURROUNDVIEW" />
-                    <xs:enumeration value="FRONT_PASSENGERSVIEW" />
-                    <xs:enumeration value="REAR_PASSENGERSVIEW" />
-                    <xs:enumeration value="OTHER" />
-                </xs:restriction>
+                <xs:list itemType="cameraEnumType"/>
             </xs:simpleType>
         </xs:attribute>
         <xs:attribute name="sensor_type">
@@ -94,8 +89,8 @@
             use="required" />
         <xs:attribute
             name="description"
-            default=""
-            type="xs:string" />
+            type="xs:string"
+            default=""/>
         <xs:attribute name="threshold_type">
             <xs:simpleType>
                 <xs:restriction base="xs:string">
@@ -119,7 +114,7 @@
             default="0"
             type="xs:string" />
         <xs:attribute
-            name="recording_length"
+            name="recording_length_ms"
             type="xs:string"
             use="required" />
         <xs:attribute

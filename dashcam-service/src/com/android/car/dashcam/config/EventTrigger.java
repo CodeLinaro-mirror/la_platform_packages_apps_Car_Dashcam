@@ -33,7 +33,7 @@ public class EventTrigger {
     private ThresholdType mThresholdType;
     private String mThresholdValue;
     private String mThresholdExtra;
-    private int mRecordingLength;
+    private int mRecordingLengthMs;
     private int mTriggerCooldown;
 
     public enum SensorType {
@@ -71,7 +71,7 @@ public class EventTrigger {
     public EventTrigger(String name, String description, List<CameraType> mCameraTypes,
             SensorType sensorType, SensorValueType sensorValueType, int propertyID,
             ThresholdType thresholdType, String thresholdValue, String thresholdExtra,
-            int recordingLength, int triggerCooldown) {
+            int recordingLengthMs, int triggerCooldown) {
         this.mName = name;
         this.mDescription = description;
         this.mCameraTypes = mCameraTypes;
@@ -81,7 +81,7 @@ public class EventTrigger {
         this.mThresholdType = thresholdType;
         this.mThresholdValue = thresholdValue;
         this.mThresholdExtra = thresholdExtra;
-        this.mRecordingLength = recordingLength;
+        this.mRecordingLengthMs = recordingLengthMs;
         this.mTriggerCooldown = triggerCooldown;
     }
 
@@ -158,12 +158,12 @@ public class EventTrigger {
         this.mThresholdExtra = thresholdExtra;
     }
 
-    public int getRecordingLength() {
-        return mRecordingLength;
+    public int getRecordingLengthMs() {
+        return mRecordingLengthMs;
     }
 
-    public void setRecordingLength(int recordingLength) {
-        this.mRecordingLength = recordingLength;
+    public void setRecordingLength(int recordingLengthMs) {
+        this.mRecordingLengthMs = recordingLengthMs;
     }
 
     public int getTriggerCooldown() {
@@ -181,6 +181,6 @@ public class EventTrigger {
                 + mSensorValueType + ", propertyID=" + mPropertyID + ", thresholdType="
                 + mThresholdType + ", thresholdValue='" + mThresholdValue + '\''
                 + ", thresholdExtra='" + mThresholdExtra + '\'' + ", recordingLength="
-                + mRecordingLength + ", triggerCooldown=" + mTriggerCooldown + '}';
+                + mRecordingLengthMs + ", triggerCooldown=" + mTriggerCooldown + '}';
     }
 }

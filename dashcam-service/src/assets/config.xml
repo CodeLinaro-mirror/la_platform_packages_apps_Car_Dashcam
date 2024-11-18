@@ -22,26 +22,26 @@
     xsi:noNamespaceSchemaLocation="config_schema.xsd">
     <preroll>
         <camera
-            type="FRONTVIEW"
-            value="10000" />
+            name="FRONTVIEW"
+            pre_roll_length_ms="10000" />
         <camera
-            type="LEFTVIEW"
-            value="10000" />
+            name="LEFTVIEW"
+            pre_roll_length_ms="10000" />
         <camera
-            type="RIGHTVIEW"
-            value="10000" />
+            name="RIGHTVIEW"
+            pre_roll_length_ms="10000" />
         <camera
-            type="REARVIEW"
-            value="10000" />
+            name="REARVIEW"
+            pre_roll_length_ms="10000" />
         <camera
-            type="SURROUNDVIEW"
-            value="10000" />
+            name="SURROUNDVIEW"
+            pre_roll_length_ms="10000" />
         <camera
-            type="FRONT_PASSENGERSVIEW"
-            value="10000" />
+            name="FRONT_PASSENGERSVIEW"
+            pre_roll_length_ms="10000" />
         <camera
-            type="REAR_PASSENGERSVIEW"
-            value="10000" />
+            name="REAR_PASSENGERSVIEW"
+            pre_roll_length_ms="10000" />
     </preroll>
     <record
         save_location="/storage/emulated/10/Recordings/dashcam"
@@ -54,7 +54,7 @@
             camera="FRONTVIEW"
             propertyID="291504647"
             description="Speed sensor"
-            recording_length="10000"
+            recording_length_ms="10000"
             sensor_type="VHAL"
             sensor_value_type="FLOAT"
             threshold_type="PEAK"
@@ -62,10 +62,10 @@
             trigger_cooldown="10000"/>
         <event_trigger
             name="AEB"
-            camera="REARVIEW, FRONTVIEW"
+            camera="REARVIEW FRONTVIEW"
             propertyID="289411073"
             description="AEB sensor"
-            recording_length="10000"
+            recording_length_ms="10000"
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
@@ -73,10 +73,10 @@
             trigger_cooldown="10000"/>
         <event_trigger
             name="COLLISION"
-            camera="FRONTVIEW, LEFTVIEW, RIGHTVIEW, REARVIEW"
+            camera="FRONTVIEW LEFTVIEW RIGHTVIEW REARVIEW"
             propertyID="289411075"
             description="Forward collision warning"
-            recording_length="10000"
+            recording_length_ms="10000"
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
@@ -84,10 +84,10 @@
             trigger_cooldown="10000"/>
         <event_trigger
             name="BLINDSPOT_LEFT"
-            camera="LEFTVIEW, REARVIEW"
+            camera="LEFTVIEW REARVIEW"
             propertyID="339742725"
             description="Blind spot warning left"
-            recording_length="10000"
+            recording_length_ms="10000"
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
@@ -95,30 +95,30 @@
             trigger_cooldown="10000"/>
         <event_trigger
             name="BLINDSPOT_RIGHT"
-            camera="RIGHTVIEW, REARVIEW"
+            camera="RIGHTVIEW REARVIEW"
             propertyID="339742725"
             description="Blind spot warning right"
-            recording_length="10000"
+            recording_length_ms="10000"
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
             threshold_value="2" />
         <event_trigger
             name="LANE_DEPART_LEFT"
-            camera="LEFTVIEW, FRONTVIEW"
+            camera="LEFTVIEW FRONTVIEW"
             propertyID="289411079"
             description="Lane departure warning left"
-            recording_length="10000"
+            recording_length_ms="10000"
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
             threshold_value="2" />
         <event_trigger
             name="LANE_DEPART_RIGHT"
-            camera="RIGHTVIEW, FRONTVIEW"
+            camera="RIGHTVIEW FRONTVIEW"
             propertyID="289411079"
             description="Lane departure warning right"
-            recording_length="10000"
+            recording_length_ms="10000"
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
@@ -128,37 +128,37 @@
             camera="FRONTVIEW"
             propertyID="289411096"
             description="Hands on warning"
-            recording_length="30000"
+            recording_length_ms="30000"
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
             threshold_value="2" />
         <event_trigger
             name="HIGH_REV"
-            camera="FRONTVIEW, REARVIEW"
+            camera="FRONTVIEW REARVIEW"
             propertyID="291504901"
             description="RPM sensor"
-            recording_length="15000"
+            recording_length_ms="15000"
             sensor_type="VHAL"
             sensor_value_type="FLOAT"
             threshold_type="PEAK"
             threshold_value="3000" />
         <event_trigger
             name="SWERVE"
-            camera="FRONTVIEW, LEFTVIEW, RIGHTVIEW, REARVIEW"
+            camera="FRONTVIEW LEFTVIEW RIGHTVIEW REARVIEW"
             propertyID="291504649"
             description="Steering angle sensor"
-            recording_length="15000"
+            recording_length_ms="15000"
             sensor_type="VHAL"
             sensor_value_type="FLOAT"
             threshold_type="LEAP"
             threshold_value="100.0" />
         <event_trigger
             name="IMU"
-            camera="FRONTVIEW, LEFTVIEW, RIGHTVIEW, REARVIEW"
+            camera="FRONTVIEW LEFTVIEW RIGHTVIEW REARVIEW"
             propertyID="1"
             description="Accelerometer sensor"
-            recording_length="10000"
+            recording_length_ms="10000"
             sensor_type="SENSOR_MANAGER"
             sensor_value_type="FLOAT_ARRAY"
             threshold_type="LEAP"
@@ -168,7 +168,7 @@
             camera="LEFTVIEW"
             propertyID="289408008"
             description="Turn signal left"
-            recording_length="5000"
+            recording_length_ms="5000"
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
@@ -178,7 +178,7 @@
             camera="RIGHTVIEW"
             propertyID="289408008"
             description="Turn signal right"
-            recording_length="5000"
+            recording_length_ms="5000"
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
@@ -188,17 +188,17 @@
             camera="REARVIEW"
             propertyID="289408001"
             description="Car is in reverse gear"
-            recording_length="5000"
+            recording_length_ms="5000"
             sensor_type="VHAL"
             sensor_value_type="INT"
             threshold_type="EQUALS"
             threshold_value="2" />
         <event_trigger
             name="PEDESTRIAN"
-            camera="FRONTVIEW, LEFTVIEW, RIGHTVIEW, REARVIEW"
+            camera="FRONTVIEW LEFTVIEW RIGHTVIEW REARVIEW"
             propertyID="123"
             description="Pedestrian detection"
-            recording_length="5000"
+            recording_length_ms="5000"
             sensor_type="PERCEPTION"
             sensor_value_type="BOOLEAN"
             threshold_extra=""

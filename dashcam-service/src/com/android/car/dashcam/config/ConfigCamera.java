@@ -20,14 +20,14 @@ package com.android.car.dashcam.config;
 public class ConfigCamera {
 
     private CameraType mCameraType;
-    private long mLength;
+    private long mPrerollLengthMs;
 
     public ConfigCamera() {
     }
 
-    public ConfigCamera(CameraType mCameraType, long length) {
+    public ConfigCamera(CameraType mCameraType, long prerollLengthMs) {
         this.mCameraType = mCameraType;
-        this.mLength = length;
+        this.mPrerollLengthMs = prerollLengthMs;
     }
 
     public CameraType getCameraType() {
@@ -38,11 +38,11 @@ public class ConfigCamera {
         this.mCameraType = cameraType;
     }
 
-    public long getLength() {
-        return mLength;
+    public long getPrerollLengthMs() {
+        return mPrerollLengthMs;
     }
 
-    public void setLength(long length) {
-        this.mLength = length;
+    public void setPrerollLengthMs(long prerollLengthMs) {
+        this.mPrerollLengthMs = prerollLengthMs;
     }
 }

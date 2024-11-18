@@ -112,8 +112,9 @@ public class ConfigReader {
 
     private static ConfigCamera parseCamera(Element cameraElement) {
         ConfigCamera configCamera = new ConfigCamera();
-        configCamera.setCameraType(CameraType.valueOf(cameraElement.getAttribute("type")));
-        configCamera.setLength(Long.parseLong(cameraElement.getAttribute("value")));
+        configCamera.setCameraType(CameraType.valueOf(cameraElement.getAttribute("name")));
+        configCamera.setPrerollLengthMs(
+                Long.parseLong(cameraElement.getAttribute("pre_roll_length_ms")));
         return configCamera;
     }
 
@@ -151,7 +152,7 @@ public class ConfigReader {
         EventTrigger eventTrigger = new EventTrigger();
 
         eventTrigger.setName(eventTriggerElement.getAttribute("name"));
-        String[] cameraTypeStrings = eventTriggerElement.getAttribute("camera").split(",");
+        String[] cameraTypeStrings = eventTriggerElement.getAttribute("camera").split(" ");
         for (String cameraTypeString : cameraTypeStrings) {
             CameraType cameraType = CameraType.valueOf(
                     cameraTypeString.trim());
@@ -187,7 +188,7 @@ public class ConfigReader {
         }
 
         eventTrigger.setRecordingLength(
-                Integer.parseInt(eventTriggerElement.getAttribute("recording_length")));
+                Integer.parseInt(eventTriggerElement.getAttribute("recording_length_ms")));
 
         return eventTrigger;
     }

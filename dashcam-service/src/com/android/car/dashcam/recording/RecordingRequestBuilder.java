@@ -48,8 +48,8 @@ public class RecordingRequestBuilder {
         this.mTrigger = trigger;
         this.mSensorNames = trigger.getRecordingSensorNames();
         this.mRecordingLength = new RecordingLength(
-                trigger.getRecordingLength() > 0 ? RecordingLength.DEFINITE
-                        : RecordingLength.INDEFINITE, trigger.getRecordingLength());
+                trigger.getRecordingLengthMs() > 0 ? RecordingLength.DEFINITE
+                        : RecordingLength.INDEFINITE, trigger.getRecordingLengthMs());
     }
 
     /** Sets the session ID for the recording request */
