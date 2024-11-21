@@ -28,9 +28,9 @@ static void renderFrame(FrameData* frameData, FrameBufferRendererContext* contex
 static void releaseFrameBuffer(FrameData* frameData);
 static void cleanupSurface(jlong sessionId);
 
-JNIEXPORT jlong JNICALL
+JNIEXPORT void JNICALL
 Java_com_android_car_dashcam_sink_frame_FrameRendererNative_setupSurfaceNative(
-        JNIEnv* env, jobject thiz, jobject surface);
+        JNIEnv* env, jobject thiz, jobject surface, jlong sessionID);
 
 JNIEXPORT void JNICALL
 Java_com_android_car_dashcam_sink_frame_FrameRendererNative_onNewFrameBufferNative(

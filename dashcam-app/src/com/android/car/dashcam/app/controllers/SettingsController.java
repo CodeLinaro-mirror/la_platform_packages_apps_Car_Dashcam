@@ -319,17 +319,17 @@ public class SettingsController extends Controller {
                 List<TriggerDesc> triggers = mDashcamViewModel.getTriggers();
 
                 // Use groupedRecordings to get all segments for the session
-                Set<String> uniqueTriggerDescriptions =
-                        groupedRecordings.get(recording.getSessionId()).stream()
-                                .flatMap(r -> mDashcamViewModel.getRecordingsMetadata()
-                                        .get(r).getSegments().stream()
-                                        .map(segment -> triggers.stream()
-                                                .filter(trigger -> trigger.getTriggerName()
-                                                        .equals(segment.getTriggerName())).map(
-                                TriggerDesc::getDescription)
-                                                .findFirst()
-                                                .orElse(segment.getTriggerName())))
-                                .collect(Collectors.toSet());
+                Set<String> uniqueTriggerDescriptions = groupedRecordings.get(
+                        recording.getSessionId()).stream()
+                        .flatMap(r -> mDashcamViewModel.getRecordingsMetadata().get(r)
+                                .getPlaylistMetaDataElements().stream()
+                                .map(element -> triggers.stream()
+                                        .filter(trigger -> trigger.getTriggerName().equals(
+                                                element.getEventName()))
+                                        .map(TriggerDesc::getDescription)
+                                        .findFirst()
+                                        .orElse(element.getEventName())))
+                        .collect(Collectors.toSet());
 
                 String formattedTriggers = String.join(", ", uniqueTriggerDescriptions);
                 triggerTextView.setText(formattedTriggers);

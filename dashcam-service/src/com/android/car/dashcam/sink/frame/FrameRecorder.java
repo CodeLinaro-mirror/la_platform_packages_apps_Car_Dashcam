@@ -55,11 +55,11 @@ public class FrameRecorder implements IFrameRecorder {
     private MediaCodec mCodec;
     private MediaFormat mVideoFormat;
     private int mTrackIndex;
-    private boolean mIsFirstFrame = true;
     private ThumbnailCallback mThumbnailCallback;
     private boolean mShouldCaptureThumbnail = false;
     private final FrameBufferPool mFrameBufferPool;
     private int mFrameId = 0;
+    private boolean mSignalEndOfStream = false;
 
     MediaCodec.Callback mCodecCallback = new MediaCodec.Callback() {
         @Override
@@ -69,7 +69,7 @@ public class FrameRecorder implements IFrameRecorder {
             try {
                 ByteBuffer inputBuffer = codec.getInputBuffer(index);
 
-                if (!mShouldRecord.get() && mFrameBufferPool.isEmpty() && !mIsFirstFrame) {
+                if (!mShouldRecord.get() && mFrameBufferPool.isEmpty()) {
                     //Empty buffer tells codec and muxer we are done.
                     codec.queueInputBuffer(index, 0, 0, 0, 0);
                     return;
@@ -111,24 +111,21 @@ public class FrameRecorder implements IFrameRecorder {
         public void onOutputBufferAvailable(@NonNull MediaCodec codec, int index,
                 @NonNull MediaCodec.BufferInfo info) {
             try {
-                if (mIsFirstFrame) {
-                    mIsFirstFrame = false;
-                    // Write AVC CSD to muxer, we don't get this from source.
-                    ByteBuffer csd0 = mVideoFormat.getByteBuffer("csd-0");
-                    ByteBuffer csd1 = mVideoFormat.getByteBuffer("csd-1");
-                    MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
-                    bufferInfo.set(0, csd0.limit(), 0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG);
-                    mMuxer.writeSampleData(mTrackIndex, csd0, bufferInfo);
-                    bufferInfo.set(0, csd1.limit(), 0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG);
-                    mMuxer.writeSampleData(mTrackIndex, csd1, bufferInfo);
-                }
 
-                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                    Log.d(TAG, "End of stream reached");
+                if (mSignalEndOfStream) {
+                    mSignalEndOfStream = false;
+                    MediaCodec.BufferInfo eosBufferInfo = new MediaCodec.BufferInfo();
+                    eosBufferInfo.set(0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                    mMuxer.writeSampleData(mTrackIndex, ByteBuffer.allocate(0), eosBufferInfo);
+                    mCodec.stop();
+                    mMuxer.stop();
+                    return;
                 }
 
                 ByteBuffer outputBuffer = codec.getOutputBuffer(index);
-                mMuxer.writeSampleData(mTrackIndex, outputBuffer, info);
+                if (outputBuffer != null) {
+                    mMuxer.writeSampleData(mTrackIndex, outputBuffer, info);
+                }
 
                 mCodec.releaseOutputBuffer(index, false);
             } catch (IllegalStateException e) {
@@ -271,6 +268,7 @@ public class FrameRecorder implements IFrameRecorder {
     @Override
     public void stop() {
         mShouldRecord.set(false);
+        mSignalEndOfStream = true;
     }
 
     @Override
@@ -284,25 +282,19 @@ public class FrameRecorder implements IFrameRecorder {
         try {
             mShouldRecord.set(false);
 
-            //Let frames flush before we clean up.
-            mHandler.postDelayed(() -> {
-                if (mCodec != null) {
-                    mCodec.stop();
-                    mCodec.release();
-                    mCodec = null;
-                }
+            if (mCodec != null) {
+                mCodec.release();
+                mCodec = null;
+            }
 
-                if (mMuxer != null) {
-                    mMuxer.stop();
-                    mMuxer.release();
-                    mMuxer = null;
-                }
+            if (mMuxer != null) {
+                mMuxer.release();
+                mMuxer = null;
+            }
 
-                mFrameBufferPool.cleanup();
+            mFrameBufferPool.cleanup();
 
-                mHandlerThread.quitSafely();
-
-            }, 1_000);
+            mHandlerThread.quitSafely();
         } catch (IllegalStateException e) {
             Log.e(TAG, "Failed cleanup ", e);
         }

@@ -20,6 +20,9 @@ import android.location.Location;
 import android.os.Parcel;
 import android.os.Parcelable;
 
+import androidx.annotation.NonNull;
+
+import java.util.ArrayList;
 import java.util.List;
 
 /** Metadata for an HLS playlist */
@@ -31,15 +34,21 @@ public class PlaylistMetaData implements Parcelable {
     private final long mGroupId;
     private final long mStartTimeStamp;
     private final Location mLocation;
+    /**
+     * MetaData elements, a event name and timestamp - used for triggers in a timeline.
+     */
+    private final List<PlaylistMetaDataElement> mPlaylistMetaDataElements;
 
     public PlaylistMetaData(List<SegmentMetaData> segments, String thumbnailUri,
-            long startTimeStamp, Location location, long sessionId, long groupId) {
+            long startTimeStamp, Location location, long sessionId, long groupId,
+            @NonNull List<PlaylistMetaDataElement> playlistMetaDataElements) {
         this.mSegments = segments;
         this.mThumbnailUri = thumbnailUri;
         this.mSessionId = sessionId;
         this.mStartTimeStamp = startTimeStamp;
         this.mLocation = location;
         this.mGroupId = groupId;
+        this.mPlaylistMetaDataElements = playlistMetaDataElements;
     }
 
     public PlaylistMetaData(Parcel in) {
@@ -49,6 +58,10 @@ public class PlaylistMetaData implements Parcelable {
         mGroupId = in.readLong();
         mStartTimeStamp = in.readLong();
         mLocation = in.readParcelable(Location.class.getClassLoader(), Location.class);
+        mPlaylistMetaDataElements = new ArrayList<>();
+        mPlaylistMetaDataElements.addAll(
+                in.readArrayList(PlaylistMetaDataElement.class.getClassLoader(),
+                        PlaylistMetaDataElement.class));
     }
 
     public static final Creator<PlaylistMetaData> CREATOR = new Creator<>() {
@@ -71,6 +84,7 @@ public class PlaylistMetaData implements Parcelable {
         dest.writeLong(mGroupId);
         dest.writeLong(mStartTimeStamp);
         dest.writeParcelable(mLocation, flags);
+        dest.writeList(mPlaylistMetaDataElements);
     }
 
     public List<SegmentMetaData> getSegments() {
@@ -91,6 +105,15 @@ public class PlaylistMetaData implements Parcelable {
 
     public long getStartTimeStamp() {
         return mStartTimeStamp;
+    }
+
+    public Location getLocation() {
+        return mLocation;
+    }
+
+    @NonNull
+    public List<PlaylistMetaDataElement> getPlaylistMetaDataElements() {
+        return mPlaylistMetaDataElements;
     }
 
     @Override

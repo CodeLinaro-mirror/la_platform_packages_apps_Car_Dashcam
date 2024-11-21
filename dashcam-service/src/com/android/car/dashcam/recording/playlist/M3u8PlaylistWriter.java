@@ -26,6 +26,7 @@ import com.android.car.dashcam.m3u8lib.elements.Encoding;
 import com.android.car.dashcam.m3u8lib.elements.EndList;
 import com.android.car.dashcam.m3u8lib.elements.ExtInf;
 import com.android.car.dashcam.m3u8lib.elements.Header;
+import com.android.car.dashcam.m3u8lib.elements.MetaData;
 import com.android.car.dashcam.m3u8lib.elements.ProgramDateTime;
 import com.android.car.dashcam.m3u8lib.elements.StreamInfo;
 import com.android.car.dashcam.recording.Recording;
@@ -42,15 +43,12 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 /** Writes m3u8 playlists */
 public class M3u8PlaylistWriter {
@@ -76,17 +74,10 @@ public class M3u8PlaylistWriter {
     /**
      * Writes the initial elements including resolution, thumbnail, preroll segments.
      */
-    public void writePreroll(Recording recording, Collection<File> segmentFiles) {
-        Log.d(TAG, "M3u8PlaylistWriter Attempting to write this metadata: " + recording
-                + " queue has: " + segmentFiles.stream().map(File::getName)
-                .collect(Collectors.joining()));
+    public void addHeader(Recording recording) {
 
         try {
             writeHeader(recording);
-
-            for (File file : segmentFiles) {
-                addSegment(file, recording);
-            }
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -159,15 +150,19 @@ public class M3u8PlaylistWriter {
             Element clientIdType = new Custom(clientIdMap);
             mM3u8PlayList.addAndWriteElement(clientIdType, mWriter);
 
-            LinkedHashMap<String, String> durationMap = new LinkedHashMap<>();
-            durationMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-DURATION");
-            durationMap.put(Custom.KEY_ELEMENT_VALUE,
-                    String.valueOf(recording.getSegmentLengthMs()));
-            Element durationType = new Custom(durationMap);
-            mM3u8PlayList.addAndWriteElement(durationType, mWriter);
-
             mStreamInfoWritten = true;
         }
+    }
+
+    /** Adds {@link PlaylistMetaDataElement} to playlist */
+    public void addPlaylistMetaDataElement(PlaylistMetaDataElement playlistMetaDataElement)
+            throws IOException {
+        LinkedHashMap<String, String> playListMap = new LinkedHashMap<>();
+        playListMap.put(MetaData.KEY_REQUIRED_META_DATA_NAME, playlistMetaDataElement.mEventName);
+        playListMap.put(MetaData.KEY_REQUIRED_TIME_STAMP,
+                String.valueOf(playlistMetaDataElement.mEventTimestampMs));
+        Element metaData = new MetaData(playListMap);
+        mM3u8PlayList.addAndWriteElement(metaData, mWriter);
     }
 
     /**
@@ -179,13 +174,6 @@ public class M3u8PlaylistWriter {
     public void addSegment(File file, Recording recording) throws IOException {
         Log.d(TAG, "addSegment: Attempting to write this metadata: " + recording);
 
-        String triggerDesc = recording.getTrigger() != null
-                ? recording.getTrigger().getTriggerName()
-                : "Unknown";
-        String triggerTime = recording.getTrigger() != null
-                ? Instant.ofEpochMilli(recording.getRecordingTriggerTimeStamp())
-                        .atZone(ZoneOffset.UTC).format(FORMATTER)
-                : "Unknown";
         long duration = recording.getSegmentLengthMs();
 
         // This is when the recording segment was created. We can use this to make a timeline.
@@ -204,8 +192,6 @@ public class M3u8PlaylistWriter {
         LinkedHashMap<String, String> map = new LinkedHashMap<>();
 
         map.put(ExtInf.KEY_ELEMENT_VALUE, String.valueOf(duration / 1000.0));
-        map.put("TRIGGER", triggerDesc);
-        map.put("TRIGGER-TIME", triggerTime); // When trigger happened
         map.put("START-TIME", startTime); // Start of recording segment
         Location location = recording.getLocation();
         if (location != null) {
@@ -232,6 +218,15 @@ public class M3u8PlaylistWriter {
         } catch (IOException e) {
             Log.e(TAG, "Error removing segment from playlist", e);
         }
+    }
+
+    /** Adds duration elements to playlist */
+    public void setDuration(long durationMs) throws IOException {
+        LinkedHashMap<String, String> durationMap = new LinkedHashMap<>();
+        durationMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-DURATION");
+        durationMap.put(Custom.KEY_ELEMENT_VALUE, String.valueOf(durationMs));
+        Element durationType = new Custom(durationMap);
+        mM3u8PlayList.addAndWriteElement(durationType, mWriter);
     }
 
     /** Close and flush writer */

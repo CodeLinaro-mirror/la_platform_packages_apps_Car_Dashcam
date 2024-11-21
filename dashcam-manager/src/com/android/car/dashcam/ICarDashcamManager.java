@@ -276,11 +276,11 @@ public interface ICarDashcamManager {
 
     class SharableRecording {
         public String videoFilePath;
-        public String metadataJson;
+        public String metadataJsonFilePath;
 
-        public SharableRecording(String videoFilePath, String metadataJson) {
+        public SharableRecording(String videoFilePath, String metadataJsonFilePath) {
             this.videoFilePath = videoFilePath;
-            this.metadataJson = metadataJson;
+            this.metadataJsonFilePath = metadataJsonFilePath;
         }
     }
 

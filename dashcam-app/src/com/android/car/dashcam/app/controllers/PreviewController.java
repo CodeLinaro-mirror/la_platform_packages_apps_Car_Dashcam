@@ -50,6 +50,7 @@ public class PreviewController extends Controller {
     public PreviewController(View container, DashcamViewModel mDashcamViewModel) {
         super(container, container.findViewById(R.id.preview_view), mDashcamViewModel);
         mContent.setOnClickListener(it -> showCameraSelectionDialog());
+        mRenderingModeSwitch = mContent.findViewById(R.id.rendering_mode_switch);
     }
 
     @Override
@@ -86,8 +87,6 @@ public class PreviewController extends Controller {
 
         mSurfaceFrame = mContent.findViewById(R.id.preview_container);
 
-        mRenderingModeSwitch = mContent.findViewById(R.id.rendering_mode_switch);
-        mRenderingModeSwitch.setVisibility(View.GONE);
         mRenderingModeSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             mDashcamViewModel.setUseLocalRendering(isChecked);
             if (mContent.getVisibility() == View.VISIBLE) {

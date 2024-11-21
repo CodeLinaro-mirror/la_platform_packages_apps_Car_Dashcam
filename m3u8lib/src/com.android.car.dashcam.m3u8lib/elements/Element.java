@@ -78,7 +78,7 @@ public abstract class Element {
                         "Missing required keys: " + String.join(", ", missingKeys));
             }
 
-            throw new IllegalArgumentException("Missing required keys"
+            throw new IllegalArgumentException("Missing required keys: "
                     + String.join(", ", missingKeys));
         }
     }

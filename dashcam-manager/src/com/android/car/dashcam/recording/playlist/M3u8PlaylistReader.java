@@ -23,11 +23,9 @@ import android.util.Log;
 import com.android.car.dashcam.m3u8lib.M3u8Playlist;
 import com.android.car.dashcam.m3u8lib.elements.Custom;
 import com.android.car.dashcam.m3u8lib.elements.Element;
-import com.android.car.dashcam.m3u8lib.elements.Encoding;
+import com.android.car.dashcam.m3u8lib.elements.MetaData;
 import com.android.car.dashcam.m3u8lib.elements.ProgramDateTime;
 import com.android.car.dashcam.m3u8lib.elements.StreamInfo;
-import com.android.car.dashcam.recording.Recording;
-import com.android.car.dashcam.recording.RecordingLength;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -48,7 +46,7 @@ public class M3u8PlaylistReader {
      *
      * @param m3u8File playlist file
      */
-    public static PlaylistMetaData extractSegmentMetadata(String m3u8File) {
+    public static PlaylistMetaData extractPlaylistMetadata(String m3u8File) {
         List<SegmentMetaData> metadataList = new ArrayList<>();
 
         try (FileInputStream fis = new FileInputStream(m3u8File)) {
@@ -59,11 +57,6 @@ public class M3u8PlaylistReader {
             for (Element segment : segments) {
 
                 String segmentFilePath = segment.getAttributes().get(Element.KEY_PATH);
-                String triggerName = segment.getAttributes().get("TRIGGER");
-                String triggerTimeString = segment.getAttributes().get("TRIGGER-TIME");
-                LocalDateTime triggerDateTime = LocalDateTime.parse(triggerTimeString, FORMATTER);
-                long triggerTime =
-                        triggerDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
                 String startTimestampString = segment.getAttributes().get("START-TIME");
                 LocalDateTime startDateTime = LocalDateTime.parse(startTimestampString,
                         DateTimeFormatter.ISO_DATE_TIME);
@@ -80,8 +73,8 @@ public class M3u8PlaylistReader {
                     location.setLongitude(Float.parseFloat(locationString.split(":")[1]));
                 }
 
-                metadataList.add(new SegmentMetaData(segmentFilePath, triggerName, triggerTime,
-                        segmentStartTime, (long) (duration * 1000), location));
+                metadataList.add(new SegmentMetaData(segmentFilePath, segmentStartTime,
+                        (long) (duration * 1000), location));
             }
 
 
@@ -127,121 +120,19 @@ public class M3u8PlaylistReader {
                 location.setLongitude(Float.parseFloat(locationString.split(":")[1]));
             }
 
+            List<PlaylistMetaDataElement> playlistMetaDataElements = new ArrayList<>();
+            List<MetaData> metaDataElements = playlist.getElements(MetaData.class);
+            metaDataElements.forEach(it -> {
+                long timestamp = Long.parseLong(
+                        it.getAttributes().get(MetaData.KEY_REQUIRED_TIME_STAMP));
+                String name = it.getAttributes().get(MetaData.KEY_REQUIRED_META_DATA_NAME);
+                playlistMetaDataElements.add(new PlaylistMetaDataElement(name, timestamp));
+            });
+
             return new PlaylistMetaData(metadataList, thumbnailUri, startTime, location,
-                    sessionId, groupId);
+                    sessionId, groupId, playlistMetaDataElements);
         } catch (IOException | IllegalArgumentException e) {
             Log.e(TAG, "Error reading M3U8 playlist", e);
-            return null;
-        }
-    }
-
-    /**
-     * Extracts metadata from an M3U8 playlist file and creates a Recording object.
-     *
-     * @param m3u8File The File object representing the M3U8 playlist.
-     * @return A RecordingMetaData object containing the extracted metadata, or null if an error
-     * occurs.
-     */
-    public static Recording extractRecordingMetadata(File m3u8File) {
-
-        try (FileInputStream fis = new FileInputStream(m3u8File)) {
-            M3u8Playlist playlist = M3u8Playlist.read(fis);
-
-            Custom sessionElement = playlist.getCustomElement("EXT-X-SESSION-ID");
-            long sessionId = 0;
-            if (sessionElement != null) {
-                sessionId = Long.parseLong(
-                        sessionElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE));
-            }
-
-            Custom groupElement = playlist.getCustomElement("EXT-X-GROUP-ID");
-            long groupId = 0;
-            if (groupElement != null) {
-                groupId = Long.parseLong(
-                        groupElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE));
-            }
-
-            Custom cameraElement = playlist.getCustomElement("EXT-X-CAMERA-TYPE");
-            int cameraType = 0;
-            if (cameraElement != null) {
-                cameraType = Integer.parseInt(
-                        cameraElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE));
-            }
-
-            Custom snapshotElement = playlist.getCustomElement("EXT-X-SNAPSHOT-URI");
-            String thumbnailUri = null;
-            if (snapshotElement != null) {
-                thumbnailUri = snapshotElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE);
-            }
-
-            Custom durationElement = playlist.getCustomElement("EXT-X-DURATION");
-            long duration = 0;
-            if (durationElement != null) {
-                duration = Long.parseLong(
-                        durationElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE));
-            }
-
-
-            Custom clientIdElement = playlist.getCustomElement("EXT-X-CLIENT-ID");
-            String clientId = null;
-            if (clientIdElement != null) {
-                clientId = clientIdElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE);
-            }
-
-            StreamInfo streamInfo = playlist.getElement(StreamInfo.class);
-            int bitrate = 0;
-            if (streamInfo != null) {
-                bitrate = Integer.parseInt(
-                        streamInfo.getAttributes().get(StreamInfo.KEY_REQUIRED_BITRATE));
-            }
-            String resolution = null;
-            if (streamInfo != null) {
-                resolution = streamInfo.getAttributes().get(StreamInfo.KEY_REQUIRED_RESOLUTION);
-            }
-            Location location = null;
-            String locationString = null;
-            if (streamInfo != null) {
-                locationString = streamInfo.getAttributes().get("LOCATION");
-            }
-
-            if (locationString != null) {
-                location = new Location(LocationManager.GPS_PROVIDER);
-                location.setLatitude(Float.parseFloat(locationString.split(":")[0]));
-                location.setLongitude(Float.parseFloat(locationString.split(":")[1]));
-            }
-
-            ProgramDateTime programDateTime = playlist.getElement(ProgramDateTime.class);
-            String startTimestampString =
-                    null;
-            if (programDateTime != null) {
-                startTimestampString =
-                        programDateTime.getAttributes().get(ProgramDateTime.KEY_REQUIRED_DATE_TIME);
-            }
-            LocalDateTime triggerDateTime = LocalDateTime.parse(
-                    startTimestampString, DateTimeFormatter.ISO_DATE_TIME);
-            long startTime = triggerDateTime.atZone(
-                    ZoneId.systemDefault()).toInstant().toEpochMilli();
-
-            Encoding encoding = playlist.getElement(Encoding.class);
-            String encodingString = null;
-            if (encoding != null) {
-                encodingString = encoding.getAttributes().get(Encoding.KEY_REQUIRED_ENCODING);
-            }
-
-            long lengthSeconds = duration * playlist.getSegments().size();
-            RecordingLength recordingLength = new RecordingLength(RecordingLength.DEFINITE,
-                    lengthSeconds * 1000);
-
-            List<String> segments = parsePlaylistToFiles(m3u8File);
-
-            long endTime = (startTime + (lengthSeconds * 1_000));
-
-            return new Recording(cameraType, clientId, thumbnailUri, m3u8File.getAbsolutePath(),
-                    startTime, resolution, duration, recordingLength, encodingString, bitrate,
-                    null, location, sessionId, groupId, segments, endTime);
-
-        } catch (IOException | IllegalArgumentException e) {
-            Log.e(TAG, "Error reading RecordingMetaData", e);
             return null;
         }
     }

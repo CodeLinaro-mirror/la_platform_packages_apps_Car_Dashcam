@@ -116,20 +116,18 @@ public class DashcamActivity extends AppCompatActivity {
         mToolbarController = CarUi.requireToolbar(this);
         mToolbarController.setTitle(R.string.toolbar_title);
         mToolbarController.setLogo(getDrawable(R.drawable.ic_camera));
-        mToolbarController.setShowTabsInSubpage(true);
 
         mTabs = new ArrayList<>();
         mTabs.add(Tab.builder().setText(getString(R.string.tab_label_live))
                 .setIcon(getDrawable(R.drawable.live_view))
                 .setSelectedListener(tab -> onLiveClicked())
                 .build());
-        mTabs.add(Tab.builder().setText(getString(R.string.tab_label_snapshot))
-                .setIcon(getDrawable(R.drawable.ic_snapshot))
-                .setSelectedListener(tab -> onSnapshotClicked())
-                .build());
+//        mTabs.add(Tab.builder().setText(getString(R.string.tab_label_snapshot))
+//                .setIcon(getDrawable(R.drawable.ic_snapshot))
+//                .setSelectedListener(tab -> onSnapshotClicked())
+//                .build());
         mTabs.add(Tab.builder().setText(getString(R.string.tab_label_recordings))
                 .setIcon(getDrawable(R.drawable.recents))
-                //TODO check for permissions first.
                 .setSelectedListener(tab -> onRecordingsClicked())
                 .build());
         mTabs.add(Tab.builder().setText(getString(R.string.tab_label_settings))

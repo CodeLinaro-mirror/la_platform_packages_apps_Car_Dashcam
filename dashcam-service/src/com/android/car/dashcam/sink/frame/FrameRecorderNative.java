@@ -31,6 +31,7 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.UUID;
 
 /** Frame recorder that uses native NDK APIs */
 public class FrameRecorderNative implements IFrameRecorder {
@@ -41,7 +42,7 @@ public class FrameRecorderNative implements IFrameRecorder {
         System.loadLibrary("dashcam");
     }
 
-    native long setupRecorderNative(String encoderName, FileDescriptor outputFile);
+    native void setupRecorderNative(String encoderName, FileDescriptor outputFile, long sessionId);
 
     native void onNewFrameBufferNative(HardwareBuffer hardwareBuffer, long sessionId);
 
@@ -52,7 +53,7 @@ public class FrameRecorderNative implements IFrameRecorder {
     native void cleanupRecorderNative(long sessionId);
 
     private final File mVideoFile;
-    private long mSessionId = -1L;
+    private long mSessionId;
     private ThumbnailCallback mThumbnailCallback;
     private boolean mShouldCaptureThumbnail = false;
     private boolean mShouldRecord = false;
@@ -62,6 +63,7 @@ public class FrameRecorderNative implements IFrameRecorder {
 
     public FrameRecorderNative(File videoFile) {
         this.mVideoFile = videoFile;
+        this.mSessionId = Math.abs(UUID.randomUUID().getLeastSignificantBits());
     }
 
     @Override
@@ -111,7 +113,7 @@ public class FrameRecorderNative implements IFrameRecorder {
                     BIT_RATE, I_FRAME_S, FRAME_RATE);
             String codecName = VideoEncoderUtils.getPreferredCodec(MediaFormat.MIMETYPE_VIDEO_AVC,
                     format);
-            mSessionId = setupRecorderNative(codecName, fd);
+            setupRecorderNative(codecName, fd, mSessionId);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

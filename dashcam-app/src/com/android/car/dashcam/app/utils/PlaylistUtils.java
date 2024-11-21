@@ -29,7 +29,7 @@ import java.time.format.DateTimeParseException;
 public class PlaylistUtils {
 
     /** Converts milliseconds to LocalDateTime */
-    public static LocalDateTime extractTimestamp(long msTimeStamp) {
+    public static LocalDateTime convertTimestampMSToDate(long msTimeStamp) {
         Instant instant = Instant.ofEpochMilli(msTimeStamp);
         try {
             return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());

@@ -23,8 +23,8 @@ android {
         applicationId "com.android.car.dashcam.app"
         minSdkVersion gradle.ext.aaosTargetSDK
         targetSdkVersion gradle.ext.aaosTargetSDK
-        versionCode 3
-        versionName "0.0.3"
+        versionCode 4
+        versionName "0.0.4"
     }
 
     sourceSets {

@@ -37,6 +37,8 @@ import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingDeleteResultListener;
 import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingStateListener;
+import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
+import com.android.car.dashcam.recording.playlist.PlaylistMetaDataElement;
 import com.android.car.dashcam.renderer.FrameRenderer;
 import com.android.car.dashcam.service.ICarDashcamServiceApi1;
 import com.android.car.dashcam.sink.data.TriggerDesc;
@@ -49,9 +51,14 @@ import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.utils.ShareUtils;
 
 import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Car Dashcam manager - Handles talking to Dashcam services */
@@ -640,14 +647,53 @@ public final class CarDashcamManager implements ICarDashcamManager{
         File externalStoragePublicDirectory = Environment.getExternalStoragePublicDirectory(
                 Environment.DIRECTORY_RECORDINGS);
         List<SharableRecording> sharableRecordings = new ArrayList<>();
+
+        Map<Integer, List<String>> cameraSegments = new HashMap<>();
+        Map<Integer, List<PlaylistMetaDataElement>> cameraMetadata = new HashMap<>();
+
         for (Recording recording : recordings) {
-            File videoFile = new File(externalStoragePublicDirectory,
-                    recording.getSessionId() + ".mp4");
-            String combinedVideoPath = ShareUtils.combineMp4Segments(mContext,
-                    recording.getM3u8File(), videoFile.getAbsolutePath());
-            String jsonTimeline = ShareUtils.convertM3u8ToJson(recording.getM3u8File());
-            sharableRecordings.add(new SharableRecording(combinedVideoPath, jsonTimeline));
+            int cameraId = recording.getSensorId();
+            cameraSegments.computeIfAbsent(cameraId, k -> new ArrayList<>())
+                    .addAll(recording.getRecordedSegments());
+            cameraMetadata.computeIfAbsent(cameraId, k -> new ArrayList<>())
+                    .addAll(M3u8PlaylistReader.extractPlaylistMetadata(recording.getM3u8File())
+                            .getPlaylistMetaDataElements());
         }
+
+        for (Map.Entry<Integer, List<String>> entry : cameraSegments.entrySet()) {
+            int cameraId = entry.getKey();
+            List<String> segmentPaths = entry.getValue();
+            List<String> uniqueSegmentPaths = segmentPaths.stream().distinct().toList();
+
+            SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss",
+                    Locale.getDefault());
+            String dateString =
+                    dateFormat.format(new Date(recordings.get(0).getStartTimestampMs()));
+
+            String firstTrigger = !cameraMetadata.get(cameraId).isEmpty()
+                    ? cameraMetadata.get(cameraId).get(0).getEventName()
+                    : "";
+
+            File videoFile = new File(new File(externalStoragePublicDirectory, "dashcam"),
+                    dateString + "-" + firstTrigger + "_" + cameraId + ".mp4");
+            String combinedVideoPath = ShareUtils.combineMp4Segments(mContext, uniqueSegmentPaths,
+                    videoFile.getAbsolutePath());
+
+            // Metadata to Json
+            String json = ShareUtils.convertM3u8ToJson(cameraMetadata.get(cameraId));
+
+            File jsonFile = new File(new File(externalStoragePublicDirectory, "dashcam"),
+                    dateString + "-" + firstTrigger + "_" + cameraId + ".json");
+            try (FileWriter fileWriter = new FileWriter(jsonFile)) {
+                fileWriter.write(json);
+            } catch (IOException e) {
+                Log.e(TAG, "Error writing meta data to SharableRecording", e);
+            }
+
+            sharableRecordings.add(new SharableRecording(combinedVideoPath,
+                    jsonFile.getAbsolutePath()));
+        }
+
         callback.onRecordingsReady(sharableRecordings);
     }
 }

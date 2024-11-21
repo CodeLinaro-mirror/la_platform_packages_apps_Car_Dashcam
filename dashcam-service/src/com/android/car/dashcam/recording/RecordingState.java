@@ -57,6 +57,7 @@ public class RecordingState implements Parcelable {
     private long mGroupId;
     private int mCameraId;
     private long mCurrRecordingLength;
+    //Latest trigger for recording.
     private TriggerDesc mTrigger;
     private @State int mState;
     private transient String mClientId = "GLOBAL_CLIENT";

@@ -31,8 +31,6 @@ AMediaCodecOnAsyncNotifyCallback onAsyncNotifyCallback = {
 };
 
 static void inputBufferCallback(AMediaCodec* codec, void* userData, int32_t inputBufferIndex) {
-    LOGD("inputBufferCallback");
-
     auto* context = (FrameRecorderContext*) userData;
 
     pthread_mutex_lock(&context->frameQueueMutex);
@@ -74,8 +72,8 @@ static void inputBufferCallback(AMediaCodec* codec, void* userData, int32_t inpu
     uint32_t srcHeight = buffDesc->height;
 
     int32_t offset = 0;
-    uint64_t time = 0;
-    frameCount++;
+    uint64_t time = (frameCount * 1000000) / kFrameRate; // Microseconds
+    context->frameCount++;
     uint32_t flags;
     // Send keyframe every 60 frames.
     if (frameCount % 60 == 0) {
@@ -121,17 +119,22 @@ static void inputBufferCallback(AMediaCodec* codec, void* userData, int32_t inpu
 
 static void outputBufferCallback(AMediaCodec* codec, void* userData, int32_t outputBufferIndex,
                                  AMediaCodecBufferInfo* bufferInfo) {
-    LOGE("inputBufferCallback");
 
     auto* context = (FrameRecorderContext*)userData;
 
-    if (bufferInfo->flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
+    if (context->signalEOS) {
+        context->signalEOS = false;
+
+        AMediaCodecBufferInfo eosBufferInfo;
+        memset(&eosBufferInfo, 0, sizeof(eosBufferInfo));
+        eosBufferInfo.flags = AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM;
+        AMediaMuxer_writeSampleData(context->muxer, context->trackIndex, nullptr, &eosBufferInfo);
+
+        AMediaCodec_stop(context->codec);
+        AMediaCodec_flush(context->codec);
+
         if (context->muxer != nullptr) {
             AMediaMuxer_stop(context->muxer);
-        }
-
-        if (context->codec != nullptr) {
-            AMediaCodec_stop(context->codec);
         }
     } else {
         size_t* out_size = nullptr;
@@ -163,12 +166,9 @@ static void formatChangedCallback(AMediaCodec* codec, void* userdata, AMediaForm
     LOGD("formatChangedCallback: format: %s", AMediaFormat_toString(format));
 }
 
-JNIEXPORT jlong JNICALL
+JNIEXPORT void JNICALL
 Java_com_android_car_dashcam_sink_frame_FrameRecorderNative_setupRecorderNative(
-        JNIEnv* env, jobject /*thiz*/, jstring encoder, jobject outputFile) {
-
-    // generate Session ID
-    jlong sessionId = generateSessionId();
+        JNIEnv* env, jobject /*thiz*/, jstring encoder, jobject outputFile, jlong sessionId) {
 
     auto* context = new FrameRecorderContext();
     context->env = env;
@@ -177,7 +177,7 @@ Java_com_android_car_dashcam_sink_frame_FrameRecorderNative_setupRecorderNative(
     int outputFd = AFileDescriptor_getFd(env, outputFile);
     logNegative("setupRecorderNative -> AFileDescriptor_getFd", outputFd);
     if (outputFd < 0) {
-        return -1;
+        return;
     }
     env->DeleteLocalRef(outputFile);
 
@@ -199,7 +199,8 @@ Java_com_android_car_dashcam_sink_frame_FrameRecorderNative_setupRecorderNative(
     LOGE("AMediaFormat_new: format: %s", AMediaFormat_toString(format));
 
     // MediaCodec creation and configuration
-    AMediaCodec* codec = AMediaCodec_createEncoderByType(MEDIA_MIMETYPE_VIDEO_AVC);
+    AMediaCodec* codec = AMediaCodec_createCodecByName(encoderName);
+
     context->codec = codec;
     logNull("setupRecorderNative -> AMediaCodec_createEncoderByType", &codec);
 
@@ -233,7 +234,6 @@ Java_com_android_car_dashcam_sink_frame_FrameRecorderNative_setupRecorderNative(
     pthread_mutex_init(&context->frameQueueMutex, nullptr);
 
     recorderSessionContexts[sessionId] = context;
-    return (jlong) sessionId;
 }
 
 JNIEXPORT void JNICALL
@@ -281,8 +281,6 @@ static void cleanupRecorder(int sessionId) {
     pthread_mutex_lock(&context->frameQueueMutex);
 
     if (context->codec != nullptr) {
-        AMediaCodec_flush(context->codec);
-        AMediaCodec_stop(context->codec);
         AMediaCodec_delete(context->codec);
     }
 
@@ -291,7 +289,6 @@ static void cleanupRecorder(int sessionId) {
     }
 
     if (context->muxer != nullptr) {
-        AMediaMuxer_stop(context->muxer);
         AMediaMuxer_delete(context->muxer);
     }
 
@@ -325,28 +322,12 @@ Java_com_android_car_dashcam_sink_frame_FrameRecorderNative_stopRecordingNative(
     pthread_mutex_lock(&context->frameQueueMutex);
 
     if (!context->shouldRecord) {
+        pthread_mutex_unlock(&context->frameQueueMutex);
         return;
     }
 
     context->shouldRecord = false;
-
-    int inputBufferIndex = AMediaCodec_dequeueInputBuffer(context->codec, -1);
-    if (inputBufferIndex >= 0) {
-        size_t bufferSize;
-        uint8_t* inputBuffer = AMediaCodec_getInputBuffer(context->codec, inputBufferIndex,
-                                                          &bufferSize);
-        if (inputBuffer) {
-            AMediaCodec_queueInputBuffer(context->codec, inputBufferIndex, 0, 0, 0,
-                                         AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
-        } else {
-            LOGE("stopRecordingNative: Failed to get input buffer");
-        }
-    } else {
-        LOGE("stopRecordingNative: Failed to dequeue input buffer");
-    }
-
-    AMediaCodec_flush(context->codec);
-    AMediaCodec_stop(context->codec);
+    context->signalEOS = true;
 
     pthread_mutex_unlock(&context->frameQueueMutex);
 }

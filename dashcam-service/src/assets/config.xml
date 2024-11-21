@@ -52,13 +52,13 @@
         <event_trigger
             name="SPEED"
             camera="FRONTVIEW"
-            propertyID="291504647"
+            propertyID="291504648"
             description="Speed sensor"
             recording_length_ms="10000"
             sensor_type="VHAL"
             sensor_value_type="FLOAT"
             threshold_type="PEAK"
-            threshold_value="15.0"
+            threshold_value="20.0"
             trigger_cooldown="10000"/>
         <event_trigger
             name="AEB"
@@ -186,7 +186,7 @@
         <event_trigger
             name="REVERSE"
             camera="REARVIEW"
-            propertyID="289408001"
+            propertyID="289408000"
             description="Car is in reverse gear"
             recording_length_ms="5000"
             sensor_type="VHAL"

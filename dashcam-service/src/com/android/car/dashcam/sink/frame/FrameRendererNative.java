@@ -25,6 +25,7 @@ import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.utils.FrameUtils;
 
 import java.nio.ByteBuffer;
+import java.util.UUID;
 
 /** Frame Renderer that uses native NDK APIs */
 public class FrameRendererNative implements IFrameRenderer {
@@ -35,7 +36,7 @@ public class FrameRendererNative implements IFrameRenderer {
         System.loadLibrary("dashcam");
     }
 
-    native long setupSurfaceNative(Surface surface);
+    native void setupSurfaceNative(Surface surface, long sessionId);
 
     native void onNewFrameBufferNative(HardwareBuffer frame, long sessionId);
 
@@ -50,7 +51,8 @@ public class FrameRendererNative implements IFrameRenderer {
     private boolean mShouldCaptureThumbnail = false;
 
     public FrameRendererNative(Surface surface) {
-        mSessionId = setupSurfaceNative(surface);
+        this.mSessionId = Math.abs(UUID.randomUUID().getLeastSignificantBits());
+        setupSurfaceNative(surface, mSessionId);
     }
 
     @Override

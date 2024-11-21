@@ -212,7 +212,7 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     }
 
     private void grantUriPermissionsForRecording(Recording recording) {
-        List<String> segmentFilePaths = recording.getActiveSegments();
+        List<String> segmentFilePaths = recording.getRecordedSegments();
 
         // Grant permissions for each segment file
         for (String segmentFilePath : segmentFilePaths) {

@@ -68,19 +68,6 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Vi
         this.mOnRecordingSelected = onRecordingSelected;
     }
 
-//    /** Update recordings in the adapter, shows unique sessionIds */
-//    public void updateRecordings(List<Recording> newRecordings) {
-//        Set<Long> seenSessionIds = new HashSet<>(); // Track seen session IDs
-//
-//        if (newRecordings == null) return;
-//
-//        this.mRecordings = newRecordings.stream().filter(
-//                recording -> seenSessionIds.add(recording.getSessionId())).sorted(
-//                Comparator.comparing(recording -> PlaylistUtils.extractTimestamp(
-//                        recording.getM3u8File()))).collect(Collectors.toList());
-//        notifyDataSetChanged();
-//    }
-
     /** Update recordings in the adapter, shows unique groupIds */
     public void updateRecordings(List<Recording> newRecordings) {
         Set<Long> seenGroupIds = new HashSet<>();
@@ -134,12 +121,12 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Vi
 
         // Find the earliest recording in the group
         Recording earliestRecording = groupRecordings.stream()
-                .min(Comparator.comparing(Recording::getStartTime))
+                .min(Comparator.comparing(Recording::getStartTimestampMs))
                 .orElse(recording);
 
         //Find the latest recording in the group
         Recording latestRecording = groupRecordings.stream()
-                .max(Comparator.comparing(Recording::getStartTime))
+                .max(Comparator.comparing(Recording::getStartTimestampMs))
                 .orElse(recording);
 
         // Use earliest recording in the recording group as the time and location, maybe use latest?
@@ -150,8 +137,8 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Vi
         }
 
         // Extract date, time, and location from the earliest recording
-        LocalDateTime localDateTime = PlaylistUtils.extractTimestamp(
-                earliestRecording.getRecordingTriggerTimeStamp());
+        LocalDateTime localDateTime = PlaylistUtils.convertTimestampMSToDate(
+                earliestRecording.getStartTimestampMs());
         if (localDateTime != null) {
             String timestamp = localDateTime.format(
                     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
@@ -162,13 +149,13 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Vi
 
         // Compile unique triggers across all recordings in the group
         List<String> uniqueTriggerDescriptions = groupRecordings.stream()
-                .flatMap(r -> mRecordingMetadataMap.get(r).getSegments().stream()
-                        .map(segment -> mTriggers.stream()
+                .flatMap(r -> mRecordingMetadataMap.get(r).getPlaylistMetaDataElements().stream()
+                        .map(element -> mTriggers.stream()
                                 .filter(trigger -> trigger.getTriggerName().equals(
-                                        segment.getTriggerName()))
+                                        element.getEventName()))
                                 .map(TriggerDesc::getDescription)
                                 .findFirst()
-                                .orElse(segment.getTriggerName())))
+                                .orElse(element.getEventName())))
                 .distinct()
                 .collect(Collectors.toList());
         String formattedTriggers = String.join(", ", uniqueTriggerDescriptions);

@@ -16,6 +16,8 @@
 
 package com.android.car.dashcam.sink.frame;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import com.android.car.dashcam.source.frame.SensorFrameCallback;
@@ -29,12 +31,14 @@ import java.io.File;
  */
 public class FrameRecorderSink extends FrameSink {
     public static final String TAG = FrameRecorderSink.class.getSimpleName();
+    private final boolean mIsNative;
     private IFrameRecorder mFrameRecorder;
     SensorFrameCallback mSensorFrameCallback;
     public FrameRecorderSink(SensorFrameSource sensorFrameSource,
             FrameReleaseCallback frameReleaseCallback, File videoFile, boolean nativeRecorder) {
         super(sensorFrameSource, frameReleaseCallback);
-        this.mFrameRecorder = nativeRecorder
+        this.mIsNative = nativeRecorder;
+        this.mFrameRecorder = mIsNative
                 ? new FrameRecorderNative(videoFile)
                 : new FrameRecorder(videoFile);
 
@@ -73,11 +77,15 @@ public class FrameRecorderSink extends FrameSink {
      */
     public void updateFile(File file) {
         IFrameRecorder prevFrameRecorder = mFrameRecorder;
-        prevFrameRecorder.cleanup();
+        // Send EOS.
+        prevFrameRecorder.stop();
+        // Give for time for EOS cleanup after stopping.
+        new Handler(Looper.getMainLooper()).postDelayed(prevFrameRecorder::cleanup, 500);
 
-        mFrameRecorder = new FrameRecorder(file);
+        this.mFrameRecorder = mIsNative
+                ? new FrameRecorderNative(file)
+                : new FrameRecorder(file);
         mFrameRecorder.start();
-
     }
 
     @Override

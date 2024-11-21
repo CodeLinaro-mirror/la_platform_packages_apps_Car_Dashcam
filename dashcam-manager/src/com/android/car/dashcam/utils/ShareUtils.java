@@ -26,9 +26,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
-import com.android.car.dashcam.recording.playlist.PlaylistMetaData;
-import com.android.car.dashcam.recording.playlist.SegmentMetaData;
+import com.android.car.dashcam.recording.playlist.PlaylistMetaDataElement;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -47,11 +45,9 @@ public class ShareUtils {
 
 
     /** Combines all the segments in the m3u8 file into a single mp4 file. */
-    public static String combineMp4Segments(Context context, String m3u8FilePath,
+    public static String combineMp4Segments(Context context, List<String> segmentFilePaths,
             String outputFilePath) {
         try {
-            File m3u8File = new File(m3u8FilePath);
-            List<String> segmentFilePaths = M3u8PlaylistReader.parsePlaylistToFiles(m3u8File);
 
             if (segmentFilePaths == null || segmentFilePaths.isEmpty()) {
                 return null;
@@ -71,45 +67,53 @@ public class ShareUtils {
                 // Get track information
                 for (int i = 0; i < extractor.getTrackCount(); i++) {
                     MediaFormat trackFormat = extractor.getTrackFormat(i);
-                    int trackIndex;
-                    if (trackMap.containsKey(i)) {
-                        trackIndex = trackMap.get(i);
-                    } else {
-                        trackIndex = muxer.addTrack(trackFormat);
-                        trackMap.put(i, trackIndex);
-                    }
+                    trackMap.computeIfAbsent(i, it -> muxer.addTrack(trackFormat));
                 }
             }
 
             muxer.start(); // Start the muxer after adding all tracks
 
             // Now write sample data for each track
+            long segmentStartTime = 0;
             for (String segmentPath : segmentFilePaths) {
                 MediaExtractor extractor = new MediaExtractor();
                 extractor.setDataSource(context, Uri.fromFile(new File(segmentPath)), null);
 
+                long lastSampleTime = 0;
+
                 for (int i = 0; i < extractor.getTrackCount(); i++) {
-                    int trackIndex = trackMap.get(i); // Get the corresponding track index
-                    extractor.selectTrack(i); // Select the track before reading data
+                    int trackIndex = trackMap.get(i);
+                    extractor.selectTrack(i);
 
                     ByteBuffer buffer = ByteBuffer.allocate(MAX_SAMPLE_SIZE);
                     MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
-                    boolean sawEOS = false;
-                    while (!sawEOS) {
+
+                    while (true) {
                         int sampleSize = extractor.readSampleData(buffer, 0);
                         if (sampleSize < 0) {
-                            sawEOS = true;
-                        } else {
-                            bufferInfo.offset = 0;
-                            bufferInfo.size = sampleSize;
-                            bufferInfo.presentationTimeUs = extractor.getSampleTime();
-                            bufferInfo.flags = extractor.getSampleFlags();
-                            muxer.writeSampleData(trackIndex, buffer, bufferInfo);
-                            extractor.advance();
+                            break; // End of file reached
                         }
+
+                        bufferInfo.offset = 0;
+                        bufferInfo.size = sampleSize;
+
+                        long sampleTime = extractor.getSampleTime();
+                        long presentationTimeUs = Math.max(segmentStartTime,
+                                sampleTime + segmentStartTime);
+                        bufferInfo.presentationTimeUs = presentationTimeUs;
+
+                        bufferInfo.flags = extractor.getSampleFlags();
+
+                        muxer.writeSampleData(trackIndex, buffer, bufferInfo);
+                        extractor.advance();
+
+                        lastSampleTime = presentationTimeUs;
                     }
                     extractor.unselectTrack(i);
                 }
+
+                segmentStartTime = lastSampleTime;
+
                 extractor.release();
             }
 
@@ -124,17 +128,9 @@ public class ShareUtils {
     }
 
     /** Converts the m3u8 into human readable JSON */
-    public static String convertM3u8ToJson(String m3u8FilePath) {
+    public static String convertM3u8ToJson(List<PlaylistMetaDataElement> metaDataElements) {
         try {
-            PlaylistMetaData playlistMetaData = M3u8PlaylistReader.extractSegmentMetadata(
-                    m3u8FilePath);
-
-            if (playlistMetaData == null) {
-                return null;
-            }
-
-            List<SegmentMetaData> segments = playlistMetaData.getSegments();
-            JSONObject json = getJSONObjectFromM3u8(playlistMetaData, segments);
+            JSONObject json = getJSONObjectFromM3u8(metaDataElements);
             return json.toString(2);
         } catch (JSONException e) {
             Log.e(TAG, "Error converting M3U8 to JSON", e);
@@ -143,21 +139,19 @@ public class ShareUtils {
     }
 
     @NonNull
-    private static JSONObject getJSONObjectFromM3u8(PlaylistMetaData playlistMetaData,
-            List<SegmentMetaData> segments) throws JSONException {
-        long startTime = playlistMetaData.getStartTimeStamp();
+    private static JSONObject getJSONObjectFromM3u8(List<PlaylistMetaDataElement> playlistMetaData)
+            throws JSONException {
 
         JSONObject json = new JSONObject();
         JSONArray timeline = new JSONArray();
-        long currentTimestamp = startTime;
-        for (SegmentMetaData segment : segments) {
-            JSONObject segmentData = new JSONObject();
-            segmentData.put("timestamp", currentTimestamp);
-            segmentData.put("trigger", segment.getTriggerName());
-            // Add other relevant metadata
-            timeline.put(segmentData);
-            currentTimestamp += segment.getDurationMs();
+
+        for (PlaylistMetaDataElement element : playlistMetaData) {
+            JSONObject elementData = new JSONObject();
+            elementData.put("timestamp", element.getEventTimestampMs());
+            elementData.put("trigger", element.getEventName());
+            timeline.put(elementData);
         }
+
         json.put("timeline", timeline);
         return json;
     }

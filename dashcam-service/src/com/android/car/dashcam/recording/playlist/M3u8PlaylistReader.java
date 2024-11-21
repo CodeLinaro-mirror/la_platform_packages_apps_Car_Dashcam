@@ -41,99 +41,6 @@ import java.util.List;
 /** reads m3u8 playlists */
 public class M3u8PlaylistReader {
     private static final String TAG = M3u8PlaylistReader.class.getSimpleName();
-    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
-
-    /**
-     * Builds {@link PlaylistMetaData} from the supplied m3u8 file.
-     *
-     * @param m3u8File playlist file
-     */
-    public static PlaylistMetaData extractSegmentMetadata(String m3u8File) {
-        List<SegmentMetaData> metadataList = new ArrayList<>();
-
-        try (FileInputStream fis = new FileInputStream(m3u8File)) {
-            M3u8Playlist playlist = M3u8Playlist.read(fis);
-
-            List<Element> segments = playlist.getSegments();
-
-            for (Element segment : segments) {
-
-                String segmentFilePath = segment.getAttributes().get(Element.KEY_PATH);
-                String triggerName = segment.getAttributes().get("TRIGGER");
-                String triggerTimeString = segment.getAttributes().get("TRIGGER-TIME");
-                LocalDateTime triggerDateTime = LocalDateTime.parse(triggerTimeString, FORMATTER);
-                long triggerTime =
-                        triggerDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-                String startTimestampString = segment.getAttributes().get("START-TIME");
-                LocalDateTime startDateTime = LocalDateTime.parse(startTimestampString,
-                        DateTimeFormatter.ISO_DATE_TIME);
-                long segmentStartTime =
-                        startDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-                float duration = Float.parseFloat(
-                        segment.getAttributes().get(Element.KEY_ELEMENT_VALUE));
-
-                Location location = null;
-                String locationString = segment.getAttributes().get("LOCATION");
-                if (locationString != null) {
-                    location = new Location(LocationManager.GPS_PROVIDER);
-                    location.setLatitude(Float.parseFloat(locationString.split(":")[0]));
-                    location.setLongitude(Float.parseFloat(locationString.split(":")[1]));
-                }
-
-                metadataList.add(new SegmentMetaData(segmentFilePath, triggerName, triggerTime,
-                        segmentStartTime, (long) (duration * 1000), location));
-            }
-
-
-            Custom snapshotElement = playlist.getCustomElement("EXT-X-SNAPSHOT-URI");
-            String thumbnailUri = null;
-            if (snapshotElement != null) {
-                thumbnailUri = snapshotElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE);
-            }
-
-            ProgramDateTime programDateTime = playlist.getElement(ProgramDateTime.class);
-            String startTimestampString = null;
-            if (programDateTime != null) {
-                startTimestampString =
-                        programDateTime.getAttributes().get(ProgramDateTime.KEY_REQUIRED_DATE_TIME);
-            }
-            LocalDateTime ldtStartTime = LocalDateTime.parse(
-                    startTimestampString, DateTimeFormatter.ISO_DATE_TIME);
-            long startTime = ldtStartTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-
-            Custom sessionElement = playlist.getCustomElement("EXT-X-SESSION-ID");
-            long sessionId = 0;
-            if (sessionElement != null) {
-                sessionId = Long.parseLong(
-                        sessionElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE));
-            }
-
-            Custom groupElement = playlist.getCustomElement("EXT-X-GROUP-ID");
-            long groupId = 0;
-            if (groupElement != null) {
-                groupId = Long.parseLong(
-                        groupElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE));
-            }
-
-            StreamInfo streamInfoElement = playlist.getElement(StreamInfo.class);
-            Location location = null;
-            String locationString = null;
-            if (streamInfoElement != null) {
-                locationString = streamInfoElement.getAttributes().get("LOCATION");
-            }
-            if (locationString != null) {
-                location = new Location(LocationManager.GPS_PROVIDER);
-                location.setLatitude(Float.parseFloat(locationString.split(":")[0]));
-                location.setLongitude(Float.parseFloat(locationString.split(":")[1]));
-            }
-
-            return new PlaylistMetaData(metadataList, thumbnailUri, startTime, location,
-                    sessionId, groupId);
-        } catch (IOException | IllegalArgumentException e) {
-            Log.e(TAG, "Error reading M3U8 playlist", e);
-            return null;
-        }
-    }
 
     /**
      * Extracts metadata from an M3U8 playlist file and creates a Recording object.
@@ -237,8 +144,8 @@ public class M3u8PlaylistReader {
             long endTime = (startTime + (lengthSeconds * 1_000));
 
             return new Recording(cameraType, clientId, thumbnailUri, m3u8File.getAbsolutePath(),
-                    startTime, resolution, duration, recordingLength, encodingString, bitrate,
-                    null, location, sessionId, groupId, segments, endTime);
+                    startTime, resolution, duration, recordingLength, encodingString,
+                    bitrate, location, sessionId, groupId, segments, endTime);
 
         } catch (IOException | IllegalArgumentException e) {
             Log.e(TAG, "Error reading RecordingMetaData", e);

@@ -24,17 +24,13 @@ import android.os.Parcelable;
 public class SegmentMetaData implements Parcelable {
 
     private String mSegmentFile;
-    private String mTriggerName;
-    private long mTriggerTimestamp;
     private long mSegmentTimestamp;
     private final long mDurationMs;
     private final Location mLocation;
 
-    public SegmentMetaData(String segmentFile, String triggerName, long triggerTimestamp,
-            long segmentTimestamp, long durationMs, Location location) {
+    public SegmentMetaData(String segmentFile, long segmentTimestamp, long durationMs,
+            Location location) {
         this.mSegmentFile = segmentFile;
-        this.mTriggerName = triggerName;
-        this.mTriggerTimestamp = triggerTimestamp;
         this.mSegmentTimestamp = segmentTimestamp;
         this.mDurationMs = durationMs;
         this.mLocation = location;
@@ -42,8 +38,6 @@ public class SegmentMetaData implements Parcelable {
 
     public SegmentMetaData(Parcel in) {
         mSegmentFile = in.readString();
-        mTriggerName = in.readString();
-        mTriggerTimestamp = in.readLong();
         mSegmentTimestamp = in.readLong();
         mDurationMs = in.readLong();
         mLocation = in.readParcelable(Location.class.getClassLoader(), Location.class);
@@ -64,19 +58,9 @@ public class SegmentMetaData implements Parcelable {
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeString(mSegmentFile);
-        dest.writeString(mTriggerName);
-        dest.writeLong(mTriggerTimestamp);
         dest.writeLong(mSegmentTimestamp);
         dest.writeLong(mDurationMs);
         dest.writeParcelable(mLocation, flags);
-    }
-
-    public String getTriggerName() {
-        return mTriggerName;
-    }
-
-    public void setTriggerName(String triggerName) {
-        this.mTriggerName = triggerName;
     }
 
     public String getSegmentFile() {
@@ -85,14 +69,6 @@ public class SegmentMetaData implements Parcelable {
 
     public void setSegmentFile(String segmentFile) {
         this.mSegmentFile = segmentFile;
-    }
-
-    public long getTriggerTimestamp() {
-        return mTriggerTimestamp;
-    }
-
-    public void setTriggerTimestamp(long triggerTimestamp) {
-        this.mTriggerTimestamp = triggerTimestamp;
     }
 
     public long getSegmentTimestamp() {

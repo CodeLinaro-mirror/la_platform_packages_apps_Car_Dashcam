@@ -18,7 +18,8 @@
         android:textOn="Local"
         android:textSize="24sp"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent"
+        android:visibility="gone"/>
 
     <FrameLayout
         android:id="@+id/preview_container"

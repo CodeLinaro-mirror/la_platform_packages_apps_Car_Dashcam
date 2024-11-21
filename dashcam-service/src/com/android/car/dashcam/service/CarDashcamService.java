@@ -153,7 +153,7 @@ public final class CarDashcamService extends Service {
                 .build();
 
         startForeground(mNotificationId++, notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
 
         sIsForeground = true;
     }
@@ -228,7 +228,6 @@ public final class CarDashcamService extends Service {
         String streamComponentName = getResources().getString(R.string.streaming_module);
         sInitStateStreamService = INITING;
         Log.d(TAG, "init Stream module");
-        Log.e(TAG, new ComponentName(this, StreamModule.class).flattenToString());
 
         mStreamModule = instantiateModule(streamComponentName);
         if (mStreamModule == null) {
@@ -242,7 +241,6 @@ public final class CarDashcamService extends Service {
         String recordingComponentName = getResources().getString(R.string.recording_module);
         sInitStateRecorderService = INITING;
         Log.d(TAG, "init recording module");
-        Log.e(TAG, new ComponentName(this, RecorderModule.class).flattenToString());
 
         mRecorderModule = instantiateModule(recordingComponentName);
         if (mRecorderModule == null) {
@@ -270,7 +268,6 @@ public final class CarDashcamService extends Service {
         String triggerComponentName = getResources().getString(R.string.trigger_module);
         sInitStateTriggerService = INITING;
         Log.d(TAG, "init trigger module");
-        Log.e(TAG, new ComponentName(this, TriggerModule.class).flattenToString());
 
         mTriggerModule = instantiateModule(triggerComponentName);
         if (mTriggerModule == null) {
@@ -288,7 +285,8 @@ public final class CarDashcamService extends Service {
         CharSequence name = NOTIFICATION_CHANNEL_NAME;
         String description = String.valueOf(name);
         int importanceHigh = NotificationManager.IMPORTANCE_HIGH;
-        int importanceLow = NotificationManager.IMPORTANCE_LOW;
+        int importanceMin = NotificationManager.IMPORTANCE_MIN;
+
 
         mNotificationManager = getSystemService(NotificationManager.class);
 
@@ -300,7 +298,7 @@ public final class CarDashcamService extends Service {
 
         //Low importance channel for status.
         channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID_LOW, name,
-                importanceLow);
+                importanceMin);
         channel.setDescription(description);
         mNotificationManager.createNotificationChannel(channel);
     }
@@ -342,7 +340,6 @@ public final class CarDashcamService extends Service {
                 .setTicker(NOTIFICATION_CHANNEL_NAME)
                 .setOngoing(state.getState() == RecordingState.STATE_RECORDING)
                 .setAutoCancel(state.getState() != RecordingState.STATE_RECORDING)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentInfo(NOTIFICATION_CHANNEL_NAME)
                 .setCategory(category)
                 .build();

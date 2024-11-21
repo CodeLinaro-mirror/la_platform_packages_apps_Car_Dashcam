@@ -32,12 +32,16 @@ struct FrameRecorderContext {
     size_t trackIndex;
     int outputFd;
     bool shouldRecord = true;
+    bool signalEOS = false;
     pthread_mutex_t frameQueueMutex;
+    long long frameCount = 0;
 };
 
 std::unordered_map<jlong, FrameRecorderContext*> recorderSessionContexts;
 
 extern "C" {
+
+static constexpr int32_t kFrameRate = 30;
 
 static void inputBufferCallback(AMediaCodec* codec, void* userData, int32_t inputBufferIndex);
 static void outputBufferCallback(AMediaCodec* codec, void* userData, int32_t outputBufferIndex,
@@ -48,11 +52,12 @@ static void errorCallback(AMediaCodec* codec, void* userdata, media_status_t err
 static void releaseFrameBuffer(FrameData* frameData);
 static void cleanupRecorder(int sessionId);
 
-JNIEXPORT jlong JNICALL
+JNIEXPORT void JNICALL
 Java_com_android_car_dashcam_sink_frame_FrameRecorderNative_setupRecorderNative(JNIEnv* env,
                                                                                 jobject thiz,
                                                                                 jstring encoderName,
-                                                                                jobject outputFile);
+                                                                                jobject outputFile,
+                                                                                jlong sessionId);
 
 JNIEXPORT void JNICALL
 Java_com_android_car_dashcam_sink_frame_FrameRecorderNative_onNewFrameBufferNative(

@@ -141,11 +141,10 @@ public class RecordingsController extends Controller {
 
         Button shareButton = dialogView.findViewById(R.id.button_share);
         shareButton.setOnClickListener(view -> {
-            Log.w(TAG, "Share recording pressed");
             mDashcamViewModel.generateSharableRecordings(groupRecordings,
-                    recordingsData -> {
-                        if (recordingsData != null && !recordingsData.isEmpty()) {
-                            shareRecording(recordingsData);
+                    sharableRecordings -> {
+                        if (sharableRecordings != null && !sharableRecordings.isEmpty()) {
+                            shareRecording(sharableRecordings);
                         } else {
                             Log.w(TAG, "Attempting to share a null recording");
                         }
@@ -229,7 +228,7 @@ public class RecordingsController extends Controller {
 
         sharableRecordings.forEach(recordingData -> {
             videoFilePaths.add(recordingData.videoFilePath);
-            metaDataJson.add(recordingData.metadataJson);
+            metaDataJson.add(recordingData.metadataJsonFilePath);
         });
 
         Intent shareIntent = new Intent(Intent.ACTION_SEND_MULTIPLE);
@@ -244,8 +243,16 @@ public class RecordingsController extends Controller {
             videoUris.add(videoUri);
         }
 
+        ArrayList<Uri> jsonUris = new ArrayList<>();
+        for (String jsonFilePath : metaDataJson) {
+            Uri jsonUri = FileProvider.getUriForFile(mContainer.getContext(),
+                    "com.android.car.dashcam.app.fileprovider",
+                    new File(jsonFilePath));
+            jsonUris.add(jsonUri);
+        }
+
         shareIntent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, videoUris);
-        shareIntent.putStringArrayListExtra(Intent.EXTRA_TEXT, metaDataJson);
+        shareIntent.putParcelableArrayListExtra(Intent.EXTRA_TEXT, jsonUris);
         Intent chooserIntent = Intent.createChooser(shareIntent, "Share Dashcam Recording");
         startActivityForResult(mActivity, chooserIntent, SHARE_REQUEST_CODE, null);
     }
@@ -263,7 +270,7 @@ public class RecordingsController extends Controller {
         StringBuilder sb = new StringBuilder();
 
         Recording earliestRecording = groupedRecordings.stream()
-                .min(Comparator.comparing(Recording::getStartTime))
+                .min(Comparator.comparing(Recording::getStartTimestampMs))
                 .orElse(null);
 
         if (earliestRecording == null) {
@@ -272,8 +279,8 @@ public class RecordingsController extends Controller {
 
         CameraDescription camera = mDashcamViewModel.getCamera(earliestRecording.getSensorId());
 
-        LocalDateTime localDateTime = PlaylistUtils.extractTimestamp(
-                earliestRecording.getRecordingTriggerTimeStamp());
+        LocalDateTime localDateTime = PlaylistUtils.convertTimestampMSToDate(
+                earliestRecording.getStartTimestampMs());
         String time = localDateTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
         Location location = earliestRecording.getLocation();
         String locationString = (location != null)
@@ -284,14 +291,14 @@ public class RecordingsController extends Controller {
         List<String> uniqueTriggerDescriptions = groupedRecordings.stream()
                 .filter(Objects::nonNull)
                 .flatMap(recording -> mDashcamViewModel.getRecordingsMetadata().get(recording)
-                        .getSegments().stream()
-                        .map(segment -> triggers.stream()
+                        .getPlaylistMetaDataElements().stream()
+                        .map(element -> triggers.stream()
                                 .filter(trigger -> trigger.getTriggerName().equals(
-                                        segment.getTriggerName()))
+                                        element.getEventName()))
                                 .map(TriggerDesc::getDescription)
                                 .findFirst()
                                 // Fallback to trigger name if no description is found
-                                .orElse(segment.getTriggerName())))
+                                .orElse(element.getEventName())))
                 .distinct()
                 .collect(Collectors.toList());
         String formattedTriggers = String.join(", ", uniqueTriggerDescriptions);

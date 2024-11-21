@@ -31,6 +31,6 @@ public class SessionIdGenerator {
         long currentTimestamp = ZonedDateTime.now().toInstant().getEpochSecond();
         Random random = new Random(currentTimestamp);
         int randomValue = random.nextInt(9000000);
-        return randomValue;
+        return Math.abs(randomValue);
     }
 }

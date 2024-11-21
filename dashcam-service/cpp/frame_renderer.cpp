@@ -15,10 +15,9 @@
 #include <media/NdkMediaFormat.h>
 #include <media/NdkMediaMuxer.h>
 
-JNIEXPORT jlong JNICALL
+JNIEXPORT void JNICALL
 Java_com_android_car_dashcam_sink_frame_FrameRendererNative_setupSurfaceNative(
-        JNIEnv* env, jobject /*thiz*/, jobject surface) {
-    jlong sessionId = generateSessionId();
+        JNIEnv* env, jobject /*thiz*/, jobject surface, jlong sessionId) {
 
     // Context
     auto* context = new FrameBufferRendererContext();
@@ -29,8 +28,6 @@ Java_com_android_car_dashcam_sink_frame_FrameRendererNative_setupSurfaceNative(
                                      context->surfaceHeight, WINDOW_FORMAT_RGBA_8888);
 
     rendererSessionContexts[sessionId] = context;
-
-    return (jlong) sessionId;
 }
 
 static void renderFrame(FrameData* frameData, FrameBufferRendererContext* context) {

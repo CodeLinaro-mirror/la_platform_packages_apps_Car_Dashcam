@@ -58,12 +58,12 @@ import java.util.stream.Collectors;
 /** View model for dashcam app */
 public class DashcamViewModel extends AndroidViewModel {
     private static final String TAG = DashcamViewModel.class.getSimpleName();
+    private final CarDashcamManager mDashcamManager;
+    private final LocationManager mLocationManager;
     private final MutableLiveData<List<Recording>> mRecordings = new MutableLiveData<>(
             new ArrayList<>());
     private final MutableLiveData<RecordingState> mRecordingState = new MutableLiveData<>(
             new RecordingState(-1, -1, -1, 0, null, RecordingState.STATE_UNAVAILABLE));
-    private final CarDashcamManager mDashcamManager;
-    private final LocationManager mLocationManager;
     private final Map<Integer, RecordingState> mRecordingStateMap = new HashMap<>();
     private final Map<Recording, PlaylistMetaData> mRecordingMetadataMap = new HashMap<>();
     private long mSessionId = -1;
@@ -305,7 +305,7 @@ public class DashcamViewModel extends AndroidViewModel {
         List<Recording> recordings = mDashcamManager.getRecordings();
         if (recordings != null) {
             for (Recording recording : recordings) {
-                PlaylistMetaData playlistMetaData = M3u8PlaylistReader.extractSegmentMetadata(
+                PlaylistMetaData playlistMetaData = M3u8PlaylistReader.extractPlaylistMetadata(
                         recording.getM3u8File());
                 mRecordingMetadataMap.put(recording, playlistMetaData);
             }
@@ -341,6 +341,10 @@ public class DashcamViewModel extends AndroidViewModel {
     /** Generates sharable recordings */
     public void generateSharableRecordings(List<Recording> recordings,
             ICarDashcamManager.RecordingsReadyCallback recordingsReadyCallback) {
-        mDashcamManager.generateSharableRecordings(recordings, recordingsReadyCallback);
+        mDashcamManager.generateSharableRecordings(recordings,
+                sharableRecordings -> {
+                    setSharableRecordings(sharableRecordings);
+                    recordingsReadyCallback.onRecordingsReady(sharableRecordings);
+                });
     }
 }

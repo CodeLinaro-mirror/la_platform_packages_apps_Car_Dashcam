@@ -27,6 +27,7 @@ import com.android.car.dashcam.m3u8lib.elements.ExtInf;
 import com.android.car.dashcam.m3u8lib.elements.Header;
 import com.android.car.dashcam.m3u8lib.elements.HeaderVersion;
 import com.android.car.dashcam.m3u8lib.elements.Image;
+import com.android.car.dashcam.m3u8lib.elements.MetaData;
 import com.android.car.dashcam.m3u8lib.elements.PlainEntry;
 import com.android.car.dashcam.m3u8lib.elements.ProgramDateTime;
 import com.android.car.dashcam.m3u8lib.elements.StreamInfo;
@@ -148,6 +149,9 @@ final class M3u8Reader {
                 break;
             case EXT_X_PROGRAM_DATE_TIME:
                 element = new ProgramDateTime(attributes);
+                break;
+            case EXT_META_DATA:
+                element = new MetaData(attributes);
                 break;
             case CUSTOM:
                 element = new Custom(attributes);

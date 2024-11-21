@@ -22,8 +22,8 @@ android {
     defaultConfig {
         minSdkVersion gradle.ext.aaosTargetSDK
         targetSdkVersion gradle.ext.aaosTargetSDK
-        versionCode 3
-        versionName "0.0.3"
+        versionCode 4
+        versionName "0.0.4"
         ndkVersion '26.3.11579264'
     }
 
