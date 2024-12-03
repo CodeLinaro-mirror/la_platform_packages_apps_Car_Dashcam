@@ -53,7 +53,6 @@ public class EVSSensorFrameGroup implements SensorGroup {
 
     public EVSSensorFrameGroup(Car car) {
         mEvsManager = (CarEvsManager) car.getCarManager("car_evs_service");
-
         if (mEvsManager == null) {
             Log.e(TAG, "mEvsManager == null");
             return;
@@ -61,6 +60,11 @@ public class EVSSensorFrameGroup implements SensorGroup {
 
         try {
             IBinder evsToken = mEvsManager.generateSessionToken();
+            if (evsToken == null) {
+                Log.e(TAG, "EVS token is null");
+                evsDied();
+                return;
+            }
             evsToken.linkToDeath(this::evsDied, 0);
         } catch (Exception e) {
             evsDied();

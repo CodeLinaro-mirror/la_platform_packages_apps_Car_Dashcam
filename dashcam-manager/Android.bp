@@ -30,9 +30,8 @@ android_library {
     name: "DashcamManager-lib",
     owner: "google",
 
-    min_sdk_version: "34",
-    target_sdk_version: "34",
-    sdk_version: "34",
+    target_sdk_version: "35",
+    platform_apis : true,
 
     srcs: [
         "src/**/*.java",

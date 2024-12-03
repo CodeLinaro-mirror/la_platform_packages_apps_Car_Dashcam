@@ -57,6 +57,11 @@ Java_com_android_car_dashcam_utils_FrameUtils_renderHardwareBufferToSurface(JNIE
                                                                                hardwareBufferRGB);
     ANativeWindow* nativeWindow = ANativeWindow_fromSurface(env, surface);
 
+    if (ANativeWindow_getWidth(nativeWindow) <= 0 || ANativeWindow_getHeight(nativeWindow) <= 0) {
+        LOGE("renderHardwareBufferToSurface: Invalid ANativeWindow dimensions!");
+        return;
+    }
+
     // Error handling
     if (!nativeHardwareBuffer || !nativeWindow) {
         LOGE("renderHardwareBufferToSurface: Invalid native handles!");
@@ -66,6 +71,10 @@ Java_com_android_car_dashcam_utils_FrameUtils_renderHardwareBufferToSurface(JNIE
     // Get dimensions and format from the HardwareBuffer2q
     AHardwareBuffer_Desc bufferDesc;
     AHardwareBuffer_describe(nativeHardwareBuffer, &bufferDesc);
+    if (bufferDesc.width <= 0 || bufferDesc.height <= 0 || bufferDesc.stride <= 0) {
+        LOGE("renderHardwareBufferToSurface: Invalid HardwareBuffer dimensions!");
+        return;
+    }
     int32_t hardwareBufferWidth = bufferDesc.width;
     int32_t hardwareBufferHeight = bufferDesc.height;
     int32_t hardwareBufferStride = bufferDesc.stride;

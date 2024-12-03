@@ -212,7 +212,7 @@ public class DashcamActivity extends AppCompatActivity {
     }
 
     private void handleConnectionState(CarDashcamManager.ConnectionState connectionState) {
-        Log.v(TAG, "handleConnectionState: " + connectionState);
+        Log.v(TAG, "handleConnectionState: " + connectionState.mServiceConnectionStatus);
 
         if (connectionState.isReady()) {
             mSettingsController.setup();

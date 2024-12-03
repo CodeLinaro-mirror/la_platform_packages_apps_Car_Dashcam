@@ -12,9 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
-
 cc_library_shared {
     name: "libdashcammanager",
+
+    sdk_version: "35",
+
     srcs: ["*.cpp"],
     local_include_dirs: ["include"],
 
@@ -24,20 +26,24 @@ cc_library_shared {
 
     shared_libs: [
         "libandroid",
-        "libandroidfw",
+        "libhardware",
         "libmediandk",
         "libnativewindow",
         "libnativehelper",
         "libutils",
         "liblog",
-        "libhardware",
         "libcutils",
         "libui",
         "libyuv",
     ],
 
-    // Include any necessary header files
     export_include_dirs: ["include"],
+
+    arch: {
+        arm: {
+            instruction_set: "arm",
+        },
+    },
 
     target: {
         android: {

@@ -5,6 +5,14 @@
 * **Gradle**
 * ./gradlew :dashcam-service:assemble
 * ./gradlew :dashcam-app:assemble
+Note: Check if gradle build is signed(Soong build will always be signed correctly)
+```commandline
+keytool -printcert -jarfile [dashcam.apk]
+```
+* If gradle doesn't sign, sign with `build/target/product/security/platform` or your platform certs
+```commandline
+apksigner sign --ks [keystore] --ks-key-alias [alias] [dashcam.apk]
+```
 *  **Soong**
 * m DashcamService
 * m DashcamApp

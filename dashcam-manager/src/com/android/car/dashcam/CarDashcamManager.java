@@ -66,7 +66,7 @@ public final class CarDashcamManager implements ICarDashcamManager{
     public static final String TAG = CarDashcamManager.class.getSimpleName();
     private static final int RETRY_MAX = 10;
     private static final long RETRY_TIMEOUT = 25L;
-    private static final String ACTION = "android.intent.action.dashcam.dashcam_service_api1";
+    private static final String ACTION = "android.car.intent.action.dashcam.dashcam_service_api1";
     private static final String PACKAGE = "com.android.car.dashcam.service";
     private final Context mContext;
     int mServiceConnectRetryCount = 0;

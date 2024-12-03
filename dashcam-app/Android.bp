@@ -35,8 +35,10 @@ android_app {
     owner: "google",
     certificate: "platform",
     privileged: true,
+
     enforce_uses_libs: false,
 
+    target_sdk_version: "35",
     platform_apis : true,
 
     manifest: "AndroidManifest.xml",
@@ -51,10 +53,6 @@ android_app {
 
     libs: [],
 
-    jni_libs: [
-        "libdashcammanager",
-    ],
-
     optimize: {
         enabled: false,
     },
@@ -63,10 +61,9 @@ android_app {
         enabled: false,
     },
 
-    use_embedded_native_libs: true,
-
-    optional_uses_libs: [
-        "androidx.window.extensions",
-        "androidx.window.sidecar",
+    jni_libs: [
+        "libdashcammanager",
     ],
+
+    use_embedded_native_libs: true,
 }

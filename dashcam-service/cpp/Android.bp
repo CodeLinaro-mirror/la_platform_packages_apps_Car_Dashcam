@@ -15,9 +15,9 @@
 
 cc_library_shared {
     name: "libdashcam",
+
     srcs: ["*.cpp"],
     local_include_dirs: ["include"],
-
     header_libs: [
         "jni_headers",
     ],
@@ -25,19 +25,23 @@ cc_library_shared {
     shared_libs: [
         "libandroid",
         "libandroidfw",
+        "libhardware",
         "libmediandk",
         "libnativewindow",
         "libnativehelper",
         "libutils",
         "liblog",
-        "libhardware",
         "libcutils",
-        "libui",
         "libyuv",
     ],
 
-    // Include any necessary header files
     export_include_dirs: ["include"],
+
+    arch: {
+        arm: {
+            instruction_set: "arm",
+        },
+    },
 
     target: {
         android: {
