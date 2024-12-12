@@ -16,15 +16,15 @@
 
 package com.android.car.dashcam.source.frame;
 
-import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_DRIVERVIEW;
-import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_FRONTVIEW;
-import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_FRONT_PASSENGERSVIEW;
-import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_LEFTVIEW;
-import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_REARVIEW;
-import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_REAR_PASSENGERSVIEW;
-import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_RIGHTVIEW;
-import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_SURROUNDVIEW;
-import static com.android.car.dashcam.utils.CameraUtils.SERVICE_TYPE_USER_DEFINED;
+import static com.android.car.dashcam.utils.EVSCameraUtils.SERVICE_TYPE_DRIVERVIEW;
+import static com.android.car.dashcam.utils.EVSCameraUtils.SERVICE_TYPE_FRONTVIEW;
+import static com.android.car.dashcam.utils.EVSCameraUtils.SERVICE_TYPE_FRONT_PASSENGERSVIEW;
+import static com.android.car.dashcam.utils.EVSCameraUtils.SERVICE_TYPE_LEFTVIEW;
+import static com.android.car.dashcam.utils.EVSCameraUtils.SERVICE_TYPE_REARVIEW;
+import static com.android.car.dashcam.utils.EVSCameraUtils.SERVICE_TYPE_REAR_PASSENGERSVIEW;
+import static com.android.car.dashcam.utils.EVSCameraUtils.SERVICE_TYPE_RIGHTVIEW;
+import static com.android.car.dashcam.utils.EVSCameraUtils.SERVICE_TYPE_SURROUNDVIEW;
+import static com.android.car.dashcam.utils.EVSCameraUtils.SERVICE_TYPE_USER_DEFINED;
 
 import android.car.Car;
 import android.car.evs.CarEvsManager;
@@ -33,7 +33,7 @@ import android.util.Log;
 
 import com.android.car.dashcam.source.SensorGroup;
 import com.android.car.dashcam.source.SensorSource;
-import com.android.car.dashcam.utils.CameraUtils;
+import com.android.car.dashcam.utils.EVSCameraUtils;
 
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class EVSSensorFrameGroup implements SensorGroup {
     private static final String TAG = EVSSensorFrameGroup.class.getSimpleName();
 
-    private final ConcurrentHashMap<Integer, SensorFrameSource> mCameraTypeToProducerMap =
+    private final ConcurrentHashMap<Long, SensorFrameSource> mCameraTypeToProducerMap =
             new ConcurrentHashMap<>();
     private final CarEvsManager mEvsManager;
 
@@ -72,28 +72,32 @@ public class EVSSensorFrameGroup implements SensorGroup {
     }
 
     @Override
-    public int[] getMemberIds() {
+    public long[] getMemberIds() {
         if (mEvsManager == null) {
             Log.e(TAG, "mEvsManager == null");
-            return new int[0];
+            return new long[0];
         }
 
-        return mCameraTypeToProducerMap.keySet().stream().mapToInt(Integer::intValue).toArray();
+        return mCameraTypeToProducerMap.keySet().stream().mapToLong(
+                Long::longValue).toArray();
     }
 
     @Override
-    public int[] getSupportedIds() {
+    public long[] getSupportedIds() {
         if (mEvsManager == null) {
             Log.e(TAG, "mEvsManager == null");
-            return new int[0];
+            return new long[0];
         }
 
-        return TYPES.stream().filter(mEvsManager::isSupported).mapToInt(
-                Integer::intValue).toArray();
+        return TYPES
+                .stream()
+                .filter(mEvsManager::isSupported)
+                .mapToLong(Integer::longValue)
+                .toArray();
     }
 
     @Override
-    public SensorSource getOrCreate(int sensorId) {
+    public SensorSource getOrCreate(long sensorId) {
         if (mEvsManager == null) {
             Log.e(TAG, "mEvsManager == null");
             return null;
@@ -119,7 +123,7 @@ public class EVSSensorFrameGroup implements SensorGroup {
     }
 
     @Override
-    public String getSensorName(int id) {
-        return CameraUtils.convertToEvsString(id);
+    public String getSensorName(long id) {
+        return EVSCameraUtils.convertToEvsString((int) id);
     }
 }

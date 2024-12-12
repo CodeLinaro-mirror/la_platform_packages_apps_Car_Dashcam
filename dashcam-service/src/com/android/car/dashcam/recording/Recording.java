@@ -39,13 +39,14 @@ public final class Recording implements Parcelable {
 
     private long mSessionId;
     private final long mGroupId;
+    // Start time when first trigger happened, not inclusive of pre roll
     private final long mStartTimestampMs;
     private long mEndTimestampMs;
     private final List<String> mRecordedSegments;
     private transient M3u8PlaylistWriter mPlaylistWriter;
     private final RecordingLength mRecordingLength;
     private transient String mClientId;
-    private final int mSensorId;
+    private final long mSensorId;
     private String mM3u8File;
     private String mThumbnailUri;
     private final String mResolution;
@@ -54,7 +55,7 @@ public final class Recording implements Parcelable {
     private final int mVideoBitrate;
     private Location mLocation;
 
-    public Recording(int sensorId, String clientId, @Nullable String thumbnailUri,
+    public Recording(long sensorId, String clientId, @Nullable String thumbnailUri,
             @Nullable String m3u8File, long startTimestampMs, String resolution,
             long segmentLengthMs, RecordingLength recordingLength, String videoCodec,
             int videoBitrate, @Nullable Location location, long sessionId, long groupId,
@@ -85,7 +86,7 @@ public final class Recording implements Parcelable {
         in.readStringList(mRecordedSegments);
         mRecordingLength = in.readParcelable(RecordingLength.class.getClassLoader(),
                 RecordingLength.class);
-        mSensorId = in.readInt();
+        mSensorId = in.readLong();
         mM3u8File = in.readString();
         mThumbnailUri = in.readString();
         mResolution = in.readString();
@@ -120,7 +121,7 @@ public final class Recording implements Parcelable {
         dest.writeLong(mEndTimestampMs);
         dest.writeStringList(mRecordedSegments);
         dest.writeParcelable(mRecordingLength, flags);
-        dest.writeInt(mSensorId);
+        dest.writeLong(mSensorId);
         dest.writeString(mM3u8File);
         dest.writeString(mThumbnailUri);
         dest.writeString(mResolution);
@@ -139,6 +140,7 @@ public final class Recording implements Parcelable {
         setEndTimestampMs(ZonedDateTime.now().toInstant().toEpochMilli());
         try {
             mPlaylistWriter.setDuration(mRecordedSegments.size() * mSegmentLengthMs);
+            mPlaylistWriter.setEndTime(mEndTimestampMs);
         } catch (IOException e) {
             //Do nothing.
         }
@@ -157,6 +159,7 @@ public final class Recording implements Parcelable {
         return mGroupId;
     }
 
+    // Start time when first trigger happened, not inclusive of pre roll
     public long getStartTimestampMs() {
         return mStartTimestampMs;
     }
@@ -201,7 +204,7 @@ public final class Recording implements Parcelable {
         return mRecordingLength;
     }
 
-    public int getSensorId() {
+    public long getSensorId() {
         return mSensorId;
     }
 
@@ -265,18 +268,6 @@ public final class Recording implements Parcelable {
     @Override
     public int hashCode() {
         return Objects.hash(mSessionId, mGroupId, mSensorId);
-    }
-
-    @Override
-    public String toString() {
-        return "Recording{" + "mSessionId=" + mSessionId + ", mGroupId=" + mGroupId
-                + ", mStartTime=" + mStartTimestampMs + ", mEndTime=" + mEndTimestampMs
-                + ", mRecordedSegments=" + mRecordedSegments + ", mPlaylistWriter="
-                + mPlaylistWriter + ", mRecordingLength=" + mRecordingLength + ", mClientId='"
-                + mClientId + '\'' + ", mSensorId=" + mSensorId + ", mM3u8File='" + mM3u8File + '\''
-                + ", mThumbnailUri='" + mThumbnailUri + '\'' + ", mResolution='" + mResolution
-                + '\'' + ", mSegmentLengthMs=" + mSegmentLengthMs + ", mVideoCodec='" + mVideoCodec
-                + '\'' + ", mVideoBitrate=" + mVideoBitrate + ", mLocation=" + mLocation + '}';
     }
 
     /** Writes meta data element to playlist */

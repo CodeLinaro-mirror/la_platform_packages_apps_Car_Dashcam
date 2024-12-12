@@ -16,10 +16,12 @@
 
 package com.android.car.dashcam.sink.data;
 
+import android.content.Context;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import java.util.ArrayList;
+import com.android.car.dashcam.manager.R;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -29,47 +31,46 @@ public class TriggerDesc implements Parcelable {
     public static int NO_SENSOR = -1;
     private final String mTriggerName;
     private final String mDescription;
-    private List<String> mRecordingSensorNames;
+    private final List<Long> mRecordingSensorIds;
     private final String mMonitoringSensorType;
     private final String mMonitoringSensorValueType;
-    private final int mMonitoringSensorId;
+    private final long mMonitoringSensorId;
     private final String mThresholdType;
     private final String mThresholdValue;
     private final String mThresholdExtra;
-    private final long mRecordingLength;
-    private final int mTriggerCooldown;
+    private final long mRecordingLengthMs;
+    private final long mTriggerCooldownMs;
 
-    public TriggerDesc(String mName, String description, List<String> cameraNames,
-            String mSensorType, String mSensorValueType, int monitoringSensorId,
+    public TriggerDesc(String mName, String description, List<Long> cameraIds,
+            String mSensorType, String mSensorValueType, long monitoringSensorId,
             String mThresholdType,
             String mThresholdValue, String mThresholdExtra, long mRecordingLength,
-            int mTriggerCooldown) {
+            long mTriggerCooldown) {
         this.mTriggerName = mName;
         this.mDescription = description;
-        this.mRecordingSensorNames = cameraNames;
+        this.mRecordingSensorIds = cameraIds;
         this.mMonitoringSensorType = mSensorType;
         this.mMonitoringSensorValueType = mSensorValueType;
         this.mMonitoringSensorId = monitoringSensorId;
         this.mThresholdType = mThresholdType;
         this.mThresholdValue = mThresholdValue;
         this.mThresholdExtra = mThresholdExtra;
-        this.mRecordingLength = mRecordingLength;
-        this.mTriggerCooldown = mTriggerCooldown;
+        this.mRecordingLengthMs = mRecordingLength;
+        this.mTriggerCooldownMs = mTriggerCooldown;
     }
 
     protected TriggerDesc(Parcel in) {
         this.mTriggerName = in.readString();
         this.mDescription = in.readString();
-        this.mRecordingSensorNames = new ArrayList<>();
-        in.readStringList(this.mRecordingSensorNames);
+        this.mRecordingSensorIds = in.readArrayList(ClassLoader.getSystemClassLoader(), Long.class);
         this.mMonitoringSensorType = in.readString();
         this.mMonitoringSensorValueType = in.readString();
-        this.mMonitoringSensorId = in.readInt();
+        this.mMonitoringSensorId = in.readLong();
         this.mThresholdType = in.readString();
         this.mThresholdValue = in.readString();
         this.mThresholdExtra = in.readString();
-        this.mRecordingLength = in.readLong();
-        this.mTriggerCooldown = in.readInt();
+        this.mRecordingLengthMs = in.readLong();
+        this.mTriggerCooldownMs = in.readLong();
     }
 
     public static final Creator<TriggerDesc> CREATOR = new Creator<>() {
@@ -88,22 +89,22 @@ public class TriggerDesc implements Parcelable {
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeString(mTriggerName);
         dest.writeString(mDescription);
-        dest.writeStringList(mRecordingSensorNames);
+        dest.writeList(mRecordingSensorIds);
         dest.writeString(mMonitoringSensorType);
         dest.writeString(mMonitoringSensorValueType);
-        dest.writeInt(mMonitoringSensorId);
+        dest.writeLong(mMonitoringSensorId);
         dest.writeString(mThresholdType);
         dest.writeString(mThresholdValue);
         dest.writeString(mThresholdExtra);
-        dest.writeLong(mRecordingLength);
-        dest.writeInt(mTriggerCooldown);
+        dest.writeLong(mRecordingLengthMs);
+        dest.writeLong(mTriggerCooldownMs);
     }
 
     /** Creates a manual trigger - i.e. a trigger that is triggered by user interaction */
-    public static TriggerDesc createManualTrigger(List<String> cameraNames) {
-        return new TriggerDesc("Manual", "Indefinite manual Recording", cameraNames,
-                "MANUAL", "BOOLEAN",
-                NO_SENSOR, "EQUALS", "true", "", 10_000, 10_000);
+    public static TriggerDesc createManualTrigger(Context context, List<Long> cameraIds) {
+        return new TriggerDesc(context.getResources().getString(R.string.manual_trigger_name),
+                context.getResources().getString(R.string.manual_trigger_desc), cameraIds,
+                "MANUAL", "BOOLEAN", NO_SENSOR, "EQUALS", "true", "", 10_000, 10_000);
     }
 
     @Override
@@ -119,8 +120,8 @@ public class TriggerDesc implements Parcelable {
         return mDescription;
     }
 
-    public List<String> getRecordingSensorNames() {
-        return mRecordingSensorNames;
+    public List<Long> getRecordingSensorIds() {
+        return mRecordingSensorIds;
     }
 
     public String getMonitoringSensorType() {
@@ -131,7 +132,7 @@ public class TriggerDesc implements Parcelable {
         return mMonitoringSensorValueType;
     }
 
-    public int getMonitoringSensorId() {
+    public long getMonitoringSensorId() {
         return mMonitoringSensorId;
     }
 
@@ -147,24 +148,12 @@ public class TriggerDesc implements Parcelable {
         return mThresholdExtra;
     }
 
-    public long getRecordingLength() {
-        return mRecordingLength;
+    public long getRecordingLengthMs() {
+        return mRecordingLengthMs;
     }
 
-    public int getTriggerCooldown() {
-        return mTriggerCooldown;
-    }
-
-    @Override
-    public String toString() {
-        return "TriggerDesc{" + "mTriggerName='" + mTriggerName + '\'' + ", mDescription='"
-                + mDescription + '\'' + ", mRecordingSensorName=" + mRecordingSensorNames
-                + ", mMonitoringSensorType='" + mMonitoringSensorType + '\''
-                + ", mMonitoringSensorValueType='" + mMonitoringSensorValueType + '\''
-                + ", mMonitoringSensorId=" + mMonitoringSensorId + ", mThresholdType='"
-                + mThresholdType + '\'' + ", mThresholdValue='" + mThresholdValue + '\''
-                + ", mThresholdExtra='" + mThresholdExtra + '\'' + ", mRecordingLength="
-                + mRecordingLength + ", mTriggerCooldown=" + mTriggerCooldown + '}';
+    public long getTriggerCooldownMs() {
+        return mTriggerCooldownMs;
     }
 
     @Override
@@ -173,10 +162,10 @@ public class TriggerDesc implements Parcelable {
         if (o == null || getClass() != o.getClass()) return false;
         TriggerDesc that = (TriggerDesc) o;
         return mMonitoringSensorId == that.mMonitoringSensorId
-                && mRecordingLength == that.mRecordingLength
-                && mTriggerCooldown == that.mTriggerCooldown && Objects.equals(mTriggerName,
+                && mRecordingLengthMs == that.mRecordingLengthMs
+                && mTriggerCooldownMs == that.mTriggerCooldownMs && Objects.equals(mTriggerName,
                 that.mTriggerName) && Objects.equals(mDescription, that.mDescription)
-                && Objects.equals(mRecordingSensorNames, that.mRecordingSensorNames)
+                && Objects.equals(mRecordingSensorIds, that.mRecordingSensorIds)
                 && Objects.equals(mMonitoringSensorType, that.mMonitoringSensorType)
                 && Objects.equals(mMonitoringSensorValueType, that.mMonitoringSensorValueType)
                 && Objects.equals(mThresholdType, that.mThresholdType) && Objects.equals(
@@ -186,9 +175,9 @@ public class TriggerDesc implements Parcelable {
 
     @Override
     public int hashCode() {
-        return Objects.hash(mTriggerName, mDescription, mRecordingSensorNames,
+        return Objects.hash(mTriggerName, mDescription, mRecordingSensorIds,
                 mMonitoringSensorType, mMonitoringSensorValueType, mMonitoringSensorId,
-                mThresholdType, mThresholdValue, mThresholdExtra, mRecordingLength,
-                mTriggerCooldown);
+                mThresholdType, mThresholdValue, mThresholdExtra, mRecordingLengthMs,
+                mTriggerCooldownMs);
     }
 }

@@ -28,7 +28,7 @@ import java.util.List;
 /** Metadata for an HLS playlist */
 public class PlaylistMetaData implements Parcelable {
 
-    private List<SegmentMetaData> mSegments;
+    private final List<SegmentMetaData> mSegments;
     private final String mThumbnailUri;
     private final long mSessionId;
     private final long mGroupId;
@@ -39,20 +39,31 @@ public class PlaylistMetaData implements Parcelable {
      */
     private final List<PlaylistMetaDataElement> mPlaylistMetaDataElements;
 
-    public PlaylistMetaData(List<SegmentMetaData> segments, String thumbnailUri,
+    public PlaylistMetaData() {
+        this.mSegments = new ArrayList<>();
+        this.mThumbnailUri = null;
+        this.mSessionId = -1L;
+        this.mStartTimeStamp = -1L;
+        this.mLocation = null;
+        this.mGroupId = -1L;
+        this.mPlaylistMetaDataElements = new ArrayList<>();
+    }
+
+    public PlaylistMetaData(@NonNull List<SegmentMetaData> segments, String thumbnailUri,
             long startTimeStamp, Location location, long sessionId, long groupId,
             @NonNull List<PlaylistMetaDataElement> playlistMetaDataElements) {
-        this.mSegments = segments;
+        this.mSegments = new ArrayList<>(segments);
         this.mThumbnailUri = thumbnailUri;
         this.mSessionId = sessionId;
         this.mStartTimeStamp = startTimeStamp;
         this.mLocation = location;
         this.mGroupId = groupId;
-        this.mPlaylistMetaDataElements = playlistMetaDataElements;
+        this.mPlaylistMetaDataElements = new ArrayList<>(playlistMetaDataElements);
     }
 
     public PlaylistMetaData(Parcel in) {
         mThumbnailUri = in.readString();
+        mSegments = new ArrayList<>();
         in.readTypedList(mSegments, SegmentMetaData.CREATOR);
         mSessionId = in.readLong();
         mGroupId = in.readLong();
@@ -79,7 +90,7 @@ public class PlaylistMetaData implements Parcelable {
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeString(mThumbnailUri);
-        dest.writeParcelableList(mSegments, flags);
+        dest.writeTypedList(mSegments, flags);
         dest.writeLong(mSessionId);
         dest.writeLong(mGroupId);
         dest.writeLong(mStartTimeStamp);
@@ -87,6 +98,7 @@ public class PlaylistMetaData implements Parcelable {
         dest.writeList(mPlaylistMetaDataElements);
     }
 
+    @NonNull
     public List<SegmentMetaData> getSegments() {
         return mSegments;
     }

@@ -43,37 +43,42 @@ public class RecordingState implements Parcelable {
     public static final int STATE_FINISHED = 4;
     public static final int STATE_DELETE = 5;
     public static final int STATE_ERROR = -2;
+    public static final int STATE_ERROR_NO_STORAGE = -3;
+
     // State is used by UI to indicate recording state.
     @IntDef(value = {STATE_UNAVAILABLE, STATE_ACCESSED, STATE_READY, STATE_RECORDING,
             STATE_FINISHED, STATE_DELETE, STATE_ERROR})
     @Retention(RetentionPolicy.SOURCE)
     public @interface State {
     }
+    public static final String GLOBAL_CLIENT = "global_client";
+
     /** 0 indicated preroll recording. */
     @RecordingSession
     private long mSessionId;
     private long mGroupId;
-    private int mCameraId;
-    private long mCurrRecordingLength;
+    private long mCameraId;
+    private long mCurrRecordingLengthSeconds;
     //Latest trigger for recording.
     private TriggerDesc mTrigger;
     private @State int mState;
+    private transient String mClientId = "GLOBAL_CLIENT";
 
     public RecordingState(@Nullable RecordingState previousState) {
         if (previousState == null) return;
         this.mSessionId = previousState.mSessionId;
         this.mCameraId = previousState.mCameraId;
-        this.mCurrRecordingLength = previousState.mCurrRecordingLength;
+        this.mCurrRecordingLengthSeconds = previousState.mCurrRecordingLengthSeconds;
         this.mTrigger = previousState.mTrigger;
         this.mState = previousState.mState;
         this.mGroupId = previousState.getGroupId();
     }
 
-    public RecordingState(long sessionId, long groupId,  int cameraId, long currRecordingLength,
-            TriggerDesc trigger, int state) {
+    public RecordingState(long sessionId, long groupId, long cameraId, TriggerDesc trigger,
+            int state) {
         this.mSessionId = sessionId;
         this.mCameraId = cameraId;
-        this.mCurrRecordingLength = currRecordingLength;
+        this.mCurrRecordingLengthSeconds = 0;
         this.mTrigger = trigger;
         this.mState = state;
         this.mGroupId = groupId;
@@ -82,8 +87,8 @@ public class RecordingState implements Parcelable {
     private RecordingState(Parcel in) {
         mSessionId = in.readLong();
         mGroupId = in.readLong();
-        mCameraId = in.readInt();
-        mCurrRecordingLength = in.readLong();
+        mCameraId = in.readLong();
+        mCurrRecordingLengthSeconds = in.readLong();
         mTrigger = in.readParcelable(TriggerDesc.class.getClassLoader(), TriggerDesc.class);
         mState = in.readInt();
     }
@@ -104,8 +109,8 @@ public class RecordingState implements Parcelable {
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeLong(mSessionId);
         dest.writeLong(mGroupId);
-        dest.writeInt(mCameraId);
-        dest.writeLong(mCurrRecordingLength);
+        dest.writeLong(mCameraId);
+        dest.writeLong(mCurrRecordingLengthSeconds);
         dest.writeParcelable(mTrigger, flags);
         dest.writeInt(mState);
     }
@@ -131,7 +136,7 @@ public class RecordingState implements Parcelable {
         this.mSessionId = sessionId;
     }
 
-    public int getCameraId() {
+    public long getCameraId() {
         return mCameraId;
     }
 
@@ -139,12 +144,12 @@ public class RecordingState implements Parcelable {
         this.mCameraId = cameraId;
     }
 
-    public long getCurrRecordingLength() {
-        return mCurrRecordingLength;
+    public long getCurrRecordingLengthSeconds() {
+        return mCurrRecordingLengthSeconds;
     }
 
-    public void setCurrRecordingLength(long currRecordingLength) {
-        this.mCurrRecordingLength = currRecordingLength;
+    public void setCurrRecordingLengthSeconds(long currRecordingLengthSeconds) {
+        this.mCurrRecordingLengthSeconds = currRecordingLengthSeconds;
     }
 
     public TriggerDesc getTrigger() {
@@ -162,4 +167,20 @@ public class RecordingState implements Parcelable {
         this.mState = state;
     }
 
+    public String getClientId() {
+        return mClientId;
+    }
+
+    public void setClientId(String clientId) {
+        mClientId = clientId;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        RecordingState that = (RecordingState) o;
+        return mSessionId == that.mSessionId && mCameraId == that.mCameraId
+                && mState == that.mState;
+    }
 }

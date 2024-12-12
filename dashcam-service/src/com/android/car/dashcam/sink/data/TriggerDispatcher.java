@@ -61,6 +61,7 @@ public class TriggerDispatcher {
                 Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             location = mLocationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
         }
+
         List<RecordingRequest> recordingRequests = new RecordingRequestBuilder(
                 trigger.mTriggerDesc)
                 .setLocation(location)
@@ -73,17 +74,25 @@ public class TriggerDispatcher {
 
         long now = System.currentTimeMillis();
 
-        if (trigger.getLastTriggerTimeStamp() > 0
-                && trigger.getLastTriggerTimeStamp() + trigger.mTriggerCooldown > now) {
-            // Cooldown is not done yet.
-            Log.d(TAG, "In cool down from last trigger: " + trigger);
+        if ((trigger.getLastTriggerTimeStamp() + trigger.mTriggerCooldown) > now) {
+            Log.i(TAG, "Trigger rejected, in cooldown: " + trigger);
             return new long[]{ErrorStatus.RECORDING};
         }
 
-        trigger.setLastTriggerTimeStamp(now);
+        long[] results = mRecordingService.startRecordings(recordingRequests);
 
-        Log.i(TAG, "dispatch " + trigger);
+        boolean anyError = false;
+        for (long result : results) {
+            if (result < 0) {
+                anyError = true;
+                break;
+            }
+        }
 
-        return mRecordingService.startRecordings(recordingRequests);
+        if (!anyError) {
+            trigger.setLastTriggerTimeStamp(now);
+        }
+
+        return results;
     }
 }

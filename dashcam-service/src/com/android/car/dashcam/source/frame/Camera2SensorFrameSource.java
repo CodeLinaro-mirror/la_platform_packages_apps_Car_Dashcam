@@ -66,12 +66,12 @@ public class Camera2SensorFrameSource extends SensorFrameSource {
     private int mCameraIndex;
     private Executor mHandlerExecutor;
 
-    Camera2SensorFrameSource(CameraManager cameraManager, int cameraId, Size size) {
+    Camera2SensorFrameSource(CameraManager cameraManager, long cameraId, Size size) {
         super(cameraId);
         this.mCameraManager = cameraManager;
         this.mSize = size;
 
-        int[] decodedId = Camera2SensorFrameGroup.decodeId(cameraId);
+        int[] decodedId = Camera2SensorFrameGroup.decodeId((int) cameraId);
         this.mCameraIndex = decodedId[Camera2SensorFrameGroup.CAMERA];
 
 

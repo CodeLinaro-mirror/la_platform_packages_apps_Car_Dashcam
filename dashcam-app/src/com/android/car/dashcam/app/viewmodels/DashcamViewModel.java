@@ -16,23 +16,31 @@
 
 package com.android.car.dashcam.app.viewmodels;
 
-import static com.android.car.dashcam.CarDashcamManager.ONE_SHOT_SESSION_ID;
-
 import android.Manifest;
 import android.app.Application;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationManager;
+import android.os.storage.StorageVolume;
 import android.util.Log;
+import android.util.Pair;
 import android.view.Surface;
 
+import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.Observer;
 
-import com.android.car.dashcam.CarDashcamManager;
-import com.android.car.dashcam.ICarDashcamManager;
+import com.android.car.dashcam.DashcamManager;
+import com.android.car.dashcam.IDashcamManager;
+import com.android.car.dashcam.app.player.PlaybackState;
+import com.android.car.dashcam.app.settings.ISettingsRepository;
+import com.android.car.dashcam.app.storage.IStorageRepository;
+import com.android.car.dashcam.app.storage.Storage;
+import com.android.car.dashcam.app.storage.StorageUpdateReceiver;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingDeleteResultListener;
 import com.android.car.dashcam.recording.RecordingLength;
@@ -42,54 +50,91 @@ import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.recording.RecordingStateListener;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
 import com.android.car.dashcam.recording.playlist.PlaylistMetaData;
+import com.android.car.dashcam.recording.playlist.PlaylistMetaDataElement;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.sink.frame.OutputSurface;
-import com.android.car.dashcam.source.SnapshotCallback;
-import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
+
+import dagger.hilt.android.lifecycle.HiltViewModel;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import javax.inject.Inject;
+
 /** View model for dashcam app */
+@HiltViewModel
 public class DashcamViewModel extends AndroidViewModel {
     private static final String TAG = DashcamViewModel.class.getSimpleName();
-    private final CarDashcamManager mDashcamManager;
+    private final DashcamManager mDashcamManager;
     private final LocationManager mLocationManager;
+    private final ISettingsRepository mSettingsRepo;
+    private final IStorageRepository mStorageRepo;
+    private StorageUpdateReceiver mStorageUpdateReceiver;
+    private final MutableLiveData<List<Storage>> mStorageDevices = new MutableLiveData<>(
+            new ArrayList<>());
     private final MutableLiveData<List<Recording>> mRecordings = new MutableLiveData<>(
             new ArrayList<>());
     private final MutableLiveData<RecordingState> mRecordingState = new MutableLiveData<>(
-            new RecordingState(-1, -1, -1, 0, null, RecordingState.STATE_UNAVAILABLE));
-    private final Map<Integer, RecordingState> mRecordingStateMap = new HashMap<>();
+            new RecordingState(-1L, -1L, -1L, null, RecordingState.STATE_READY));
+    private final Map<Long, RecordingState> mRecordingStateMap = new HashMap<>();
     private final Map<Recording, PlaylistMetaData> mRecordingMetadataMap = new HashMap<>();
-    private long mSessionId = -1;
+    private final MutableLiveData<PlaybackState> mPlaybackState =
+            new MutableLiveData<>(new PlaybackState());
+    private final MutableLiveData<Recording> mPlayingRecordingLiveData = new MutableLiveData<>();
+    private PlaybackState mLastPlayingPlaybackState = null;
+    private long mStreamSessionId = -1;
     private CameraDescription mSelectedCamera = null;
-    private long mSnapshotSessionId = ONE_SHOT_SESSION_ID;
-    private long mSnapshotInterval = -1;
-    private final MutableLiveData<Long> mSnapshotIdLiveData = new MutableLiveData<>(0L);
     private boolean mIsLocalRendering = false;
-    private List<ICarDashcamManager.SharableRecording> mSharableRecordings;
+    private List<IDashcamManager.SharableRecording> mSharableRecordings;
 
     RecordingStateListener mRecordingStateListener = new RecordingStateListener() {
         @Override
         public void onStateUpdate(RecordingState state) {
+            mRecordingStateMap.put(state.getCameraId(), state);
             mRecordingState.postValue(state);
             if (state.getState() == RecordingState.STATE_FINISHED
                     || state.getState() == RecordingState.STATE_DELETE) {
                 fetchRecordings();
             }
-            mRecordingStateMap.put(state.getCameraId(), state);
         }
     };
 
-    public DashcamViewModel(Application application, CarDashcamManager dashcamManager) {
+    @Inject
+    public DashcamViewModel(Application application, DashcamManager dashcamManager,
+            IStorageRepository storageRepo, ISettingsRepository settingsRepo) {
         super(application);
         mDashcamManager = dashcamManager;
         mLocationManager = application.getSystemService(LocationManager.class);
+        mStorageRepo = storageRepo;
+        mSettingsRepo = settingsRepo;
+        mStorageUpdateReceiver = new StorageUpdateReceiver(mStorageDevices);
+        registerStorageReceiver();
+
+        observeCameraSettings().observeForever(settings -> settings.forEach((setting) -> {
+            if (mSelectedCamera == null) {
+                // We have no selected camera but we have enabled one
+                if (setting.second) {
+                    mSelectedCamera = setting.first;
+                }
+            } else if (mSelectedCamera.equals(setting.first)) {
+                // Our selected camera was disabled so we pick any other camera.
+                if (!setting.second) {
+                    mSelectedCamera = getEnabledCameras().stream().findAny().orElse(null);
+                }
+            }
+        }));
+    }
+
+    /** Initialize dashcammanager and listen to ready state */
+    public void initDashcamManager(
+            Observer<DashcamManager.ConnectionState> connectionStateObserver) {
+        mDashcamManager.init(connectionStateObserver);
     }
 
     /** Call when recorder is connected */
@@ -100,93 +145,118 @@ public class DashcamViewModel extends AndroidViewModel {
 
     /** Creates and stores a stream session */
     public void createStreamSession() {
-        this.mSessionId = mDashcamManager.createStreamSessionId();
+        this.mStreamSessionId = mDashcamManager.createStreamSessionId();
     }
 
     /** Returns the current Stream Session Id, -1 indicates no session  */
     public long getSession() {
-        return mSessionId;
+        return mStreamSessionId;
     }
 
     /** Set the current camera type to preview */
-    public void setCurrentCamera(CameraDescription selectedCamera) {
-        this.mSelectedCamera = selectedCamera;
+    public void setSelectedCamera(CameraDescription selectedCamera) {
+        mSelectedCamera = selectedCamera;
     }
 
     /** Returns the current camera type to preview */
-    public CameraDescription getCurrentCameraPreview() {
+    public CameraDescription getSelectedCamera() {
         return mSelectedCamera;
     }
 
     /** Returns a list of supported cameras */
     public List<CameraDescription> getCameras() {
+        return new ArrayList<>(this.mDashcamManager.getSupportedCameras());
+    }
+
+    /** Filters cameras based on which are enabled */
+    public List<CameraDescription> getEnabledCameras() {
+        List<CameraDescription> enabledCameras = new ArrayList<>();
         List<CameraDescription> cameras = this.mDashcamManager.getSupportedCameras();
-        return cameras == null ? new ArrayList<>() : cameras;
+        if (cameras == null) return enabledCameras;
+
+        for (CameraDescription camera : cameras) {
+            if (mSettingsRepo.isCameraEnabled(camera)) {
+                enabledCameras.add(camera);
+            }
+        }
+
+        return enabledCameras;
     }
 
     /** returns the camera with the provided ID */
-    public CameraDescription getCamera(int cameraId) {
+    public CameraDescription getCamera(long cameraId) {
         return getCameras().stream()
                 .filter(it -> it.getSensorId() == cameraId)
                 .findFirst()
                 .orElse(null);
     }
 
-    /** Gets the currently selected camera */
-    public CameraDescription getSelectedCamera() {
-        return getCameras().stream()
-                .filter(it -> it.getSensorId() == getCurrentCameraPreview().getSensorId())
-                .findFirst()
-                .orElse(null);
+    /** Toggles if camera is enabled - will we show the camera. */
+    public void toggleCameraEnabled(CameraDescription camera, boolean isEnabled) {
+        mSettingsRepo.setCameraEnabled(camera, isEnabled);
     }
 
-    /** Preview with OutputSurface*/
-    public void startPreview(OutputSurface outputSurface) {
-        if (mSelectedCamera == null) return;
+    /** Returns enablement state of camera */
+    public boolean isCameraEnabled(CameraDescription camera) {
+        return mSettingsRepo.isCameraEnabled(camera);
+    }
+
+    /** Observe changes to camera enable. */
+    public MutableLiveData<List<Pair<CameraDescription, Boolean>>> observeCameraSettings() {
+        return mSettingsRepo.observeCameraSettings();
+    }
+
+    /** Starts camera preview on supplied surface */
+    public void startPreview(@NonNull OutputSurface outputSurface, CameraDescription camera) {
+        if (camera == null) {
+            Log.w(TAG, "No camera selected to start preview");
+            return;
+        }
 
         int result = this.mDashcamManager.startCameraPreview(outputSurface,
-                mSelectedCamera.getSensorId(),
-                mSessionId);
-        if (result != CarDashcamManager.ERROR_NONE) {
+                camera.getSensorId(),
+                mStreamSessionId);
+
+        if (result != DashcamManager.ERROR_NONE) {
             Log.w(TAG, "startPreview failed -> " + result);
         }
     }
 
     /** Stops preview started with startPreview */
-    public void stopPreview() {
-        if (mSelectedCamera == null) return;
+    public void stopPreview(CameraDescription cameraDescription) {
+        if (cameraDescription == null) return;
 
-        int result = this.mDashcamManager.stopCameraPreview(mSelectedCamera.getSensorId(),
-                mSessionId);
-        if (result != CarDashcamManager.ERROR_NONE) {
+        int result = this.mDashcamManager.stopCameraPreview(cameraDescription.getSensorId(),
+                mStreamSessionId);
+        if (result != DashcamManager.ERROR_NONE) {
             Log.w(TAG, "stopPreview failed-> " + result);
         }
     }
 
     /** Start camera preview with a local renderer*/
-    public void startPreviewLocalRenderer(Surface surface) {
-        if (mSelectedCamera == null) return;
+    public void startPreviewLocalRenderer(Surface surface, CameraDescription cameraDescription) {
+        if (cameraDescription == null) return;
 
         int result = mDashcamManager.startCameraPreviewLocalRenderer(surface,
-                mSelectedCamera.getSensorId(), mSessionId);
-        if (result != CarDashcamManager.ERROR_NONE) {
+                cameraDescription.getSensorId(), mStreamSessionId);
+        if (result != DashcamManager.ERROR_NONE) {
             Log.w(TAG, "startPreviewLocalRenderer failed-> " + result);
         }
     }
 
     /** Stops preview started in startPreviewLocalRenderer */
-    public void stopPreviewLocalRenderer() {
-        if (mSelectedCamera == null) return;
-        int result = mDashcamManager.stopCameraPreviewLocalRenderer(mSelectedCamera.getSensorId(),
-                mSessionId);
-        if (result != CarDashcamManager.ERROR_NONE) {
+    public void stopPreviewLocalRenderer(CameraDescription cameraDescription) {
+        if (cameraDescription == null) return;
+        int result = mDashcamManager.stopCameraPreviewLocalRenderer(cameraDescription.getSensorId(),
+                mStreamSessionId);
+        if (result != DashcamManager.ERROR_NONE) {
             Log.w(TAG, "stopPreviewLocalRenderer failed-> " + result);
         }
     }
 
     /** Render local or remote */
-    public void setUseLocalRendering(boolean isChecked) {
-        mIsLocalRendering = isChecked;
+    public void setUseLocalRendering(boolean useLocal) {
+        mIsLocalRendering = useLocal;
     }
 
     /** Render local or remote */
@@ -194,57 +264,10 @@ public class DashcamViewModel extends AndroidViewModel {
         return mIsLocalRendering;
     }
 
-    /**
-     * Requests a snapshot.
-     * @param callback callback to receive the snapshot
-     */
-    public void requestSnapshot(SnapshotCallback callback) {
-        if (mSelectedCamera == null) return;
-
-        boolean isRepeating = mSnapshotInterval > 0;
-
-        SnapshotRequest request = new SnapshotRequest(mSelectedCamera.getSensorId(),
-                mSnapshotInterval, isRepeating);
-
-        setSnapshotSessionId(mDashcamManager.captureSnapshot(request, callback));
-    }
-
-    /**
-     * Cancels the repeating snapshot request if set.
-     */
-    public void cancelSnapshotRequest() {
-        if (mSnapshotSessionId > ONE_SHOT_SESSION_ID) {
-            mDashcamManager.cancelSnapshotRequest(mSnapshotSessionId);
-            setSnapshotSessionId(ONE_SHOT_SESSION_ID);
-        }
-    }
-
-    public long getSnapshotSessionId() {
-        return mSnapshotSessionId;
-    }
-
-    /** Sets snapshot session ID and triggers livedata */
-    public void setSnapshotSessionId(long snapshotSessionId) {
-        mSnapshotSessionId = snapshotSessionId;
-        mSnapshotIdLiveData.postValue(mSnapshotSessionId);
-    }
-
-    public LiveData<Long> getSnapshotSessionIdLiveData() {
-        return mSnapshotIdLiveData;
-    }
-
-    public void setSnapshotInterval(long snapshotInterval) {
-        mSnapshotInterval = snapshotInterval;
-    }
-
-    public long getSnapshotInterval() {
-        return mSnapshotInterval;
-    }
-
     /** Starts a manual recording returns the sessionID associated with the recording */
-    public List<Long> startRecording(List<String> cameraNames, RecordingLength length) {
+    public List<Long> startRecording(List<Long> cameraIds, RecordingLength length) {
 
-        TriggerDesc triggerDesc = TriggerDesc.createManualTrigger(cameraNames);
+        TriggerDesc triggerDesc = TriggerDesc.createManualTrigger(getApplication(), cameraIds);
 
         Location location = null;
         if (ActivityCompat.checkSelfPermission(getApplication(),
@@ -257,11 +280,9 @@ public class DashcamViewModel extends AndroidViewModel {
 
         List<RecordingRequest> requests = new RecordingRequestBuilder(triggerDesc)
                 .setRecordingLength(length)
-                .setSensorNames(cameraNames)
+                .setSensorIds(cameraIds)
                 .setLocation(location)
                 .build();
-
-        Log.e(TAG, "startRecording Requests:" + requests.size());
 
         return Arrays.stream(mDashcamManager.startRecordings(requests))
                 .boxed()
@@ -273,11 +294,18 @@ public class DashcamViewModel extends AndroidViewModel {
         mDashcamManager.stopRecording(mSessionId);
     }
 
-    public LiveData<List<Recording>> getRecordings() {
+    /** Observe recordings */
+    public LiveData<List<Recording>> observeRecordingList() {
         return mRecordings;
     }
 
-    public MutableLiveData<RecordingState> getRecordingState() {
+    @NonNull
+    public List<Recording> getRecordingList() {
+        return mRecordings.getValue() != null ? mRecordings.getValue() : new ArrayList<>();
+    }
+
+    /** Observe Recording state */
+    public MutableLiveData<RecordingState> observeRecordingState() {
         return mRecordingState;
     }
 
@@ -290,14 +318,60 @@ public class DashcamViewModel extends AndroidViewModel {
         return mRecordingMetadataMap.get(recordingMetaData);
     }
 
+    /** Returns a mapping of recordings to trigger timestamps. */
+    public Map<Recording, List<Long>> getTriggerTimestamps(List<Recording> recordings) {
+        Map<Recording, List<Long>> recordingTimestamps = new HashMap<>();
+        if (recordings != null) {
+            for (Recording recording : recordings) {
+                PlaylistMetaData metadata = getRecordingsMetadata(recording);
+                if (metadata != null) {
+                    List<Long> timestamps = metadata.getPlaylistMetaDataElements().stream()
+                            .map(PlaylistMetaDataElement::getEventTimestampMs)
+                            .collect(Collectors.toList());
+                    recordingTimestamps.put(recording, timestamps);
+                }
+            }
+        }
+        return recordingTimestamps;
+    }
+
     /** returns the recording state for the indicated camera type */
-    public RecordingState getRecordingStateForCamera(int cameraType) {
+    public RecordingState getRecordingStateForCamera(long cameraType) {
         return mRecordingStateMap.get(cameraType);
     }
 
     /** returns a list of recording states */
     public List<RecordingState> getRecordingStates() {
         return List.copyOf(mRecordingStateMap.values());
+    }
+
+    /** returns the playbackstate livedata. */
+    public LiveData<PlaybackState> observePlaybackState() {
+        return mPlaybackState;
+    }
+
+    public PlaybackState getPlaybackState() {
+        return mPlaybackState.getValue();
+    }
+
+    /** Returns the last playback state where playing */
+    public PlaybackState getLastPlayingPlaybackState() {
+        return mLastPlayingPlaybackState;
+    }
+
+    /** Updates playback state */
+    public void updatePlaybackState(PlaybackState playbackState) {
+        mPlaybackState.postValue(playbackState);
+
+        // We need to update the last playing state so we can continue if we switch cameras.
+        if (playbackState.getPlaybackMode() == PlaybackState.PlaybackMode.PLAYING) {
+            updateLastPlaybackState(playbackState);
+        }
+    }
+
+    /** Updates the last playback state */
+    public void updateLastPlaybackState(PlaybackState playbackState) {
+        mLastPlayingPlaybackState = playbackState;
     }
 
     /** Fetches and stores a list of recordings saved to disk */
@@ -318,6 +392,26 @@ public class DashcamViewModel extends AndroidViewModel {
         return mDashcamManager.deleteRecording(recording, listener);
     }
 
+    /** Sets trigger module enable */
+    public void setTriggerModuleEnabled(boolean enable) {
+        mDashcamManager.setTriggerModuleEnabled(enable);
+    }
+
+    /** Sets the currently playing recording */
+    public void setPlayingRecording(Recording recording) {
+        mPlayingRecordingLiveData.postValue(recording);
+    }
+
+    /** Observe the currently playing recording */
+    public LiveData<Recording> observePlayingRecording() {
+        return mPlayingRecordingLiveData;
+    }
+
+    /** Returns trigger module enable state */
+    public boolean isTriggerModuleEnabled() {
+        return mDashcamManager.isTriggerModuleEnabled();
+    }
+
     /** Returns a list of active triggers */
     public List<TriggerDesc> getTriggers() {
         return mDashcamManager.getActiveTriggers();
@@ -327,24 +421,60 @@ public class DashcamViewModel extends AndroidViewModel {
     protected void onCleared() {
         super.onCleared();
         mDashcamManager.removeRecordingStateListener(mRecordingStateListener);
+        unregisterStorageReceiver();
+        mSettingsRepo.unregisterSettingsObserver();
     }
 
-    public List<ICarDashcamManager.SharableRecording> getSharableRecordings() {
+    private void registerStorageReceiver() {
+        getApplication().registerReceiver(mStorageUpdateReceiver,
+                StorageUpdateReceiver.getIntentFilter(), Context.RECEIVER_EXPORTED);
+    }
+
+    private void unregisterStorageReceiver() {
+        if (mStorageUpdateReceiver != null) {
+            getApplication().unregisterReceiver(mStorageUpdateReceiver);
+            mStorageUpdateReceiver = null;
+        }
+    }
+
+    /** fetches and observes removable storage devices */
+    public LiveData<List<Storage>> observeStorageDevices() {
+        List<Storage> storages = fetchStorageDevices();
+        mStorageDevices.postValue(storages);
+        return mStorageDevices;
+    }
+
+    /** Fetches removable storage devices. */
+    public List<Storage> fetchStorageDevices() {
+        return mStorageRepo.getRemovableStorageDevices(getApplication());
+    }
+
+    public List<IDashcamManager.SharableRecording> getSharableRecordings() {
         return mSharableRecordings;
     }
 
     public void setSharableRecordings(
-            List<ICarDashcamManager.SharableRecording> sharableRecordings) {
+            List<IDashcamManager.SharableRecording> sharableRecordings) {
         mSharableRecordings = sharableRecordings;
     }
 
     /** Generates sharable recordings */
     public void generateSharableRecordings(List<Recording> recordings,
-            ICarDashcamManager.RecordingsReadyCallback recordingsReadyCallback) {
+            IDashcamManager.RecordingsReadyCallback recordingsReadyCallback) {
         mDashcamManager.generateSharableRecordings(recordings,
                 sharableRecordings -> {
                     setSharableRecordings(sharableRecordings);
                     recordingsReadyCallback.onRecordingsReady(sharableRecordings);
                 });
+    }
+
+    /** Attempts to eject drive. Callback returns success boolean */
+    public void ejectDrive(StorageVolume volume, Consumer<Boolean> callback) {
+        mStorageRepo.ejectVolume(getApplication(), volume, callback);
+    }
+
+    /** Returns bool isStorageAvailable */
+    public boolean hasStorageAvailable() {
+        return mDashcamManager.isStorageAvailable();
     }
 }

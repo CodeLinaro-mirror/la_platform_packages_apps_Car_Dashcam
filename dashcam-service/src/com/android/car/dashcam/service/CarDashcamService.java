@@ -24,6 +24,7 @@ import static com.android.car.dashcam.service.CarDashcamService.InitState.UN_INI
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.car.Car;
 import android.content.ComponentName;
@@ -39,6 +40,7 @@ import android.util.Log;
 import androidx.annotation.IntDef;
 import androidx.core.app.NotificationCompat;
 
+import com.android.car.dashcam.recording.IRecordingStateListener;
 import com.android.car.dashcam.recording.RecordingOrchestrator;
 import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.recording.RecordingStateListener;
@@ -63,7 +65,8 @@ import java.util.Objects;
 public final class CarDashcamService extends Service {
 
     private static final String TAG = CarDashcamService.class.getSimpleName();
-
+    private static final String ACTION_RECORDING_TRIGGERED =
+            "com.android.car.dashcam.app.ACTION_RECORDING_TRIGGERED";
     private int mNotificationId = 1;
     private static final String NOTIFICATION_CHANNEL_ID_HIGH = "android.car.dashcam.service.high";
     private static final String NOTIFICATION_CHANNEL_ID_LOW = "android.car.dashcam.service.low";
@@ -96,7 +99,8 @@ public final class CarDashcamService extends Service {
     private static boolean sIsForeground = false;
     private Car mCar;
     private NotificationManager mNotificationManager;
-    private int mCurrentRecordingState = RecordingState.STATE_UNAVAILABLE;
+    private RecordingState mCurrentRecordingState = new RecordingState(-1, -1, -1, null,
+            RecordingState.STATE_UNAVAILABLE);
 
     private CarDashcamServiceApi1 mCarDashcamServiceApi;
 
@@ -119,7 +123,7 @@ public final class CarDashcamService extends Service {
 
         /*
          * We will return null binding when we are initializing.
-         * Client will need to reconnect with unbindService to clear cached null bind and
+         * Client will need to reconnect after unbindService to clear cached null bind and
          * bindService again to get real binder.
          *
          * If this is too hard to sync properly on the client side, we can return a messenger
@@ -148,8 +152,9 @@ public final class CarDashcamService extends Service {
         Notification notification = new NotificationCompat
                 .Builder(getBaseContext(), NOTIFICATION_CHANNEL_ID_LOW)
                 .setSmallIcon(R.drawable.ic_camera)
-                .setContentTitle(getResources().getString(R.string.service_notification_title))
-                .setContentText(getResources().getString(R.string.service_notification_text))
+                .setContentTitle(
+                        getResources().getString(R.string.notification_start_service_title))
+                .setContentText(getResources().getString(R.string.notification_start_service_text))
                 .build();
 
         startForeground(mNotificationId++, notification,
@@ -220,7 +225,9 @@ public final class CarDashcamService extends Service {
         Log.d(TAG, "initModules");
         if (isInit() || isIniting()) return;
 
-        mClientAppPackage = getResources().getString(R.string.default_app_package);
+        mClientAppPackage =
+                Objects.requireNonNull(ComponentName.unflattenFromString(
+                        getResources().getString(R.string.default_app_component))).getPackageName();
 
         Log.d(TAG, "initSources");
         initSources(mCar);
@@ -235,8 +242,9 @@ public final class CarDashcamService extends Service {
             sInitStateStreamService = ERROR;
             mStreamModule = new StreamModule();
         }
-        mStreamModule.init(this, mFrameSensorGroups);
-        sInitStateStreamService = INITED;
+        int streamResult = mStreamModule.init(this, mFrameSensorGroups);
+        if (streamResult >= 0) sInitStateStreamService = INITED;
+        //TODO recover from failed init.
 
         String recordingComponentName = getResources().getString(R.string.recording_module);
         sInitStateRecorderService = INITING;
@@ -251,19 +259,22 @@ public final class CarDashcamService extends Service {
                 mFrameSensorGroups, mStreamModule);
         recordingOrchestrator.init();
 
-        mRecorderModule.init(this, recordingOrchestrator, mClientAppPackage);
-        mRecorderModule.addRecordingStateListener(new RecordingStateListener() {
-            @Override
-            public void onStateUpdate(RecordingState state) {
-                if (state.getState() == mCurrentRecordingState) {
-                    return;
-                }
-                mCurrentRecordingState = state.getState();
-                updateNotification(state);
-            }
-        });
+        int recordingResult = mRecorderModule.init(this, recordingOrchestrator,
+                mClientAppPackage);
+        mRecorderModule.addRecordingStateListener(
+                (IRecordingStateListener) new RecordingStateListener() {
+                    @Override
+                    public void onStateUpdate(RecordingState state) {
+                        if (state.equals(mCurrentRecordingState)) {
+                            return;
+                        }
+                        mCurrentRecordingState = state;
+                        updateNotification(state);
+                    }
+                });
 
-        sInitStateRecorderService = INITED;
+        if (recordingResult >= 0) sInitStateRecorderService = INITED;
+        //TODO recover from failed init.
 
         String triggerComponentName = getResources().getString(R.string.trigger_module);
         sInitStateTriggerService = INITING;
@@ -274,11 +285,14 @@ public final class CarDashcamService extends Service {
             Log.e(TAG, "Trigger module failed to instantiate, using default");
             mTriggerModule = new TriggerModule();
         }
-        mTriggerModule.init(this, mRecorderModule, mDataSensorGroups, mClientAppPackage);
-        sInitStateTriggerService = INITED;
 
-        mCarDashcamServiceApi = new CarDashcamServiceApi1(mRecorderModule, mStreamModule,
-                mTriggerModule);
+        int triggerResult = mTriggerModule.init(this, mRecorderModule, mDataSensorGroups,
+                mClientAppPackage);
+        if (triggerResult >= 0) sInitStateTriggerService = INITED;
+        //TODO recover from failed init.
+
+        mCarDashcamServiceApi = new CarDashcamServiceApi1(getBaseContext(), mRecorderModule,
+                mStreamModule, mTriggerModule);
     }
 
     private void createNotificationChannel() {
@@ -305,8 +319,8 @@ public final class CarDashcamService extends Service {
 
     private void updateNotification(RecordingState state) {
 
-        String newTitle = getResources().getString(R.string.default_notification_title);
-        String newText = getResources().getString(R.string.ready_notification_text);
+        String newTitle = getResources().getString(R.string.notification_default_title);
+        String newText = getResources().getString(R.string.notification_ready_text);
         String channelId = NOTIFICATION_CHANNEL_ID_LOW;
         String category = CATEGORY_CAR_INFORMATION;
 
@@ -315,39 +329,53 @@ public final class CarDashcamService extends Service {
             case RecordingState.STATE_READY:
                 break;
             case RecordingState.STATE_RECORDING:
-                newTitle = getResources().getString(R.string.recording_notification_title);
-                newText = getResources().getString(R.string.recording_notification_text);
+                newTitle = getResources().getString(R.string.notification_recording_started_title);
+                newText = getResources().getString(R.string.notification_recording_started_text,
+                        state.getTrigger().getDescription());
                 channelId = NOTIFICATION_CHANNEL_ID_HIGH;
                 category = CATEGORY_CAR_WARNING;
                 break;
             case RecordingState.STATE_FINISHED:
-                newTitle = getResources().getString(R.string.recording_notification_title);
-                newText = getResources().getString(R.string.recording_complete_notification_text);
+                newTitle = getResources().getString(R.string.notification_recording_complete_title);
+                newText = getResources().getString(R.string.notification_recording_complete_text);
                 break;
             case RecordingState.STATE_ERROR:
             case RecordingState.STATE_UNAVAILABLE:
-                newTitle = getResources().getString(R.string.error_notification_title);
-                newText = getResources().getString(R.string.error_notification_text);
+                newTitle = getResources().getString(R.string.notification_error_title);
+                newText = getResources().getString(R.string.notification_error_text);
                 category = CATEGORY_CAR_WARNING;
                 break;
         }
+
+        PendingIntent pendingIntent = createPendingIntent(this);
 
         Notification notification = new NotificationCompat
                 .Builder(getBaseContext(), channelId)
                 .setSmallIcon(R.drawable.ic_camera)
                 .setContentTitle(newTitle)
                 .setContentText(newText)
-                .setTicker(NOTIFICATION_CHANNEL_NAME)
+                .setTicker(newTitle)
                 .setOngoing(state.getState() == RecordingState.STATE_RECORDING)
                 .setAutoCancel(state.getState() != RecordingState.STATE_RECORDING)
                 .setContentInfo(NOTIFICATION_CHANNEL_NAME)
                 .setCategory(category)
+                .setContentIntent(pendingIntent)
                 .build();
 
         //Remove all previous notifications - we only hit this method if new status.
         mNotificationManager.cancelAll();
 
         mNotificationManager.notify(mNotificationId++, notification);
+    }
+
+    private PendingIntent createPendingIntent(Context context) {
+        Intent intent = new Intent();
+        intent.setComponent(ComponentName.unflattenFromString(
+                context.getString(R.string.default_app_component)));
+        intent.setAction(ACTION_RECORDING_TRIGGERED);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(context, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     @Override

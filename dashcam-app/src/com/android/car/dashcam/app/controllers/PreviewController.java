@@ -16,126 +16,185 @@
 
 package com.android.car.dashcam.app.controllers;
 
-import android.app.AlertDialog;
-import android.app.Dialog;
-import android.util.Log;
+import static com.android.car.dashcam.app.controllers.CameraPickerController.CameraState.SELECTED;
+import static com.android.car.dashcam.utils.CameraUtils.CameraPositionName.FRONT;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.view.LayoutInflater;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
-import android.view.Window;
-import android.view.WindowManager;
-import android.widget.FrameLayout;
-import android.widget.Toast;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.widget.SwitchCompat;
+import androidx.core.content.res.ResourcesCompat;
+import androidx.lifecycle.LifecycleOwner;
 
 import com.android.car.dashcam.app.R;
 import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
+import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.frame.CameraDescription;
-import com.android.car.dashcam.utils.CameraUtils;
 
+import com.google.android.material.button.MaterialButton;
+
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
-/** Controller for dashcam preview UI */
 public class PreviewController extends Controller {
 
-    private static final String TAG = PreviewController.class.getSimpleName();
+    private static final String START_CAMERA_POSITION = FRONT;
+    public static final long TICK_TIME_MS = 500L;
     private boolean mIsInit = false;
-    private SurfaceHolder mSurfaceHolder;
-    private SwitchCompat mRenderingModeSwitch;
-    private FrameLayout mSurfaceFrame;
+    private final ViewGroup mMainSurfaceViewContainer;
+    private SurfaceView mMainSurfaceView;
+    private final HeaderController mHeaderController;
+    private final NavController mNavController;
+    private TextView mPreviewCameraName;
+    private final CameraPickerController mCameraPickerController;
+    private final SmallPreviewController mSmallPreviewController;
+    private final FooterController mFooterController;
+    private final boolean mShouldShowCameraPicker;
+    private final boolean mShouldShowFooter;
+    private MaterialButton mHeaderText;
+    private boolean mIsCounting;
+    private long mCurrentTimeMs;
+    private Runnable mCounterRunnable;
+    private final Handler mHandler;
 
-    public PreviewController(View container, DashcamViewModel mDashcamViewModel) {
-        super(container, container.findViewById(R.id.preview_view), mDashcamViewModel);
-        mContent.setOnClickListener(it -> showCameraSelectionDialog());
-        mRenderingModeSwitch = mContent.findViewById(R.id.rendering_mode_switch);
+    public PreviewController(ViewGroup container,
+            CameraPickerController cameraPickerController, HeaderController headerController,
+            NavController navController, SmallPreviewController smallPreviewController,
+            FooterController footerController, DashcamViewModel dashcamViewModel,
+            LifecycleOwner lifecycleOwner) {
+        super(container,
+                LayoutInflater.from(container.getContext()).inflate(R.layout.content_preview,
+                        container, false), dashcamViewModel, lifecycleOwner);
+        mHeaderController = headerController;
+        mNavController = navController;
+        mCameraPickerController = cameraPickerController;
+        mMainSurfaceViewContainer = mContent.findViewById(R.id.main_preview_container);
+        mSmallPreviewController = smallPreviewController;
+        mFooterController = footerController;
+
+        mShouldShowCameraPicker = mContainer.getContext().getResources()
+                .getBoolean(R.bool.show_picker_live);
+        mShouldShowFooter = mContainer.getContext().getResources()
+                .getBoolean(R.bool.show_footer_live);
+
+        mHandler = new Handler(Looper.getMainLooper());
     }
 
     @Override
     public void setVisibility(int visibility) {
-        mContent.setVisibility(visibility);
+        mContainer.setVisibility(visibility);
 
-        if (visibility == View.GONE || visibility == View.INVISIBLE) {
-            cleanup();
+        mCameraPickerController.setVisibility(mShouldShowCameraPicker ? visibility : View.GONE);
+        mFooterController.setVisibility(mShouldShowFooter ? visibility : View.GONE);
+        mSmallPreviewController.setVisibility(visibility);
+
+        if (visibility == View.VISIBLE) {
+            setupHeader();
+            onCameraSelectionChanged(mDashcamViewModel.getSelectedCamera());
+            mCameraPickerController
+                    .setCameraSelectionListener(
+                            (camera, position) -> onCameraSelectionChanged(camera));
         } else {
-            startPreview();
+            cleanup();
         }
     }
 
     @Override
     public void setup() {
+        mPreviewCameraName = mContent.findViewById(R.id.preview_title);
         initializeCameraPreview();
+        mDashcamViewModel.observeRecordingState().observe(mLifecycleOwner,
+                this::onRecordingStateChanged);
+    }
+
+    private void setupHeader() {
+        mHeaderController.setHeaderContent(R.layout.header_live_mode);
+        mHeaderText = mHeaderController.getHeaderView().findViewById(R.id.live_mode_header_time);
+
+        mHeaderController.setStartHeaderNavIconAndText(
+                ResourcesCompat.getDrawable(mContainer.getResources(), R.drawable.ic_nav_history,
+                        null), mContainer.getResources().getString(R.string.nav_label_clips));
+        mHeaderController.setStartHeaderNavButtonCallback(
+                () -> mNavController.setNavState(NavController.RECORDINGS_VIEW));
+
+        mHeaderController.setEndHeaderNavIconAndText(
+                ResourcesCompat.getDrawable(mContainer.getResources(), R.drawable.ic_nav_settings,
+                        null), null);
+        mHeaderController.setEndHeaderNavButtonCallback(
+                () -> mNavController.setNavState(NavController.SETTINGS_VIEW));
     }
 
     private void initializeCameraPreview() {
         mIsInit = true;
         mDashcamViewModel.createStreamSession();
 
-        int defaultCamera = CameraUtils.SERVICE_TYPE_REARVIEW;
+        // Local rendering using frame callbacks instead of passing the surface over IPC.
+        mDashcamViewModel.setUseLocalRendering(false);
 
-        boolean hasFront = mDashcamViewModel.getCameras()
+        // Start with the front camera selected, if available
+        mDashcamViewModel.setSelectedCamera(mDashcamViewModel.getEnabledCameras()
                 .stream()
-                .anyMatch(it -> it.getSensorId() == CameraUtils.SERVICE_TYPE_FRONTVIEW);
+                .filter(it -> it.getName().toLowerCase(Locale.ROOT).contains(START_CAMERA_POSITION))
+                .findAny()
+                .orElse(null));
 
-        if (hasFront) {
-            defaultCamera = CameraUtils.SERVICE_TYPE_FRONTVIEW;
-        }
+        // Set up the camera picker
+        setupCameraPicker();
+        setupSmallPreviews();
+    }
 
-        mDashcamViewModel.setCurrentCamera(mDashcamViewModel.getCamera(defaultCamera));
+    private void setupCameraPicker() {
+        mDashcamViewModel.getEnabledCameras().forEach(mCameraPickerController::addCamera);
+        mCameraPickerController.updateCameraState(mDashcamViewModel.getSelectedCamera(),
+                SELECTED);
+    }
 
-        mSurfaceFrame = mContent.findViewById(R.id.preview_container);
+    private void setupSmallPreviews() {
+        mSmallPreviewController.cleanup();
 
-        mRenderingModeSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            mDashcamViewModel.setUseLocalRendering(isChecked);
-            if (mContent.getVisibility() == View.VISIBLE) {
-                cleanup();
-                startPreview();
+        // This has to be called before adding cameras.
+        mSmallPreviewController.setClickListener(this::onCameraSelectionChanged);
+
+        List<CameraDescription> sortedCameras = mDashcamViewModel.getCameras().stream()
+                .sorted(Comparator.comparing(CameraDescription::getName))
+                .toList();
+
+        boolean shouldShowThumbnails = mContainer.getContext().getResources().getBoolean(
+                R.bool.show_preview_thumbnails);
+
+        // Add cameras to preview bar
+        for (CameraDescription camera : sortedCameras) {
+            if (shouldShowThumbnails) {
+                mSmallPreviewController.addLivePreview(camera);
+            } else {
+                mSmallPreviewController.addIcon(camera, null, null, false);
             }
-        });
-
-        startPreview();
-    }
-
-    private void showCameraSelectionDialog() {
-        List<CameraDescription> cameras = mDashcamViewModel.getCameras();
-
-        if (cameras == null || cameras.isEmpty()) {
-            Toast.makeText(mContainer.getContext(), R.string.toast_camera_picker_no_cameras,
-                    Toast.LENGTH_SHORT).show();
-            Log.w(TAG, "No available cameras found.");
-            return;
         }
 
-        String[] cameraNames = cameras
-                .stream()
-                .map(CameraDescription::getName)
-                .toArray(String[]::new);
+        if (mSmallPreviewController.getChildCount() == 0) {
+            if (shouldShowThumbnails) {
+                mSmallPreviewController.addLivePreview(null);
+            } else {
+                mSmallPreviewController.addIcon(null, null, null, false);
+            }
+        }
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext());
-        builder.setTitle(R.string.dialog_camera_picker_title);
-        builder.setItems(cameraNames, (dialog, which) -> {
-            cleanup();
-            mDashcamViewModel.setCurrentCamera(cameras.get(which));
-            startPreview();
-        });
-        Dialog dialog = builder.show();
-
-        WindowManager.LayoutParams layoutParams = new WindowManager.LayoutParams();
-        Window window = dialog.getWindow();
-        layoutParams.copyFrom(window.getAttributes());
-
-        layoutParams.width = 800;
-        layoutParams.height = 600;
-
-        window.setAttributes(layoutParams);
+        // Enabled camera.
+        for (CameraDescription camera : mDashcamViewModel.getEnabledCameras()) {
+            mSmallPreviewController.setCameraEnableState(camera, true);
+        }
     }
 
-    private void startPreview() {
+    private void startMainPreview() {
         if (!mIsInit) return;
-
-        cleanUpSurface();
 
         CameraDescription camera = mDashcamViewModel.getSelectedCamera();
 
@@ -145,21 +204,22 @@ public class PreviewController extends Controller {
         int width = resolution[0];
         int height = resolution[1];
 
-        SurfaceView cameraPreviewSurface = new SurfaceView(mSurfaceFrame.getContext());
-        mSurfaceFrame.addView(cameraPreviewSurface);
-        mSurfaceHolder = cameraPreviewSurface.getHolder();
+        mPreviewCameraName.setText(camera.getName());
 
-        mSurfaceHolder.addCallback(new SurfaceHolder.Callback() {
+        mMainSurfaceView = (SurfaceView) LayoutInflater.from(mContainer.getContext())
+                .inflate(R.layout.item_surface, mMainSurfaceViewContainer, false);
+        mMainSurfaceViewContainer.addView(mMainSurfaceView);
+
+        mMainSurfaceView.getHolder().addCallback(new SurfaceHolder.Callback(){
             @Override
             public void surfaceCreated(@NonNull SurfaceHolder holder) {
-                mSurfaceHolder = holder;
                 holder.setFixedSize(width, height);
                 if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface());
+                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface(), camera);
                 } else {
                     mDashcamViewModel.startPreview(
-                            new OutputSurface(cameraPreviewSurface.getSurfaceControl(), width,
-                                    height));
+                            new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height),
+                            camera);
                 }
             }
 
@@ -168,46 +228,124 @@ public class PreviewController extends Controller {
                 if (w != width || h != height) {
                     holder.setFixedSize(width, height);
                 }
-                holder.setFixedSize(width, height);
 
                 if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.stopPreviewLocalRenderer();
-                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface());
+                    mDashcamViewModel.stopPreviewLocalRenderer(camera);
+                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface(), camera);
                 } else {
-                    mDashcamViewModel.stopPreview();
+                    mDashcamViewModel.stopPreview(camera);
                     mDashcamViewModel.startPreview(
-                            new OutputSurface(cameraPreviewSurface.getSurfaceControl(), width,
-                                    height));
+                            new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height),
+                            camera);
                 }
             }
 
             @Override
             public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
                 if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.stopPreviewLocalRenderer();
+                    mDashcamViewModel.stopPreviewLocalRenderer(camera);
                 } else {
-                    mDashcamViewModel.stopPreview();
+                    mDashcamViewModel.stopPreview(camera);
                 }
-                cleanUpSurface();
             }
         });
     }
 
-    /** Cleanups current selected camera */
-    @Override
-    public void cleanup() {
-        mDashcamViewModel.stopPreviewLocalRenderer();
-        mDashcamViewModel.stopPreview();
-        cleanUpSurface();
+    private void onCameraSelectionChanged(CameraDescription selectedCamera) {
+        mCameraPickerController.updateCameraState(selectedCamera, SELECTED);
+
+        // Stop all previews.
+        mDashcamViewModel.getEnabledCameras().forEach(mDashcamViewModel::stopPreview);
+
+        mDashcamViewModel.setSelectedCamera(selectedCamera);
+
+        // Release all the previous surfaces
+        release();
+
+        // Restart the main preview with the newly selected camera
+        startMainPreview();
+
+        // Restart the small previews
+        setupSmallPreviews();
     }
 
-    private void cleanUpSurface() {
-        if (mSurfaceFrame != null) {
-            mSurfaceFrame.removeAllViews();
+    private void onRecordingStateChanged(RecordingState recordingState) {
+        List<RecordingState> states = mDashcamViewModel.getRecordingStates();
+        boolean isRecording =
+                states.stream().anyMatch(it -> it.getState() == RecordingState.STATE_RECORDING);
+        if (recordingState.getState() == RecordingState.STATE_RECORDING) {
+            if (mHeaderText != null) mHeaderText.setVisibility(View.VISIBLE);
+            startCounting(recordingState);
+        } else {
+            if (mHeaderText != null) mHeaderText.setVisibility(View.GONE);
+            if (!isRecording) stopCounting();
+        }
+    }
+
+    private void startCounting(RecordingState recordingState) {
+        if (mIsCounting) return;
+
+        mIsCounting = true;
+        mCurrentTimeMs = recordingState.getCurrRecordingLengthSeconds() * 1000;
+        updateCounter(mCurrentTimeMs);
+
+        mHandler.removeCallbacks(mCounterRunnable);
+
+        mCounterRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (mIsCounting) {
+                    mCurrentTimeMs += TICK_TIME_MS;
+                    updateCounter(mCurrentTimeMs);
+                    mHandler.postDelayed(this, TICK_TIME_MS);
+                }
+            }
+        };
+
+        mHandler.postDelayed(mCounterRunnable, TICK_TIME_MS);
+    }
+
+    private void stopCounting() {
+        mIsCounting = false;
+        if (mCounterRunnable != null) {
+            mHandler.removeCallbacks(mCounterRunnable);
+            mCounterRunnable = null;
+        }
+        updateCounter(0L);
+    }
+
+    private void updateCounter(long timeMs) {
+        long currentMinutes = (timeMs / 1000) / 60;
+        long currentSeconds = (timeMs / 1000) % 60;
+        String formattedCurrentTime = String.format(Locale.getDefault(), "%02d:%02d",
+                currentMinutes, currentSeconds);
+        if (mHeaderText != null) {
+            mHeaderText.setText(formattedCurrentTime);
+        }
+    }
+
+    /**
+     * Cleanups current selected camera
+     */
+    @Override
+    public void cleanup() {
+        for (CameraDescription camera : mDashcamViewModel.getCameras()) {
+            mDashcamViewModel.stopPreviewLocalRenderer(camera);
+            mDashcamViewModel.stopPreview(camera);
         }
 
-        if (mSurfaceHolder != null && mSurfaceHolder.getSurface() != null) {
-            mSurfaceHolder.getSurface().release();
+        release();
+
+        mSmallPreviewController.cleanup();
+    }
+
+    private void release() {
+        if (mMainSurfaceView != null
+                && mMainSurfaceView.getHolder() != null
+                && mMainSurfaceView.getHolder().getSurface() != null) {
+            mMainSurfaceView.getHolder().getSurface().release();
         }
+
+        mSmallPreviewController.cleanup();
     }
 }

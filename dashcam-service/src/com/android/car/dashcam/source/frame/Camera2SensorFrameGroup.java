@@ -47,10 +47,10 @@ public class Camera2SensorFrameGroup extends SensorFrameGroup {
     }
 
     @Override
-    public SensorSource getOrCreate(int sensorId) {
+    public SensorSource getOrCreate(long sensorId) {
 
         try {
-            int[] decodedSensorId = decodeId(sensorId);
+            int[] decodedSensorId = decodeId((int) sensorId);
 
             if (decodedSensorId[CAMERA] < 0) {
                 return null;
@@ -67,7 +67,7 @@ public class Camera2SensorFrameGroup extends SensorFrameGroup {
 
             if (sensorDataProducer == null) {
                 sensorDataProducer = new Camera2SensorFrameSource(mCameraManager, sensorId, size);
-                mCameraTypeToProducerMap.put(sensorId, sensorDataProducer);
+                mCameraTypeToProducerMap.put((int) sensorId, sensorDataProducer);
             }
 
             return sensorDataProducer;
@@ -78,19 +78,19 @@ public class Camera2SensorFrameGroup extends SensorFrameGroup {
     }
 
     @Override
-    public int[] getMemberIds() {
+    public long[] getMemberIds() {
         if (mCameraManager == null) {
             Log.e(TAG, "mCameraManager == null");
-            return new int[0];
+            return new long[0];
         }
 
         return mCameraTypeToProducerMap.keySet().stream()
-                .mapToInt(Integer::intValue)
+                .mapToLong(Integer::longValue)
                 .toArray();
     }
 
     @Override
-    public int[] getSupportedIds() {
+    public long[] getSupportedIds() {
         List<Integer> supportedTypes = new ArrayList<>();
 
         try {
@@ -112,7 +112,7 @@ public class Camera2SensorFrameGroup extends SensorFrameGroup {
 
         // Convert the list to an array
         return supportedTypes.stream()
-                .mapToInt(i -> i)
+                .mapToLong(i -> i)
                 .toArray();
     }
 
@@ -122,8 +122,8 @@ public class Camera2SensorFrameGroup extends SensorFrameGroup {
     }
 
     @Override
-    public String getSensorName(int id) {
-        int[] decodedId = decodeId(id);
+    public String getSensorName(long id) {
+        int[] decodedId = decodeId((int) id);
         int cameraIndex = decodedId[CAMERA];
         int lens = decodedId[LENS];
         try {
@@ -154,15 +154,11 @@ public class Camera2SensorFrameGroup extends SensorFrameGroup {
     }
 
     private String getLensFacingString(int lensFacing) {
-        switch (lensFacing) {
-            case CameraCharacteristics.LENS_FACING_FRONT:
-                return "Front";
-            case CameraCharacteristics.LENS_FACING_BACK:
-                return "Back";
-            case CameraCharacteristics.LENS_FACING_EXTERNAL:
-                return "External";
-            default:
-                return "Unknown";
-        }
+        return switch (lensFacing) {
+            case CameraCharacteristics.LENS_FACING_FRONT -> "Front";
+            case CameraCharacteristics.LENS_FACING_BACK -> "Back";
+            case CameraCharacteristics.LENS_FACING_EXTERNAL -> "External";
+            default -> "Unknown";
+        };
     }
 }

@@ -20,6 +20,8 @@ import android.os.Parcelable;
 
 import androidx.annotation.NonNull;
 
+import java.util.Objects;
+
 public class PlaylistMetaDataElement implements Parcelable {
     String mEventName;
     long mEventTimestampMs;
@@ -72,5 +74,19 @@ public class PlaylistMetaDataElement implements Parcelable {
 
     public void setEventTimestampMs(long eventTimestampMs) {
         mEventTimestampMs = eventTimestampMs;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        PlaylistMetaDataElement that = (PlaylistMetaDataElement) o;
+        return getEventTimestampMs() == that.getEventTimestampMs()
+                && Objects.equals(getEventName(), that.getEventName());
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(getEventName(), getEventTimestampMs());
     }
 }

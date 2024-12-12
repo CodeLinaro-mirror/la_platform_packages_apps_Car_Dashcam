@@ -19,5 +19,5 @@ package com.android.car.dashcam.source;
 /** Sensor source */
 public interface SensorSource {
     /** Returns unique ID of sensor */
-    int getSensorId();
+    long getSensorId();
 }

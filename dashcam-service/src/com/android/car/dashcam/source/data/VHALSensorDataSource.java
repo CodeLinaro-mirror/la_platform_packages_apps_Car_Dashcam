@@ -37,11 +37,11 @@ public class VHALSensorDataSource extends SensorDataSource {
                 }
             };
 
-    public VHALSensorDataSource(CarPropertyManager carPropertyManager, int propertyId,
+    public VHALSensorDataSource(CarPropertyManager carPropertyManager, long propertyId,
             float sampleRate) {
         super(propertyId);
         mCarPropertyManager = carPropertyManager;
-        mCarPropertyManager.registerCallback(mCallback, propertyId, sampleRate);
+        mCarPropertyManager.registerCallback(mCallback, (int) propertyId, sampleRate);
     }
 
     @Override

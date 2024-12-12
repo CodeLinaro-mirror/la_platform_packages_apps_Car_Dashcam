@@ -35,7 +35,7 @@ public interface IRecorderModule {
      * @param context               The application context.
      * @param recordingOrchestrator The recording orchestrator to use.
      */
-    void init(Context context, RecordingOrchestrator recordingOrchestrator, String oemAppPackage);
+    int init(Context context, RecordingOrchestrator recordingOrchestrator, String oemAppPackage);
 
     /**
      * Adds a recording state listener to receive updates about recording state changes.

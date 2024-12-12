@@ -40,7 +40,7 @@ public class ExternalStorageUtils {
      */
     public static File getRemovableVideoDirectory(Context context) {
         File dir = null;
-        if (context.getResources().getBoolean(R.bool.allow_internal)) {
+        if (context.getResources().getBoolean(R.bool.allow_internal_storage)) {
             Log.e(TAG, "Internal storage allowed.");
             dir = getPublicInternalVideoDirectory();
         }
@@ -123,7 +123,7 @@ public class ExternalStorageUtils {
 
     /** Checks if we have any writable removable external storage. */
     public static boolean canWriteToExternal(Context context) {
-        if (context.getResources().getBoolean(R.bool.allow_internal)) {
+        if (context.getResources().getBoolean(R.bool.allow_internal_storage)) {
             return true;
         } else {
             StorageManager storageManager = context.getSystemService(StorageManager.class);

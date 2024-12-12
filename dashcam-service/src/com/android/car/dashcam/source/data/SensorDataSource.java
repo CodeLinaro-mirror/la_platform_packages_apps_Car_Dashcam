@@ -25,13 +25,13 @@ import java.util.Objects;
 /** Base class for Sensor that generate data */
 public abstract class SensorDataSource implements SensorSource {
     List<SensorDataCallback> mSensorDataCallbacks = new ArrayList<>();
-    int mSensorId;
+    long mSensorId;
 
-    public SensorDataSource(int sensorId) {
+    public SensorDataSource(long sensorId) {
         this.mSensorId = sensorId;
     }
 
-    public int getSensorId() {
+    public long getSensorId() {
         return mSensorId;
     }
 

@@ -16,6 +16,7 @@
 
 package com.android.car.dashcam.service;
 
+import android.content.Context;
 import android.os.RemoteException;
 
 import com.android.car.dashcam.recording.IRecordingDeleteResultListener;
@@ -29,20 +30,29 @@ import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.ISensorFrameCallback;
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
+import com.android.car.dashcam.utils.ExternalStorageUtils;
 
 import java.util.List;
 
 public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
 
+    private final Context mContext;
     private final IRecorderModule mRecorderModule;
     private final IStreamModule mStreamModule;
     private final ITriggerModule mTriggerModule;
 
-    public CarDashcamServiceApi1(IRecorderModule recorderModule, IStreamModule streamModule,
+    public CarDashcamServiceApi1(Context context, IRecorderModule recorderModule,
+            IStreamModule streamModule,
             ITriggerModule triggerModule) {
+        this.mContext = context;
         this.mRecorderModule = recorderModule;
         this.mStreamModule = streamModule;
         this.mTriggerModule = triggerModule;
+    }
+
+    @Override
+    public boolean isStorageAvailable() {
+        return ExternalStorageUtils.canWriteToExternal(mContext);
     }
 
     @Override
@@ -94,7 +104,7 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     }
 
     @Override
-    public CameraDescription getCameraDescription(int sensorId) throws RemoteException {
+    public CameraDescription getCameraDescription(long sensorId) throws RemoteException {
         return mStreamModule.getCameraDescription(sensorId);
     }
 
@@ -110,41 +120,41 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     }
 
     @Override
-    public void previewStartCameraSurface(OutputSurface outputSurface, int cameraType,
+    public void previewStartCameraSurface(OutputSurface outputSurface, long cameraType,
             long sessionId) throws RemoteException {
         mStreamModule.previewStartCameraSurface(outputSurface, cameraType, sessionId);
     }
 
     @Override
-    public void previewStopCameraSurface(int cameraType, long sessionId) throws RemoteException {
+    public void previewStopCameraSurface(long cameraType, long sessionId) throws RemoteException {
         mStreamModule.previewStopCameraSurface(cameraType, sessionId);
     }
 
     @Override
-    public void setStreamCallback(int cameraType, long sessionId, ISensorFrameCallback callback)
+    public void setStreamCallback(long cameraType, long sessionId, ISensorFrameCallback callback)
             throws RemoteException {
         mStreamModule.setStreamCallback(cameraType, sessionId, callback);
     }
 
     @Override
-    public void removeStreamCallback(int cameraType, long sessionId, ISensorFrameCallback callback)
+    public void removeStreamCallback(long cameraType, long sessionId, ISensorFrameCallback callback)
             throws RemoteException {
         mStreamModule.removeStreamCallback(cameraType, sessionId, callback);
     }
 
     @Override
-    public void returnFrameBuffer(int cameraType, SensorFrameDescriptor buffer)
+    public void returnFrameBuffer(long cameraType, SensorFrameDescriptor buffer)
             throws RemoteException {
         mStreamModule.returnFrameBuffer(cameraType, buffer);
     }
 
     @Override
-    public void stopStream(int cameraType, long sessionId) throws RemoteException {
+    public void stopStream(long cameraType, long sessionId) throws RemoteException {
         mStreamModule.stopStream(cameraType, sessionId);
     }
 
     @Override
-    public void startStream(int cameraType, long sessionId) throws RemoteException {
+    public void startStream(long cameraType, long sessionId) throws RemoteException {
         mStreamModule.startStream(cameraType, sessionId);
     }
 
@@ -157,6 +167,16 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     @Override
     public int cancelSnapshotRequest(long snapshotSessionId) throws RemoteException {
         return mStreamModule.cancelSnapshotRequest(snapshotSessionId);
+    }
+
+    @Override
+    public void setTriggerModuleEnabled(boolean automaticTriggersEnabled) throws RemoteException {
+        mTriggerModule.setEnabled(automaticTriggersEnabled);
+    }
+
+    @Override
+    public boolean isTriggerModuleEnabled() throws RemoteException {
+        return mTriggerModule.isEnabled();
     }
 
     @Override

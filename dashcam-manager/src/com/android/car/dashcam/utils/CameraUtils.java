@@ -16,44 +16,20 @@
 
 package com.android.car.dashcam.utils;
 
+import static com.android.car.dashcam.utils.CameraUtils.CameraPositionName.FRONT;
+import static com.android.car.dashcam.utils.CameraUtils.CameraPositionName.LEFT;
+import static com.android.car.dashcam.utils.CameraUtils.CameraPositionName.REAR;
+import static com.android.car.dashcam.utils.CameraUtils.CameraPositionName.RIGHT;
+
+import androidx.annotation.StringDef;
+
 /** Utils related to Cameras */
 public class CameraUtils {
-    /** Service type to represent the rearview camera service. */
-    public static final int SERVICE_TYPE_REARVIEW = 0;
-
-    /** Service type to represent the surround view service. */
-    public static final int SERVICE_TYPE_SURROUNDVIEW = 1;
-
-    /** Service type to represent the front exterior view camera service. */
-    public static final int SERVICE_TYPE_FRONTVIEW = 2;
-
-    /**
-     * Service type to represent the left exterior view camera service such as the virtual side
-     * mirror.
-     */
-    public static final int SERVICE_TYPE_LEFTVIEW = 3;
-
-    /**
-     * Service type to represent the right exterior view camera service such as the virtual side
-     * mirror.
-     */
-    public static final int SERVICE_TYPE_RIGHTVIEW = 4;
-
-    /** Service type to represent the camera service that captures the scene with the driver. */
-    public static final int SERVICE_TYPE_DRIVERVIEW = 5;
-
-    /**
-     * Service type to represent the camera service that captures the scene with the front-seat
-     * passengers.
-     */
-    public static final int SERVICE_TYPE_FRONT_PASSENGERSVIEW = 6;
-
-    /**
-     * Service type to represent the camera service that captures the scene with the rear-seat
-     * passengers.
-     */
-    public static final int SERVICE_TYPE_REAR_PASSENGERSVIEW = 7;
-
-    /** Service type to represent the camera service that captures the scene the user defines. */
-    public static final int SERVICE_TYPE_USER_DEFINED = 1000;
+    @StringDef(value = {FRONT, REAR, LEFT, RIGHT})
+    public @interface CameraPositionName {
+        String FRONT = "front";
+        String REAR = "rear";
+        String LEFT = "left";
+        String RIGHT = "right";
+    }
 }

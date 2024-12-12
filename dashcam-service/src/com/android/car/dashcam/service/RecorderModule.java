@@ -50,6 +50,7 @@ import java.util.concurrent.locks.ReentrantLock;
 public class RecorderModule extends CarDashcamModuleBase implements IRecorderModule {
 
     public static final String TAG = RecorderModule.class.getSimpleName();
+    public static final int NO_INIT_ERROR = 0;
     private Context mContext;
     private final RemoteCallbackList<IRecordingStateListener> mListeners = new RemoteCallbackList();
     RecordingOrchestrator mRecordingOrchestrator;
@@ -63,7 +64,6 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
         public void onStateUpdate(RecordingState state) {
             mLock.lock();
             int count = mListeners.beginBroadcast();
-
             for (int i = 0; i < count; i++) {
                 try {
                     //TODO: Only send messages to valid clients for the message see isValidClientId
@@ -79,7 +79,7 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     };
 
     @Override
-    public void init(Context context, RecordingOrchestrator recordingOrchestrator,
+    public int init(Context context, RecordingOrchestrator recordingOrchestrator,
             String oemAppPackage) {
         this.mContext = context;
         mRecordingOrchestrator = recordingOrchestrator;
@@ -91,9 +91,11 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
 
         this.mOEMAppPackage = oemAppPackage;
 
-        // This is too buggy atm. We don't have a good way of knowing when a sink/source is down.
-        //TODO(b/358428172): Fix recorder watchdog
+        //TODO(b/358428172): Fix recorder watchdog, This is too buggy atm. We don't have a good
+        // way of knowing when a sink/source is down.
         //mHandler.postDelayed(this::checkAndRestart, 30_000L);
+
+        return NO_INIT_ERROR;
     }
 
     private void checkAndRestart() {

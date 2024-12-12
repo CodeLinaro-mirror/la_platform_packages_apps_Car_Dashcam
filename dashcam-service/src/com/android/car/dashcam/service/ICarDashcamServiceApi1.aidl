@@ -31,6 +31,11 @@ import com.android.car.dashcam.sink.data.TriggerDesc;
 
 interface ICarDashcamServiceApi1 {
 
+    /**
+    * Returns if storage is available.
+    */
+    boolean isStorageAvailable();
+
     /***************************
      * Recording API
      ***************************/
@@ -112,7 +117,7 @@ interface ICarDashcamServiceApi1 {
      * @param sensorId The sensor ID.
      * @return The camera description.
      */
-    CameraDescription getCameraDescription(int sensorId);
+    CameraDescription getCameraDescription(long sensorId);
 
     /**
      * Gets the camera description for the given sensor name.
@@ -133,62 +138,62 @@ interface ICarDashcamServiceApi1 {
      * Starts previewing the camera on the given surface.
      *
      * @param outputSurface The surface to preview on.
-     * @param cameraType    The camera type.
+     * @param cameraId    The camera Id.
      * @param sessionId     The session ID.
      */
-    oneway void previewStartCameraSurface(in OutputSurface outputSurface, int cameraType,
+    oneway void previewStartCameraSurface(in OutputSurface outputSurface, long cameraId,
             long sessionId);
 
     /**
      * Stops previewing the camera on the given surface.
      *
-     * @param cameraType The camera type.
+     * @param cameraId The camera Id.
      * @param sessionId  The session ID.
      */
-    oneway void previewStopCameraSurface(int cameraType, long sessionId);
+    oneway void previewStopCameraSurface(long cameraId, long sessionId);
 
     /**
      * Sets the stream callback for the given camera and session.
      *
-     * @param cameraType The camera type.
+     * @param cameraId The camera Id.
      * @param sessionId  The session ID.
      * @param callback   The callback to receive sensor frames.
      */
-    oneway void setStreamCallback(int cameraType, long sessionId, in ISensorFrameCallback callback);
+    oneway void setStreamCallback(long cameraId, long sessionId, in ISensorFrameCallback callback);
 
     /**
      * Removes the stream callback for the given camera and session.
      *
-     * @param cameraType The camera type.
+     * @param cameraId   The camera Id.
      * @param sessionId  The session ID.
      * @param callback   The callback to remove.
      */
-    oneway void removeStreamCallback(int cameraType, long sessionId,
+    oneway void removeStreamCallback(long cameraId, long sessionId,
             in ISensorFrameCallback callback);
 
     /**
      * Returns a frame buffer to the stream.
      *
-     * @param cameraType The camera type.
+     * @param cameraId The camera Id.
      * @param buffer     The frame buffer to return.
      */
-    oneway void returnFrameBuffer(int cameraType, in SensorFrameDescriptor buffer);
+    oneway void returnFrameBuffer(long cameraId, in SensorFrameDescriptor buffer);
 
     /**
      * Stops the stream for the given camera and session.
      *
-     * @param cameraType The camera type.
+     * @param cameraId The camera Id.
      * @param sessionId  The session ID.
      */
-    oneway void stopStream(int cameraType, long sessionId);
+    oneway void stopStream(long cameraId, long sessionId);
 
     /**
      * Starts the stream for the given camera and session.
      *
-     * @param cameraType The camera type.
+     * @param cameraId The camera Id.
      * @param sessionId  The session ID.
      */
-    oneway void startStream(int cameraType, long sessionId);
+    oneway void startStream(long cameraId, long sessionId);
 
     /**
      * Registers a callback to receive periodic snapshots from a camera.
@@ -210,6 +215,17 @@ interface ICarDashcamServiceApi1 {
     /***************************
      * Trigger API
      **************************/
+
+     /**
+     * Enables or disables trigger module.
+     * @param enable boolean value sets state
+     */
+     void setTriggerModuleEnabled(boolean enable);
+
+     /**
+     * Returns boolean value indicating if module is enabled.
+     */
+     boolean isTriggerModuleEnabled();
 
     /**
      * Creates a new trigger session.

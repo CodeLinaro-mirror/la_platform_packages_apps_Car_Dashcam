@@ -18,16 +18,17 @@
     <string name="app_name">Dashcam Service</string>
 
     <!-- Notifications -->
-    <string name="service_notification_title">Dashcam</string>
-    <string name="default_notification_title">Dashcam</string>
-    <string name="recording_notification_title">Dashcam Recording</string>
-    <string name="error_notification_title">Dashcam Error</string>
+    <string name="notification_start_service_title">Dashcam</string>
+    <string name="notification_default_title">Dashcam</string>
+    <string name="notification_recording_started_title">Dashcam recording started</string>
+    <string name="notification_recording_complete_title">Dashcam recording complete</string>
+    <string name="notification_error_title">Dashcam Error</string>
 
-    <string name="service_notification_text">Dashcam initialized</string>
-    <string name="ready_notification_text">Dashcam ready to record</string>
-    <string name="recording_notification_text">Dashcam recording event in progress</string>
-    <string name="recording_complete_notification_text">Dashcam recording event complete</string>
-    <string name="error_notification_text">Dashcam recording event error</string>
+    <string name="notification_start_service_text">Dashcam started</string>
+    <string name="notification_ready_text">Dashcam ready to record</string>
+    <string name="notification_recording_started_text">%1$s event detected</string>
+    <string name="notification_recording_complete_text">Dashcam recording complete</string>
+    <string name="notification_error_text">Dashcam recording error</string>
 
 </resources>
 

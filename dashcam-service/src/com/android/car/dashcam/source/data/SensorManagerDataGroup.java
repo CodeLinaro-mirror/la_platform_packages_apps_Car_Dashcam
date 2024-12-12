@@ -30,7 +30,7 @@ public class SensorManagerDataGroup extends SensorDataGroup {
     Context mContext;
     SensorManager mSensorManager;
 
-    ConcurrentHashMap<Integer, SensorDataSource> mSensorIdToSourceMap = new ConcurrentHashMap<>();
+    ConcurrentHashMap<Long, SensorDataSource> mSensorIdToSourceMap = new ConcurrentHashMap<>();
 
     public SensorManagerDataGroup(Context context) {
         mContext = context;
@@ -38,7 +38,7 @@ public class SensorManagerDataGroup extends SensorDataGroup {
     }
 
     @Override
-    public SensorSource getOrCreate(int sensorId) {
+    public SensorSource getOrCreate(long sensorId) {
 
         SensorDataSource sensorDataProducer = mSensorIdToSourceMap.get(sensorId);
 
@@ -51,17 +51,17 @@ public class SensorManagerDataGroup extends SensorDataGroup {
     }
 
     @Override
-    public int[] getMemberIds() {
+    public long[] getMemberIds() {
         return mSensorIdToSourceMap.keySet().stream()
-                .mapToInt(Integer::intValue)
+                .mapToLong(Long::longValue)
                 .toArray();
     }
 
     @Override
-    public int[] getSupportedIds() {
+    public long[] getSupportedIds() {
         List<Sensor> deviceSensors = mSensorManager.getSensorList(Sensor.TYPE_ALL);
         return deviceSensors.stream()
-                .mapToInt(Sensor::getType)
+                .mapToLong(Sensor::getType)
                 .toArray();
     }
 
@@ -71,7 +71,7 @@ public class SensorManagerDataGroup extends SensorDataGroup {
     }
 
     @Override
-    public String getSensorName(int id) {
-        return mSensorManager.getDefaultSensor(id).getName();
+    public String getSensorName(long id) {
+        return mSensorManager.getDefaultSensor((int) id).getName();
     }
 }

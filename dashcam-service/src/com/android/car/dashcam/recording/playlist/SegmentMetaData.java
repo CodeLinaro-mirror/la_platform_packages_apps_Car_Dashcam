@@ -20,6 +20,8 @@ import android.location.Location;
 import android.os.Parcel;
 import android.os.Parcelable;
 
+import java.util.Objects;
+
 /** Meta data for a HLS segment */
 public class SegmentMetaData implements Parcelable {
 
@@ -86,5 +88,18 @@ public class SegmentMetaData implements Parcelable {
     @Override
     public int describeContents() {
         return 0;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        SegmentMetaData that = (SegmentMetaData) o;
+        return Objects.equals(getSegmentFile(), that.getSegmentFile());
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(getSegmentFile());
     }
 }

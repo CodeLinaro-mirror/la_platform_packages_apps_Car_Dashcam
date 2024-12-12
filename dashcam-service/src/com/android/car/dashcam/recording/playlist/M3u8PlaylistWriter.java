@@ -90,7 +90,6 @@ public class M3u8PlaylistWriter {
             String thumbnail = (recording.getThumbnailUri() != null)
                     ? recording.getThumbnailUri() : "";
             String resolution = recording.getResolution();
-            String startTime = ZonedDateTime.now(ZoneId.systemDefault()).format(FORMATTER);
 
             Element header = new Header(null);
             mM3u8PlayList.addAndWriteElement(header, mWriter);
@@ -115,6 +114,9 @@ public class M3u8PlaylistWriter {
             Element streamInfo = new StreamInfo(streamInfMap);
             mM3u8PlayList.addAndWriteElement(streamInfo, mWriter);
 
+
+            String startTime =
+                    timeStampMsToFormattedString(recording.getStartTimestampMs());
             LinkedHashMap<String, String> programDateMap = new LinkedHashMap<>();
             programDateMap.put(ProgramDateTime.KEY_REQUIRED_DATE_TIME, startTime);
             Element programDateTime = new ProgramDateTime(programDateMap);
@@ -160,7 +162,7 @@ public class M3u8PlaylistWriter {
         LinkedHashMap<String, String> playListMap = new LinkedHashMap<>();
         playListMap.put(MetaData.KEY_REQUIRED_META_DATA_NAME, playlistMetaDataElement.mEventName);
         playListMap.put(MetaData.KEY_REQUIRED_TIME_STAMP,
-                String.valueOf(playlistMetaDataElement.mEventTimestampMs));
+                timeStampMsToFormattedString(playlistMetaDataElement.mEventTimestampMs));
         Element metaData = new MetaData(playListMap);
         mM3u8PlayList.addAndWriteElement(metaData, mWriter);
     }
@@ -172,8 +174,6 @@ public class M3u8PlaylistWriter {
      * @param recording Metadata for the file.
      */
     public void addSegment(File file, Recording recording) throws IOException {
-        Log.d(TAG, "addSegment: Attempting to write this metadata: " + recording);
-
         long duration = recording.getSegmentLengthMs();
 
         // This is when the recording segment was created. We can use this to make a timeline.
@@ -183,10 +183,11 @@ public class M3u8PlaylistWriter {
         try {
             attr = Files.readAttributes(filePath, BasicFileAttributes.class);
             FileTime creationTime = attr.creationTime();
-            startTime = timeStampToFormattedString(creationTime.to(TimeUnit.MILLISECONDS));
+            startTime = timeStampMsToFormattedString(creationTime.to(TimeUnit.MILLISECONDS));
         } catch (IOException e) {
             Log.w(TAG, "Failed getting file creation timestamp", e);
-            startTime = timeStampToFormattedString(System.currentTimeMillis());
+            startTime = timeStampMsToFormattedString(ZonedDateTime.now(
+                    ZoneId.systemDefault()).toInstant().toEpochMilli());
         }
 
         LinkedHashMap<String, String> map = new LinkedHashMap<>();
@@ -229,6 +230,17 @@ public class M3u8PlaylistWriter {
         mM3u8PlayList.addAndWriteElement(durationType, mWriter);
     }
 
+    /** Set the end time of the playlist */
+    public void setEndTime(long endTimestampMs) throws IOException {
+        String endTime =
+                timeStampMsToFormattedString(endTimestampMs);
+        LinkedHashMap<String, String> endMap = new LinkedHashMap<>();
+        endMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-ENDTIME");
+        endMap.put(Custom.KEY_ELEMENT_VALUE, endTime);
+        Element endType = new Custom(endMap);
+        mM3u8PlayList.addAndWriteElement(endType, mWriter);
+    }
+
     /** Close and flush writer */
     public void close() {
         try {
@@ -239,8 +251,9 @@ public class M3u8PlaylistWriter {
         mWriter.close();
     }
 
-    private String timeStampToFormattedString(long msTimeStamp) {
-        return Instant.ofEpochMilli(msTimeStamp).atZone(TimeZone.getDefault().toZoneId()).format(
-                FORMATTER);
+    private String timeStampMsToFormattedString(long timeStampMs) {
+        return Instant.ofEpochMilli(timeStampMs)
+                .atZone(TimeZone.getDefault().toZoneId())
+                .format(FORMATTER);
     }
 }

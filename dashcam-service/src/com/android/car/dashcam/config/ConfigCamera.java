@@ -19,23 +19,23 @@ package com.android.car.dashcam.config;
 /** Preroll camera definition */
 public class ConfigCamera {
 
-    private CameraType mCameraType;
+    private Long mCameraId;
     private long mPrerollLengthMs;
 
     public ConfigCamera() {
     }
 
-    public ConfigCamera(CameraType mCameraType, long prerollLengthMs) {
-        this.mCameraType = mCameraType;
+    public ConfigCamera(Long mCameraType, long prerollLengthMs) {
+        this.mCameraId = mCameraType;
         this.mPrerollLengthMs = prerollLengthMs;
     }
 
-    public CameraType getCameraType() {
-        return mCameraType;
+    public Long getCameraId() {
+        return mCameraId;
     }
 
-    public void setCameraType(CameraType cameraType) {
-        this.mCameraType = cameraType;
+    public void setCameraId(Long cameraId) {
+        this.mCameraId = cameraId;
     }
 
     public long getPrerollLengthMs() {

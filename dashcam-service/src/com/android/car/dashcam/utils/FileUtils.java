@@ -32,7 +32,7 @@ import java.util.Locale;
 /** File utils */
 public class FileUtils {
 
-    private static final String TAG = "dash-FileUtils";
+    private static final String TAG = FileUtils.class.getSimpleName();
 
     /**
      * Gets or creates a file descriptor for a new file in the specified directory.

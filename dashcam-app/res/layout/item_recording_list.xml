@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:layout_marginTop="@dimen/recording_list_item_margin_top"
+    android:layout_marginBottom="@dimen/recording_list_item_margin_bottom"
+    android:padding="10dp"
+    android:gravity="center_vertical"
+    android:foreground="?attr/selectableItemBackground">
+
+    <CheckBox
+        android:id="@+id/recording_checkbox"
+        android:layout_width="@dimen/recording_list_item_check_size"
+        android:layout_height="@dimen/recording_list_item_check_size"
+        android:layout_gravity="center_vertical"
+        android:layout_marginEnd="@dimen/recording_list_item_check_margin_end"
+        android:background="@drawable/checkbox_selector"
+        android:foreground="?attr/selectableItemBackground"
+        android:visibility="gone" />
+
+    <androidx.cardview.widget.CardView
+        android:layout_width="@dimen/recording_list_item_thumbnail_width"
+        android:layout_height="@dimen/recording_list_item_thumbnail_height"
+        android:layout_marginEnd="@dimen/recording_list_item_thumbnail_margin_end"
+        app:cardCornerRadius="@dimen/radius_square">
+
+        <ImageView
+            android:id="@+id/recording_thumbnail"
+            android:layout_width="@dimen/recording_list_item_thumbnail_width"
+            android:layout_height="@dimen/recording_list_item_thumbnail_height"
+            android:layout_marginEnd="@dimen/recording_list_item_thumbnail_margin_end"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_video_camera_strike"/>
+
+    </androidx.cardview.widget.CardView>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/recording_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/RecordingItemTitleStyle" />
+
+        <TextView
+            android:id="@+id/recording_date_time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/RecordingItemDetailsStyle" />
+
+        <TextView
+            android:id="@+id/recording_duration"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/RecordingItemDetailsStyle" />
+    </LinearLayout>
+
+    <ImageView
+        android:layout_width="@dimen/forward_arrow_width"
+        android:layout_height="@dimen/forward_arrow_height"
+        android:layout_gravity="end|center_vertical"
+        android:src="@drawable/ic_forward_arrow" />
+
+</LinearLayout>

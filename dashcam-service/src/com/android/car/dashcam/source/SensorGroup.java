@@ -25,13 +25,13 @@ public interface SensorGroup {
      * @param sensorId - ID of sensor
      * @return Sensor if group has it, null if not in group
      */
-    SensorSource getOrCreate(int sensorId);
+    SensorSource getOrCreate(long sensorId);
 
     /**
      * Returns a list of built sensors
      * Does not return a list of all supported Ids, only which Id have been created in getOrCreate.
      */
-    int[] getMemberIds();
+    long[] getMemberIds();
 
     /**
      * Returns a list of supported sensor IDs, does not indicate if the sensor has been built in
@@ -39,11 +39,11 @@ public interface SensorGroup {
      *
      * @return array of supported Ids
      */
-    int[] getSupportedIds();
+    long[] getSupportedIds();
 
     /** Returns the name of the group, e.g. SensorManager, EVS */
     String getSensorGroupName();
 
     /** Returns the name of the sensor */
-    String getSensorName(int id);
+    String getSensorName(long id);
 }

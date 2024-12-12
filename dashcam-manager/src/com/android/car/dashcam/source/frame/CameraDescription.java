@@ -19,15 +19,18 @@ package com.android.car.dashcam.source.frame;
 import android.os.Parcel;
 import android.os.Parcelable;
 
+import androidx.annotation.NonNull;
+
+import java.util.Arrays;
 import java.util.Objects;
 
 public class CameraDescription implements Parcelable {
     private final String mName;
     private final String mSource;
-    private final int mSensorId;
+    private final long mSensorId;
     private final int[] mResolution;
 
-    public CameraDescription(String name, String source, int sensorId, int[] resolution) {
+    public CameraDescription(String name, String source, long sensorId, int[] resolution) {
         mName = name;
         mSource = source;
         mSensorId = sensorId;
@@ -37,7 +40,7 @@ public class CameraDescription implements Parcelable {
     protected CameraDescription(Parcel in) {
         mName = in.readString();
         mSource = in.readString();
-        mSensorId = in.readInt();
+        mSensorId = in.readLong();
         mResolution = in.createIntArray();
     }
 
@@ -45,7 +48,7 @@ public class CameraDescription implements Parcelable {
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeString(mName);
         dest.writeString(mSource);
-        dest.writeInt(mSensorId);
+        dest.writeLong(mSensorId);
         dest.writeIntArray(mResolution);
     }
 
@@ -74,7 +77,7 @@ public class CameraDescription implements Parcelable {
         return mSource;
     }
 
-    public int getSensorId() {
+    public long getSensorId() {
         return mSensorId;
     }
 
@@ -94,5 +97,13 @@ public class CameraDescription implements Parcelable {
     @Override
     public int hashCode() {
         return Objects.hash(getName(), getSensorId());
+    }
+
+    @NonNull
+    @Override
+    public String toString() {
+        return "CameraDescription{" + "mName='" + mName + '\'' + ", mSource='" + mSource + '\''
+                + ", mSensorId=" + mSensorId + ", mResolution=" + Arrays.toString(mResolution)
+                + '}';
     }
 }

@@ -17,81 +17,93 @@
     <string name="dashcam_label">Dashcam</string>
     <string name="service_notification_title">Dashcam</string>
     <string name="app_name">Dashcam</string>
+    <string name="welcome_to_dash_cam">Welcome to Dash Cam</string>
 
     <!-- Toolbar strings -->
-    <string name="toolbar_title">Dashcam</string>
-    <string name="tab_label_live">Live</string>
-    <string name="tab_label_snapshot">Snapshot</string>
-    <string name="tab_label_recordings">Recordings</string>
-    <string name="tab_label_settings">Settings</string>
+    <string name="nav_label_live">Live</string>
+    <string name="nav_label_snapshot">Snapshot</string>
+    <string name="nav_label_clips">Clips</string>
+    <string name="nav_label_settings">Settings</string>
+
+    <string name="dialog_cancel_button">Cancel</string>
+    <string name="dialog_confirm_button">Confirm</string>
 
     <!-- recording state strings -->
-    <string name="dialog_state_recording_title">Recording status</string>
+    <string name="button_record_description">Record Button</string>
 
     <string name="button_state_recording_init">Initializing</string>
     <string name="button_state_recording_unavailable">Unavailable</string>
     <string name="button_state_recording_accessed">Accessed</string>
-    <string name="button_state_recording_ready">Ready</string>
-    <string name="button_state_recording_recording">Recording</string>
+    <string name="button_state_recording_ready">Record</string>
+    <string name="button_state_recording_recording">Stop</string>
     <string name="button_state_recording_finished">Finished</string>
     <string name="button_state_recording_error">Error</string>
     <string name="button_state_recording_deleted">Deleted</string>
 
-    <string name="state_recording_init">Initializing</string>
-    <string name="state_recording_unavailable">"Unavailable - No external storage"</string>
-    <string name="state_recording_accessed">Stream is being accessed</string>
-    <string name="state_recording_ready">Ready to record</string>
-    <string name="state_recording_recording">Recording %1$s on camera %2$s in progress.
-        SessionId: %3$d GroupId: %4$d</string>
-    <string name="state_recording_finished">Recording camera %1$s is finished. SessionId: %2$d
-        GroupId %3$d</string>
-    <string name="state_recording_error">Recording Error</string>
-    <string name="state_recording_deleted">Recording Delete</string>
+    <string name="label_state_recording_init">Initializing</string>
+    <string name="label_state_recording_unavailable">"Unavailable"</string>
+    <string name="label_state_recording_accessed">Stream is being accessed</string>
+    <string name="label_state_recording_ready">Ready to record</string>
+    <string name="label_state_recording_recording">Recording %1$s event</string>
+    <string name="label_state_recording_finished">Recording complete</string>
+    <string name="label_state_recording_error">Recording Error</string>
+    <string name="label_state_recording_deleted">Recording Delete</string>
+
 
     <!-- recordings list strings -->
-    <string name="dialog_recordings_list_title">Recordings</string>
-    <string name="dialog_recordings_list_no_found">No recordings found.</string>
-    <string name="dialog_recordings_list_file_name">Camera: %1$s Time: %2$s</string>
+    <string name="recording_heading">History</string>
+    <string name="dialog_delete_recordings_confirmation">Delete %1$d selected recordings?</string>
+    <string name="dialog_delete_recordings_title">Confirm delete</string>
 
-    <!-- Settings Strings -->
-    <string name="label_settings_select_camera">Select camera</string>
-    <string name="button_settings_delete_recording">Delete recording</string>
-    <string name="button_settings_delete_all">Delete all recordings</string>
+    <string name="dialog_share_recordings_title">Do you want to export?</string>
+    <string name="dialog_share_recordings_confirmation">Confirm that you want to export this footage.</string>
 
-    <!-- recording playback strings -->
-    <string name="toast_recording_playback_no_recording">Recording not available</string>
-    <string name="toast_recording_playback_no_camera">No recording for this camera</string>
-    <string name="list_recording_playback_title_w_camera">%1$s %2$s %3$s %4$s</string>
-    <string name="list_recording_playback_title_wo_camera">%1$s %2$s %3$s</string>
-    <string name="list_recording_playback_title_unknown">Unknown</string>
-    <string name="list_recording_playback_title_no_loc">Unknown Location</string>
+    <string name="toast_recordings_deleted">Recordings deleted</string>
+    <string name="toast_no_recordings_selected">No recordings selected</string>
+    <string name="toast_delete_all_no_found">No recordings found</string>
 
-    <!-- Delete all strings -->
-    <string name="toast_delete_all_no_found">No recordings found.</string>
-    <string name="dialog_delete_all_title">Confirm Delete</string>
-    <string name="dialog_delete_all_desc">Are you sure you want to delete all
-        recordings?</string>
-    <string name="dialog_delete_all_confirm_button">Confirm Delete</string>
-    <string name="dialog_delete_all_cancel_button">Cancel Delete</string>
+    <string name="button_recording_select_button_label">Select</string>
+    <string name="button_recording_select_all_button_label">Select all</string>
+    <string name="button_recording_delete_button_label">Delete</string>
+    <string name="button_recording_cancel_button_label">Cancel</string>
+    <string name="button_recording_delete_all_button_label">Delete all</string>
+    <string name="button_recording_export_label">Export</string>
+    <string name="play_pause_button_description">Play Pause</string>
 
-    <!-- snapshot string -->
-    <string name="button_snapshot_start">Start</string>
-    <string name="button_snapshot_stop">Stop</string>
-    <string name="label_snapshot_one_shot">One-shot</string>
-    <string name="label_snapshot_seconds_single">%1$d second</string>
-    <string name="label_snapshot_seconds_plural">%1$d seconds</string>
-    <string name="label_snapshot_select_camera">Select camera</string>
-    <string name="label_snapshot_select_interval">Select interval</string>
+    <string name="recording_item_title_format">%1$s</string>
+    <string name="recording_item_date_time_format">%1$s at %2$s</string>
+    <string name="recording_item_duration_format">%1$s</string>
 
-    <!-- Preview strings -->
-    <string name="toast_camera_picker_no_cameras">No camera available.</string>
-    <string name="dialog_camera_picker_title">Select camera</string>
+    <string name="playback_unknown_trigger">Unknown</string>
+    <string name="playback_title_unknown">Unknown recording</string>
+    <string name="playback_title">%1$s %2$s at %3$s</string>
+    <string name="snackbar_trigger_string">%1$s %2$s at %3$s</string>
 
-    <!-- playback string -->
-    <string name="dialog_label_playback_total_segments">Total segments: %d</string>
-    <string name="dialog_label_playback_current_segment">Current segment: %d</string>
-    <string name="dialog_label_playback_start_time">Start time: %s</string>
-    <string name="dialog_label_playback_current_time">Current time: %s</string>
-    <string name="dialog_label_playback_total_time">Total time: %s</string>
+    <!-- Settings -->
+    <string name="settings_heading">Dashcam Settings</string>
+    <string name="settings_switch_automatic_detection_label">Automatic detection</string>
+    <string name="settings_switch_automatic_detection_desc">Allow your vehicle to start recording when an incident takes place</string>
+    <string name="settings_active_cameras_label">Active Cameras</string>
+    <string name="settings_manage_footage_label">Manage footage</string>
+    <string name="settings_manage_footage_desc">Record to your personal storage device. Recordings are captured and saved to your Clips.</string>
+    <string name="settings_storage_space">%1$s used out of %2$s</string>
+    <string name="settings_storage_last_used">Last used %1$s</string>
+    <string name="settings_storage_eject">Eject device</string>
+    <string name="eject_dialog_title">Eject storage device?</string>
+    <string name="eject_dialog_message">"Confirm that you want to eject storage device %1$s."</string>
+    <string name="eject_dialog_success">Eject storage successful!</string>
+    <string name="eject_dialog_fail">Eject storage device failed!</string>
+    <string name="share_dashcam_recording">Share Dashcam Recording</string>
+
+    <!-- Welcome Screen -->
+    <string name="welcome_header">Welcome to Dashcam</string>
+    <string name="welcome_body">First start, press start</string>
+    <string name="welcome_button">Start</string>
+    <string name="error_header_generic">DashCam Error</string>
+    <string name="error_body_generic">"We have encountered an unrecoverable error, please restart Dashcam."</string>
+    <string name="error_button_generic">Restart</string>
+    <string name="error_header_storage">Welcome to Dashcam</string>
+    <string name="error_body_storage">To set up, you need to connect a removable external storage device.</string>
+    <string name="error_button_storage">Set up now</string>
 </resources>
 

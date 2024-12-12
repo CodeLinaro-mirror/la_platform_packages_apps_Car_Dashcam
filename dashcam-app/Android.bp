@@ -25,9 +25,11 @@ static_libs = [
     "androidx-constraintlayout_constraintlayout-solver",
     "androidx-constraintlayout_constraintlayout",
     "androidx-constraintlayout_constraintlayout",
+    "androidx.cardview_cardview",
     "com.google.android.material_material",
-    "car-ui-lib",
+    "hilt_android",
     "DashcamManager-lib",
+//    "car-ui-lib",
 ]
 
 android_app {
@@ -61,10 +63,6 @@ android_app {
     dex_preopt: {
         enabled: false,
     },
-
-    jni_libs: [
-        "libdashcammanager",
-    ],
 
     use_embedded_native_libs: true,
 }

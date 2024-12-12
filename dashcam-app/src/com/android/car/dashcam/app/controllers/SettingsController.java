@@ -16,364 +16,172 @@
 
 package com.android.car.dashcam.app.controllers;
 
-import static com.android.car.dashcam.recording.RecordingState.STATE_ACCESSED;
-import static com.android.car.dashcam.recording.RecordingState.STATE_DELETE;
-import static com.android.car.dashcam.recording.RecordingState.STATE_ERROR;
-import static com.android.car.dashcam.recording.RecordingState.STATE_FINISHED;
-import static com.android.car.dashcam.recording.RecordingState.STATE_READY;
-import static com.android.car.dashcam.recording.RecordingState.STATE_RECORDING;
-import static com.android.car.dashcam.recording.RecordingState.STATE_UNAVAILABLE;
-
-import android.app.AlertDialog;
-import android.app.Dialog;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Color;
-import android.text.TextUtils;
+import android.content.Intent;
+import android.os.storage.StorageVolume;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowManager;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.ImageView;
-import android.widget.ListView;
-import android.widget.Spinner;
-import android.widget.SpinnerAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.annotation.StringRes;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.SwitchCompat;
+import androidx.core.content.res.ResourcesCompat;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.dashcam.app.R;
-import com.android.car.dashcam.app.adapters.CameraSpinnerAdapter;
-import com.android.car.dashcam.app.adapters.TriggerAdapter;
-import com.android.car.dashcam.app.utils.PlaylistUtils;
+import com.android.car.dashcam.app.adapters.CameraListAdapter;
+import com.android.car.dashcam.app.adapters.StorageListAdapter;
+import com.android.car.dashcam.app.storage.Storage;
 import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
-import com.android.car.dashcam.recording.Recording;
-import com.android.car.dashcam.recording.RecordingState;
-import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.source.frame.CameraDescription;
 
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Consumer;
-import java.util.stream.Collectors;
+import com.google.android.material.button.MaterialButton;
 
-/** Controller for settings UI */
-public class SettingsController extends Controller {
+import java.util.ArrayList;
+import java.util.List;
+
+public class SettingsController extends Controller implements
+        CameraListAdapter.OnCameraToggleListener {
 
     private static final String TAG = SettingsController.class.getSimpleName();
-    Map<CameraDescription, Button> mCameraToButtonMap = new HashMap<>();
-    private Spinner mCameraPicker;
-    private SpinnerAdapter mCameraSpinnerAdapter;
+    private final HeaderController mHeaderController;
+    private final NavController mNavController;
+    private final CameraListAdapter mCameraListAdapter;
+    private final StorageListAdapter mStorageListAdapter;
+    private final SwitchCompat mAutomaticDetectionSwitch;
 
-    public SettingsController(View view, DashcamViewModel mDashcamViewModel) {
-        super(view, view.findViewById(R.id.settings_view), mDashcamViewModel);
-        Context context = view.getContext();
+    public SettingsController(ViewGroup container, HeaderController headerController,
+            NavController navController, DashcamViewModel dashcamViewModel,
+            LifecycleOwner lifecycleOwner) {
+        super(container,
+                LayoutInflater.from(container.getContext())
+                        .inflate(R.layout.content_settings, container, false),
+                dashcamViewModel, lifecycleOwner);
 
-        view.findViewById(R.id.delete_recordings_button).setOnClickListener(
-                v -> showRecordingsListDialog(recording -> {
-                    mDashcamViewModel.deleteRecording(recording, null);
-                    mDashcamViewModel.fetchRecordings();
-                }));
+        mHeaderController = headerController;
+        mNavController = navController;
+        RecyclerView cameraListRecyclerView = container.findViewById(R.id.camera_list);
+        RecyclerView storageListRecyclerView = container.findViewById(R.id.storage_list);
+        mAutomaticDetectionSwitch = container.findViewById(R.id.automatic_detection_switch);
+        container.findViewById(R.id.automatic_detection_container).setOnClickListener(
+                (v) -> mAutomaticDetectionSwitch.toggle());
 
-        view.findViewById(R.id.delete_all_button).setOnClickListener(v -> {
-            mDashcamViewModel.fetchRecordings();
-            List<Recording> recordings = mDashcamViewModel.getRecordings().getValue();
-            if (recordings == null || recordings.isEmpty()) {
-                Toast.makeText(context, R.string.toast_delete_all_no_found,
-                        Toast.LENGTH_SHORT).show();
-                Log.w(TAG, "No recordings found.");
-                return;
-            }
+        mCameraListAdapter = new CameraListAdapter(new ArrayList<>(), this);
+        mStorageListAdapter = new StorageListAdapter(new ArrayList<>(),
+                (volume) -> requestEject(container.getContext(), volume.getStorageVolume()));
 
-            AlertDialog.Builder builder = new AlertDialog.Builder(context);
-            builder.setTitle(R.string.dialog_delete_all_title);
-            builder.setMessage(R.string.dialog_delete_all_desc);
-            builder.setPositiveButton(R.string.dialog_delete_all_confirm_button,
-                    (dialog, which) -> {
-                        for (Recording recordingMetaData :
-                                mDashcamViewModel.getRecordings().getValue()) {
-                            mDashcamViewModel.deleteRecording(recordingMetaData, null);
-                        }
-                    });
-            builder.setNegativeButton(R.string.dialog_delete_all_cancel_button, (dialog, which) -> {
-            });
-            AlertDialog dialog = builder.create();
-            dialog.show();
-        });
+        cameraListRecyclerView.setAdapter(mCameraListAdapter);
+        storageListRecyclerView.setAdapter(mStorageListAdapter);
     }
 
     @Override
     public void setVisibility(int visibility) {
-        mContent.setVisibility(visibility);
+        mContainer.setVisibility(visibility);
+        // Update trigger module state since we don't have a listener
+        if (visibility == View.VISIBLE) {
+            boolean isEnabled = mDashcamViewModel.isTriggerModuleEnabled();
+            mAutomaticDetectionSwitch.setChecked(isEnabled);
+            setupHeader();
+        }
+    }
+
+    private void setupHeader() {
+        mHeaderController.setHeaderContent(R.layout.header_settings_mode);
+        mHeaderController.setStartHeaderNavIconAndText(
+                ResourcesCompat.getDrawable(mContainer.getResources(), R.drawable.ic_back_arrow,
+                        null), null);
+        mHeaderController.setStartHeaderNavButtonCallback(mNavController::setPreviousNavState);
+        mHeaderController.setEndHeaderNavIconAndText(null, null);
     }
 
     @Override
     public void setup() {
-        ViewGroup container = mContent.findViewById(R.id.recording_status_buttons_container);
+        mAutomaticDetectionSwitch.setOnCheckedChangeListener(
+                (view, isChecked) -> mDashcamViewModel.setTriggerModuleEnabled(isChecked));
+
+        // Fetch and update the list of cameras
         List<CameraDescription> cameras = mDashcamViewModel.getCameras();
+        mCameraListAdapter.setCameras(cameras);
 
-        // Camera status buttons
+        // Update the enabled cameras in the adapter
+        List<CameraDescription> enabledCameras = new ArrayList<>();
         for (CameraDescription camera : cameras) {
-            container.removeAllViews();
-            View statusButton = LayoutInflater.from(container.getContext()).inflate(
-                    R.layout.camera_button, container, false);
-            String cameraName = camera.getName();
-            ((TextView) statusButton.findViewById(R.id.camera_status_label)).setText(cameraName);
-            ((Button) statusButton.findViewById(R.id.camera_status_button)).setText(cameraName);
-            statusButton.findViewById(R.id.camera_status_button).setOnClickListener(
-                    v -> showRecordingStatusDialog(camera));
-            container.addView(statusButton);
-            mCameraToButtonMap.put(camera, statusButton.findViewById(R.id.camera_status_button));
-        }
-        mDashcamViewModel.getRecordingState().observeForever(this::updateRecordingStatusButton);
-
-        // Camera picker
-        List<String> cameraNames = cameras.stream().map(CameraDescription::getName).collect(
-                Collectors.toCollection(ArrayList::new));
-
-        mCameraPicker = mContent.findViewById(R.id.camera_picker);
-        mCameraSpinnerAdapter = new CameraSpinnerAdapter(mContent.getContext(), cameraNames);
-        mCameraPicker.setAdapter(mCameraSpinnerAdapter);
-        mCameraPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                mDashcamViewModel.setCurrentCamera(cameras.get(position));
+            if (mDashcamViewModel.isCameraEnabled(camera)) {
+                enabledCameras.add(camera);
             }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-            }
-        });
-
-        // Triggers
-        List<TriggerDesc> triggers = mDashcamViewModel.getTriggers();
-        if (triggers != null) {
-            ListView triggerListView = mContent.findViewById(R.id.trigger_list);
-            TriggerAdapter triggerAdapter = new TriggerAdapter(mContent.getContext(), triggers);
-            triggerListView.setAdapter(triggerAdapter);
         }
+        mCameraListAdapter.setEnabledCameras(enabledCameras);
+
+        // listen to changes on global settings to update UI.
+        mDashcamViewModel.observeCameraSettings().observe(mLifecycleOwner,
+                cameraSettings -> cameraSettings.forEach(
+                        (cameraSetting) -> mCameraListAdapter.updateCameraEnabledState(
+                                cameraSetting.first, cameraSetting.second)));
+
+
+        // Fetch and update the list of storage devices
+        List<Storage> storageDevices = mDashcamViewModel.fetchStorageDevices();
+        mStorageListAdapter.setStorageDevices(storageDevices);
+
+        mDashcamViewModel.observeStorageDevices().observe(mLifecycleOwner,
+                mStorageListAdapter::setStorageDevices);
     }
 
     @Override
     public void cleanup() {
-        // Nothing to clean up;
     }
 
-    private void updateRecordingStatusButton(RecordingState state) {
-        if (state == null) return;
-
-        CameraDescription camera = mDashcamViewModel.getCamera(state.getCameraId());
-
-        Button mRecordingStatusButton = mCameraToButtonMap.get(camera);
-
-        if (mRecordingStatusButton != null) {
-            String message = mContainer.getContext().getString(getRecordingButtonMessage(state));
-            mRecordingStatusButton.setText(message);
-
-            switch (state.getState()) {
-                case STATE_READY:
-                    mRecordingStatusButton.setBackgroundColor(Color.GREEN);
-                    break;
-                case STATE_RECORDING:
-                    mRecordingStatusButton.setBackgroundColor(Color.BLUE);
-                    break;
-                case STATE_UNAVAILABLE:
-                    mRecordingStatusButton.setBackgroundColor(Color.RED);
-                    break;
-                default:
-                    mRecordingStatusButton.setBackgroundColor(Color.GRAY);
-            }
-        }
+    @Override
+    public void onCameraToggled(CameraDescription camera, boolean isEnabled) {
+        mDashcamViewModel.toggleCameraEnabled(camera, isEnabled);
     }
 
-    private @StringRes int getRecordingButtonMessage(RecordingState state) {
-        if (state == null) {
-            return R.string.button_state_recording_init;
-        }
-
-        return switch (state.getState()) {
-            case STATE_UNAVAILABLE -> R.string.button_state_recording_unavailable;
-            case STATE_ACCESSED -> R.string.button_state_recording_accessed;
-            case STATE_READY -> R.string.button_state_recording_ready;
-            case STATE_RECORDING -> R.string.button_state_recording_recording;
-            case STATE_FINISHED -> R.string.button_state_recording_finished;
-            case STATE_ERROR -> R.string.button_state_recording_error;
-            case STATE_DELETE -> R.string.button_state_recording_deleted;
-            default -> R.string.button_state_recording_init;
-        };
-    }
-
-    private String getRecordingStatusMessage(RecordingState state, CameraDescription camera) {
-        Context context = mContainer.getContext();
-
-        if (state == null) return context.getString(R.string.state_recording_init);
-
-        return switch (state.getState()) {
-            case STATE_UNAVAILABLE -> context.getString(R.string.state_recording_unavailable);
-            case STATE_ACCESSED -> context.getString(R.string.state_recording_accessed);
-            case STATE_READY -> context.getString(R.string.state_recording_ready);
-            case STATE_RECORDING -> {
-                String trigger =
-                        state.getTrigger() == null ? "Manual" : state.getTrigger().getDescription();
-                yield context.getString(R.string.state_recording_recording,
-                        trigger, camera.getName(), state.getSessionId(), state.getGroupId());
-            }
-            case STATE_FINISHED -> context.getString(R.string.state_recording_finished,
-                    camera.getName(),
-                    state.getSessionId(), state.getGroupId());
-            case STATE_DELETE -> context.getString(R.string.state_recording_deleted);
-            case STATE_ERROR -> context.getString(R.string.state_recording_error);
-            default -> "";
-        };
-    }
-
-    private void showRecordingStatusDialog(CameraDescription camera) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext());
-        builder.setTitle(R.string.dialog_state_recording_title);
-
-        // Get the current recording state from your ViewModel
-        RecordingState state = mDashcamViewModel.getRecordingStateForCamera(camera.getSensorId());
-
-        // Set the message based on the state
-        String message = getRecordingStatusMessage(state, camera);
-        builder.setMessage(message);
-
-        builder.setPositiveButton(android.R.string.ok, null); // Add an OK button
-        AlertDialog dialog = builder.create();
-
-        // Observe changes in the recording state to update the dialog
-        mDashcamViewModel.getRecordingState().observeForever(newState -> {
-            if (dialog.isShowing() && newState.getCameraId() == camera.getSensorId()) {
-                String newMessage = getRecordingStatusMessage(newState, camera);
-                dialog.setMessage(newMessage);
-            }
-        });
-
-        dialog.show();
-    }
-
-    private void showRecordingsListDialog(Consumer<Recording> recordingSelecteCallback) {
-        List<Recording> recordings = mDashcamViewModel.getRecordings().getValue();
-
-        if (recordings == null || recordings.isEmpty()) {
-            Toast.makeText(mContainer.getContext(), R.string.dialog_recordings_list_no_found,
-                    Toast.LENGTH_SHORT).show();
-            Log.w(TAG, "No recordings found.");
+    private void requestEject(Context context, StorageVolume volume) {
+        if (volume == null) {
+            Log.e(TAG, "StorageVolume is null");
             return;
         }
 
-        // Group recordings by session ID
-        Map<Long, List<Recording>> groupedRecordings = recordings.stream().collect(
-                Collectors.groupingBy(Recording::getSessionId));
+        View dialogView =
+                LayoutInflater.from(context)
+                        .inflate(R.layout.dialog_layout, null);
 
-        // Create a list of unique recordings (one per session)
-        List<Recording> uniqueRecordings = new ArrayList<>(groupedRecordings.values().stream()
-                .map(group -> group.get(0)) // Take the first recording from each group
-                .collect(Collectors.toList()));
+        TextView titleTextView = dialogView.findViewById(R.id.dialog_title);
+        TextView messageTextView = dialogView.findViewById(R.id.dialog_message);
+        MaterialButton positiveButton = dialogView.findViewById(R.id.button_positive);
+        MaterialButton negativeButton = dialogView.findViewById(R.id.button_negative);
 
-        uniqueRecordings.sort(Comparator.comparing(
-                recording -> PlaylistUtils.extractTimestamp(recording.getM3u8File())));
+        titleTextView.setText(R.string.eject_dialog_title);
+        messageTextView.setText(context.getString(
+                R.string.eject_dialog_message, volume.getDescription(context)));
 
-        // Create a custom ArrayAdapter for the list items
-        ArrayAdapter<Recording> adapter = new ArrayAdapter<>(mContainer.getContext(), 0,
-                uniqueRecordings) {
-            @Override
-            public View getView(int position, View convertView, ViewGroup parent) {
-                Recording recording = getItem(position);
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, 0);
+        builder.setView(dialogView);
 
-                // Inflate a custom layout for each list item
-                if (convertView == null) {
-                    convertView = LayoutInflater.from(mContent.getContext()).inflate(
-                            R.layout.recording_list_item, parent, false);
-                }
+        AlertDialog dialog = builder.create();
 
-                // Set the recording information and thumbnail
-                TextView fileNameTextView = convertView.findViewById(R.id.file_name_text_view);
-                TextView triggerTextView = convertView.findViewById(R.id.trigger_text_view);
-                ImageView thumbnailImageView = convertView.findViewById(R.id.thumbnail_image_view);
-
-                String camera = PlaylistUtils.extractCamera(recording.getM3u8File());
-                String time = PlaylistUtils.extractTimestamp(recording.getM3u8File()).toString();
-                fileNameTextView.setText(this.getContext().getString(
-                        R.string.dialog_recordings_list_file_name, camera, time));
-
-                if (mDashcamViewModel.getRecordingsMetadata(recording) == null) {
-                    Log.e(TAG, "Failed to read and parse segments in m3u8: "
-                            + recording.getM3u8File());
-                    return convertView;
-                }
-
-                List<TriggerDesc> triggers = mDashcamViewModel.getTriggers();
-
-                // Use groupedRecordings to get all segments for the session
-                Set<String> uniqueTriggerDescriptions = groupedRecordings.get(
-                        recording.getSessionId()).stream()
-                        .flatMap(r -> mDashcamViewModel.getRecordingsMetadata().get(r)
-                                .getPlaylistMetaDataElements().stream()
-                                .map(element -> triggers.stream()
-                                        .filter(trigger -> trigger.getTriggerName().equals(
-                                                element.getEventName()))
-                                        .map(TriggerDesc::getDescription)
-                                        .findFirst()
-                                        .orElse(element.getEventName())))
-                        .collect(Collectors.toSet());
-
-                String formattedTriggers = String.join(", ", uniqueTriggerDescriptions);
-                triggerTextView.setText(formattedTriggers);
-
-                // Set the thumbnail
-                if (recording.getThumbnailUri() != null && !TextUtils.isEmpty(
-                        recording.getThumbnailUri())) {
-                    try (FileInputStream fis = new FileInputStream(recording.getThumbnailUri())) {
-                        Bitmap bitmap = BitmapFactory.decodeStream(fis);
-                        if (bitmap != null) {
-                            int thumbnailSize = 64;
-                            bitmap = Bitmap.createScaledBitmap(bitmap, thumbnailSize, thumbnailSize,
-                                    false);
-                            thumbnailImageView.setImageBitmap(bitmap);
-                        } else {
-                            thumbnailImageView.setImageResource(R.drawable.ic_camera);
-                        }
-
-                    } catch (IOException e) {
-                        Log.e(TAG, "Error loading thumbnail", e);
-                        thumbnailImageView.setImageResource(R.drawable.ic_camera); // Fallback
-                    }
-                } else {
-                    // If no thumbnail is available, set a default image or placeholder
-                    thumbnailImageView.setImageResource(R.drawable.ic_camera);
-                }
-
-                return convertView;
+        positiveButton.setOnClickListener(view -> {
+            // ACTION_APPLICATION_PREFERENCES ACTION_SETTINGS if ACTION_MEMORY_CARD_SETTINGS fails?
+            Intent intent = new Intent(Settings.ACTION_MEMORY_CARD_SETTINGS);
+            // Check if there's an activity that can handle the intent, else try it ourselves
+            if (intent.resolveActivity(context.getPackageManager()) != null) {
+                context.startActivity(intent);
+            } else {
+                mDashcamViewModel.ejectDrive(volume, (success) -> Toast.makeText(context,
+                        success ? context.getString(R.string.eject_dialog_success)
+                                : context.getString(R.string.eject_dialog_fail),
+                        Toast.LENGTH_SHORT).show());
             }
-        };
+            dialog.dismiss();
+        });
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext());
-        builder.setTitle(R.string.dialog_recordings_list_title);
-        builder.setAdapter(adapter,
-                (dialog, which) -> recordingSelecteCallback.accept(uniqueRecordings.get(which)));
-        Dialog dialog = builder.show();
+        negativeButton.setOnClickListener(view -> dialog.dismiss());
 
-        WindowManager.LayoutParams layoutParams = new WindowManager.LayoutParams();
-        Window window = dialog.getWindow();
-        layoutParams.copyFrom(window.getAttributes());
-
-        layoutParams.width = 800;
-        layoutParams.height = 600;
-
-        window.setAttributes(layoutParams);
+        dialog.show();
     }
 }

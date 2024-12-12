@@ -1,25 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 
-    <!-- This needs to be expanded to include names from camera2 cameras. OEM can add here for
-    now -->
-    <xs:simpleType name="cameraEnumType">
-        <xs:restriction base="xs:string">
-            <xs:enumeration value="FRONTVIEW" />
-            <xs:enumeration value="LEFTVIEW" />
-            <xs:enumeration value="RIGHTVIEW" />
-            <xs:enumeration value="REARVIEW" />
-            <xs:enumeration value="SURROUNDVIEW" />
-            <xs:enumeration value="FRONT_PASSENGERSVIEW" />
-            <xs:enumeration value="REAR_PASSENGERSVIEW" />
-            <xs:enumeration value="OTHER" />
-        </xs:restriction>
-    </xs:simpleType>
-
     <xs:complexType name="prerollType">
         <xs:sequence>
             <xs:element
-                name="camera"
+                name="Camera"
                 maxOccurs="unbounded"
                 type="cameraType" />
         </xs:sequence>
@@ -27,25 +12,19 @@
 
     <xs:complexType name="cameraType">
         <xs:attribute
-            name="name"
-            type="cameraEnumType"/>
+            name="ID"
+            type="xs:integer"
+            use="required"/>
         <xs:attribute
-            name="pre_roll_length_ms"
+            name="prerollLengthMs"
             type="xs:integer"
             use="required" />
-    </xs:complexType>
-
-    <xs:complexType name="recordType">
-        <xs:attribute name="save_location" type="xs:string" use="required" />
-        <xs:attribute name="segment_length_seconds" type="xs:integer" use="required" />
-        <xs:attribute name="max_storage_mb" type="xs:integer" use="required" />
-        <xs:attribute name="max_age_days" type="xs:integer" use="required" />
     </xs:complexType>
 
     <xs:complexType name="eventTriggersType">
         <xs:sequence>
             <xs:element
-                name="event_trigger"
+                name="EventTrigger"
                 maxOccurs="unbounded"
                 type="eventTriggerType" />
         </xs:sequence>
@@ -56,12 +35,14 @@
             name="name"
             type="xs:string"
             use="required" />
-        <xs:attribute name="camera">
+        <xs:attribute
+            name="camera"
+            use="required" >
             <xs:simpleType>
-                <xs:list itemType="cameraEnumType"/>
+                <xs:list itemType="xs:integer" />
             </xs:simpleType>
         </xs:attribute>
-        <xs:attribute name="sensor_type">
+        <xs:attribute name="sensorType">
             <xs:simpleType>
                 <xs:restriction base="xs:string">
                     <xs:enumeration value="VHAL" />
@@ -71,7 +52,7 @@
                 </xs:restriction>
             </xs:simpleType>
         </xs:attribute>
-        <xs:attribute name="sensor_value_type">
+        <xs:attribute name="sensorValueType">
             <xs:simpleType>
                 <xs:restriction base="xs:string">
                     <xs:enumeration value="INT" />
@@ -84,14 +65,14 @@
             </xs:simpleType>
         </xs:attribute>
         <xs:attribute
-            name="propertyID"
+            name="sensorPropertyID"
             type="xs:string"
             use="required" />
         <xs:attribute
             name="description"
             type="xs:string"
             default=""/>
-        <xs:attribute name="threshold_type">
+        <xs:attribute name="thresholdType">
             <xs:simpleType>
                 <xs:restriction base="xs:string">
                     <xs:enumeration value="AVERAGE" />
@@ -106,34 +87,31 @@
             </xs:simpleType>
         </xs:attribute>
         <xs:attribute
-            name="threshold_value"
+            name="thresholdValue"
             type="xs:string"
             use="required" />
         <xs:attribute
-            name="threshold_extra"
+            name="thresholdExtra"
             default="0"
             type="xs:string" />
         <xs:attribute
-            name="recording_length_ms"
+            name="recordingLengthMs"
             type="xs:string"
             use="required" />
         <xs:attribute
-            name="trigger_cooldown"
-            default="10000"
+            name="triggerCooldown"
+            default="1000"
             type="xs:string" />
     </xs:complexType>
 
-    <xs:element name="config">
+    <xs:element name="Config">
         <xs:complexType>
             <xs:sequence>
                 <xs:element
-                    name="preroll"
+                    name="Preroll"
                     type="prerollType" />
                 <xs:element
-                    name="record"
-                    type="recordType" />
-                <xs:element
-                    name="event_triggers"
+                    name="EventTriggers"
                     type="eventTriggersType" />
             </xs:sequence>
         </xs:complexType>

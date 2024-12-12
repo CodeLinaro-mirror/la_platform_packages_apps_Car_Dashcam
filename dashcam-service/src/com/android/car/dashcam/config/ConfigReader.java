@@ -80,15 +80,11 @@ public class ConfigReader {
                 sDashcamConfig = config;
 
                 // Parse preroll
-                Node prerollNode = doc.getElementsByTagName("preroll").item(0);
+                Node prerollNode = doc.getElementsByTagName("Preroll").item(0);
                 config.setPreroll(parsePreroll((Element) prerollNode));
 
-                // Parse record
-                Node recordNode = doc.getElementsByTagName("record").item(0);
-                config.setRecord(parseRecord((Element) recordNode));
-
                 // Parse event triggers
-                Node eventTriggersNode = doc.getElementsByTagName("event_triggers").item(0);
+                Node eventTriggersNode = doc.getElementsByTagName("EventTriggers").item(0);
                 config.setEventTriggers(parseEventTriggers((Element) eventTriggersNode));
 
                 xmlStream.close();
@@ -103,7 +99,7 @@ public class ConfigReader {
 
     private static Preroll parsePreroll(Element prerollElement) {
         Preroll preroll = new Preroll();
-        NodeList cameraNodes = prerollElement.getElementsByTagName("camera");
+        NodeList cameraNodes = prerollElement.getElementsByTagName("Camera");
         for (int i = 0; i < cameraNodes.getLength(); i++) {
             preroll.getCameras().add(parseCamera((Element) cameraNodes.item(i)));
         }
@@ -112,35 +108,15 @@ public class ConfigReader {
 
     private static ConfigCamera parseCamera(Element cameraElement) {
         ConfigCamera configCamera = new ConfigCamera();
-        configCamera.setCameraType(CameraType.valueOf(cameraElement.getAttribute("name")));
+        configCamera.setCameraId(Long.valueOf(cameraElement.getAttribute("ID")));
         configCamera.setPrerollLengthMs(
-                Long.parseLong(cameraElement.getAttribute("pre_roll_length_ms")));
+                Long.parseLong(cameraElement.getAttribute("prerollLengthMs")));
         return configCamera;
     }
 
-    private static Record parseRecord(Element recordElement) {
-        Record record = new Record();
-        record.setSaveLocation(recordElement.getAttribute("save_location"));
-        record.setRecorderService(recordElement.getAttribute("recorder_service"));
-
-        try {
-            record.setSegmentLengthSeconds(
-                    Integer.parseInt(recordElement.getAttribute("segment_length_seconds")));
-            record.setMaxStorageMb(
-                    Integer.parseInt(recordElement.getAttribute("max_storage_mb")));
-            record.setMaxAgeDays(
-                    Integer.parseInt(recordElement.getAttribute("max_age_days")));
-        } catch (NumberFormatException e) {
-            Log.e(TAG, "Error parsing integer attributes for <record>", e);
-        }
-
-        return record;
-    }
-
-    // ... similar methods for parseEventTriggers and parseEventTrigger
     private static EventTriggers parseEventTriggers(Element eventTriggersElement) {
         EventTriggers eventTriggers = new EventTriggers();
-        NodeList eventTriggerNodes = eventTriggersElement.getElementsByTagName("event_trigger");
+        NodeList eventTriggerNodes = eventTriggersElement.getElementsByTagName("EventTrigger");
         for (int i = 0; i < eventTriggerNodes.getLength(); i++) {
             eventTriggers.getEventTriggers().add(
                     parseEventTrigger((Element) eventTriggerNodes.item(i)));
@@ -152,21 +128,20 @@ public class ConfigReader {
         EventTrigger eventTrigger = new EventTrigger();
 
         eventTrigger.setName(eventTriggerElement.getAttribute("name"));
-        String[] cameraTypeStrings = eventTriggerElement.getAttribute("camera").split(" ");
-        for (String cameraTypeString : cameraTypeStrings) {
-            CameraType cameraType = CameraType.valueOf(
-                    cameraTypeString.trim());
-            eventTrigger.addCameraType(cameraType);
+        String[] cameraIdStrings = eventTriggerElement.getAttribute("camera").split(" ");
+        for (String cameraIdString : cameraIdStrings) {
+            Long cameraType = Long.valueOf(cameraIdString.trim());
+            eventTrigger.addCameraId(cameraType);
         }
         eventTrigger.setSensorType(
-                EventTrigger.SensorType.valueOf(eventTriggerElement.getAttribute("sensor_type")));
+                EventTrigger.SensorType.valueOf(eventTriggerElement.getAttribute("sensorType")));
         eventTrigger.setSensorValueType(EventTrigger.SensorValueType.valueOf(
-                eventTriggerElement.getAttribute("sensor_value_type")));
+                eventTriggerElement.getAttribute("sensorValueType")));
         eventTrigger.setPropertyID(
-                Integer.parseInt(eventTriggerElement.getAttribute("propertyID")));
+                Integer.parseInt(eventTriggerElement.getAttribute("sensorPropertyID")));
         eventTrigger.setThresholdType(EventTrigger.ThresholdType.valueOf(
-                eventTriggerElement.getAttribute("threshold_type")));
-        eventTrigger.setThresholdValue(eventTriggerElement.getAttribute("threshold_value"));
+                eventTriggerElement.getAttribute("thresholdType")));
+        eventTrigger.setThresholdValue(eventTriggerElement.getAttribute("thresholdValue"));
 
         if (eventTriggerElement.hasAttribute("description")) {
             eventTrigger.setDescription(eventTriggerElement.getAttribute("description"));
@@ -174,21 +149,21 @@ public class ConfigReader {
             eventTrigger.setDescription("");
         }
 
-        if (eventTriggerElement.hasAttribute("threshold_extra")) {
-            eventTrigger.setThresholdExtra(eventTriggerElement.getAttribute("threshold_extra"));
+        if (eventTriggerElement.hasAttribute("thresholdExtra")) {
+            eventTrigger.setThresholdExtra(eventTriggerElement.getAttribute("thresholdExtra"));
         } else {
             eventTrigger.setThresholdExtra(THRESHOLD_EXTRA);
         }
 
-        if (eventTriggerElement.hasAttribute("trigger_cooldown")) {
+        if (eventTriggerElement.hasAttribute("triggerCooldown")) {
             eventTrigger.setTriggerCooldown(
-                    Integer.parseInt(eventTriggerElement.getAttribute("trigger_cooldown")));
+                    Integer.parseInt(eventTriggerElement.getAttribute("triggerCooldown")));
         } else {
             eventTrigger.setTriggerCooldown(TRIGGER_COOLDOWN);
         }
 
         eventTrigger.setRecordingLength(
-                Integer.parseInt(eventTriggerElement.getAttribute("recording_length_ms")));
+                Integer.parseInt(eventTriggerElement.getAttribute("recordingLengthMs")));
 
         return eventTrigger;
     }
@@ -220,11 +195,11 @@ public class ConfigReader {
 
     // Recursive function to print nodes and their children
     private static void printNode(Node node, int indentLevel) {
-        String indent = "  ".repeat(indentLevel); // Indentation for readability
+        String indent = "  ".repeat(indentLevel);
 
-        Log.e(TAG, indent + "Node: " + node.getNodeName()); // Print node name
+        Log.e(TAG, indent + "Node: " + node.getNodeName());
 
-        if (node.getNodeType() == Node.ELEMENT_NODE) { // For elements
+        if (node.getNodeType() == Node.ELEMENT_NODE) {
             Element element = (Element) node;
 
             // Print attributes

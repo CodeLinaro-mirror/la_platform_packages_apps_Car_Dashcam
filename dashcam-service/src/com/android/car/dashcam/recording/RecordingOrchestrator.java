@@ -17,10 +17,12 @@
 package com.android.car.dashcam.recording;
 
 import static com.android.car.dashcam.recording.RecordingState.STATE_ERROR;
+import static com.android.car.dashcam.recording.RecordingState.STATE_ERROR_NO_STORAGE;
 import static com.android.car.dashcam.recording.RecordingState.STATE_FINISHED;
 import static com.android.car.dashcam.recording.RecordingState.STATE_READY;
 import static com.android.car.dashcam.recording.RecordingState.STATE_RECORDING;
 import static com.android.car.dashcam.recording.RecordingState.STATE_UNAVAILABLE;
+import static com.android.car.dashcam.sink.frame.IFrameRecorder.BIT_RATE;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -29,12 +31,12 @@ import android.os.HandlerThread;
 import android.os.RemoteException;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.android.car.dashcam.config.Config;
 import com.android.car.dashcam.config.ConfigCamera;
 import com.android.car.dashcam.config.ConfigReader;
-import com.android.car.dashcam.config.Record;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistWriter;
 import com.android.car.dashcam.recording.playlist.PlaylistMetaDataElement;
@@ -124,7 +126,7 @@ public class RecordingOrchestrator {
 
         if (!hasExternal) {
             RecordingState initialState = createInitialRecordingState(null);
-            initialState.setState(STATE_ERROR);
+            initialState.setState(STATE_ERROR_NO_STORAGE);
             initialState.setClientId(RecordingState.GLOBAL_CLIENT);
 
             if (mRecordingStateListener != null) {
@@ -135,22 +137,22 @@ public class RecordingOrchestrator {
             return;
         }
 
+        setDefaults(mContext);
+
         Config config = loadConfig();
-        setDefaults(config);
         buildSupportedCameras(config);
 
         // Start main loop for updating segment files and m3u8 and recordings.
         mHandler.postDelayed(this::onNewSegments, LOOP_WHAT, mSegmentLengthMs);
     }
 
-    private void setDefaults(@Nullable Config config) {
-        if (config == null) return;
-        Record recordConfig = config.getRecord();
-        mFileAgeThresholdMs = recordConfig.getMaxAgeDays() * 24L * 60 * 60 * 1000; //Days to ms
-        mSegmentLengthMs = recordConfig.getSegmentLengthSeconds() * 1000L; //seconds to ms
-        mMaxStorageUsageBytes = recordConfig.getMaxStorageMb() * 1024L * 1024L; // mb to bytes
-        // Give buffer of about 5%.
-        mMaxStorageUsageBytes *= .95;
+    private void setDefaults(@NonNull Context context) {
+        int maxAgeDays = context.getResources().getInteger(R.integer.max_age_days);
+        mFileAgeThresholdMs = maxAgeDays * 24L * 60 * 60 * 1000; //Days to ms
+        int segmentLengthSecs = context.getResources().getInteger(R.integer.segment_length_seconds);
+        mSegmentLengthMs = segmentLengthSecs * 1000L; //seconds to ms
+        int maxStorageMb = context.getResources().getInteger(R.integer.max_storage_mb);
+        mMaxStorageUsageBytes = maxStorageMb * 1024L * 1024L; // mb to bytes
     }
 
     private Config loadConfig() {
@@ -166,13 +168,13 @@ public class RecordingOrchestrator {
 
     private void buildSupportedCameras(@Nullable Config config) {
         List<CameraDescription> cameras = mStreamService.getSupportedCameraDescriptions();
-        cameras.forEach(it -> buildCamera(it, config));
+        cameras.forEach(it -> buildSink(it, config));
     }
 
-    private void buildCamera(CameraDescription it, Config config) {
-        long prerollLengthMs = getPreroll(config, it);
+    private void buildSink(CameraDescription camera, Config config) {
+        long prerollLengthMs = getPreroll(config, camera);
 
-        RecordingState state = createInitialRecordingState(it);
+        RecordingState state = createInitialRecordingState(camera);
 
         if (mRecordingStateListener != null) {
             mRecordingStateListener.onStateUpdate(state);
@@ -181,25 +183,25 @@ public class RecordingOrchestrator {
         // Create initial file
         File file;
         try {
-            file = getFileForSegment(it);
+            file = getFileForSegment(camera);
         } catch (IOException e) {
             Log.e(TAG, "Failed to create initial recording file, aborting");
             return;
         }
 
-        FrameRecorderSink sink = getSink(it, file);
+        FrameRecorderSink sink = getSink(camera, file);
         int default_segments = (int) (DEFAULT_PREROLL_LENGTH_MS / DEFAULT_SEGMENT_LENGTH_MS);
 
         int segments = Math.max((int) (mSegmentLengthMs / prerollLengthMs), default_segments);
 
         CameraRecordingState cameraRecordingState =
-                new CameraRecordingState(it,
+                new CameraRecordingState(camera,
                         segments,
                         prerollLengthMs,
-                        createInitialRecordingState(it),
+                        createInitialRecordingState(camera),
                         sink);
 
-        mCameraStateMap.put(it, cameraRecordingState);
+        mCameraStateMap.put(camera, cameraRecordingState);
     }
 
     private long getPreroll(Config prerollConfig, CameraDescription camera) {
@@ -210,7 +212,7 @@ public class RecordingOrchestrator {
         }
 
         return prerollConfig.getPreroll().getCameras().stream()
-                .filter(it -> it.getCameraType().name().equals(camera.getName()))
+                .filter(it -> it.getCameraId().equals(camera.getSensorId()))
                 .findAny()
                 .filter(Objects::nonNull)
                 .map(ConfigCamera::getPrerollLengthMs)
@@ -238,20 +240,19 @@ public class RecordingOrchestrator {
     }
 
     private Recording createInitialRecording(RecordingRequest request, CameraDescription camera,
-            String clientId) {
+            String clientId, long startTimeMs) {
         return new Recording(camera.getSensorId(), clientId, null, null,
-                ZonedDateTime.now().toInstant().toEpochMilli(),
+                startTimeMs,
                 String.format(Locale.getDefault(), "%d:%d", camera.getResolution()[0],
                         camera.getResolution()[1]), mSegmentLengthMs,
-                request.getRecordingLength(), ENCODING, 6_000_000,
+                request.getRecordingLength(), ENCODING, BIT_RATE,
                 request.getLocation(), request.getSessionId(), getActiveGroupIdOrGenerate(),
                 new ArrayList<>(), -1L);
     }
 
     private RecordingState createInitialRecordingState(@Nullable  CameraDescription camera) {
         return new RecordingState(PREROLL_SESSION_ID, PREROLL_GROUP_ID,
-                camera != null ? camera.getSensorId() : -1,
-                mSegmentLengthMs, null, STATE_READY);
+                camera != null ? camera.getSensorId() : -1, null, STATE_READY);
     }
 
     /** Returns true if the sink is present and running, otherwise returns false and rebuilds */
@@ -262,14 +263,17 @@ public class RecordingOrchestrator {
         } else {
             CameraDescription camera = cameraRecordingState.getCameraDescription();
 
-            Log.w(TAG, "Attempting to rebuild sink: " + camera.getName());
-
             int rebuilds = cameraRecordingState.getRebuildCount() + 1;
             cameraRecordingState.setRebuildCount(rebuilds);
 
-            //We reached limit, let's remove camera.
             if (rebuilds >= REBUILD_LIMIT) {
+                //We reached limit, let's remove camera and cancel requests
                 cameraRecordingState.setIsInErrorState(true);
+                cameraRecordingState.setRecorderSink(null);
+                List<Recording> recordingsForCamera = cameraRecordingState.getActiveRecordings();
+                for (int i = 0; i < recordingsForCamera.size(); i++) {
+                    cancelRecordingRequest(recordingsForCamera.get(i).getSessionId());
+                }
             } else {
                 File file;
                 try {
@@ -290,6 +294,10 @@ public class RecordingOrchestrator {
     /** Main recording loop. */
     private void onNewSegments() {
         for (CameraRecordingState cameraRecordingState : mCameraStateMap.values()) {
+            //TODO: Check if camera is enabled.
+
+            if (cameraRecordingState.isIsInErrorState()) continue;
+
             if (checkAndRebuildSinkIfNeeded(cameraRecordingState)) {
                 onNewSegment(cameraRecordingState);
             }
@@ -347,95 +355,112 @@ public class RecordingOrchestrator {
                         && cameraRecordingState.getActiveRecordings().stream()
                         .allMatch(Recording::isActive);
 
-        if (hasActiveRecordings) {
-            List<Recording> activeRecordings = cameraRecordingState.getActiveRecordings();
+        synchronized (this) {
 
-            // Update the recording length, we add until there are no active recordings for camera.
-            recordingState.setCurrRecordingLength(recordingState.getCurrRecordingLength()
-                    + mSegmentLengthMs);
+            if (hasActiveRecordings) {
+                List<Recording> activeRecordings = cameraRecordingState.getActiveRecordings();
 
-            for (Recording activeRecording : activeRecordings) {
-                if (activeRecording.isActive()) {
-                    // Calculates with previous segments. We don't add current to this if complete.
-                    boolean isRecordingComplete = isRecordingComplete(activeRecording);
+                // Update the recording length,
+                //  we add until there are no active recordings for camera.
+                recordingState.setCurrRecordingLengthSeconds(
+                        recordingState.getCurrRecordingLengthSeconds() + (mSegmentLengthMs / 1000));
+                for (Recording activeRecording : activeRecordings) {
+                    if (activeRecording.isActive()) {
+                        // Calculates with previous segments.
+                        //  We don't add current to this if complete.
+                        boolean isRecordingComplete = isRecordingComplete(activeRecording);
 
-                    if (isRecordingComplete) {
-                        //Cleans up the state, and recording group list.
-                        completeRecording(cameraRecordingState, activeRecording);
+                        if (isRecordingComplete) {
+                            //Cleans up the state, and recording group list.
+                            completeRecording(cameraRecordingState, activeRecording);
 
-                        //Notify we are ready for new recordings.
-                        notifyRecordingState(recordingState, RecordingState.GLOBAL_CLIENT,
-                                STATE_READY);
-                    } else {
-                        try {
-                            // Add new segments to active recording, which also writes to m3u8.
-                            activeRecording.addSegment(file);
-                        } catch (IOException e) {
-                            Log.e(TAG, "Failed to add new segment to m3u8 playlist: " + e);
+                            //Notify we are ready for new recordings.
                             notifyRecordingState(recordingState, RecordingState.GLOBAL_CLIENT,
-                                    STATE_ERROR);
+                                    STATE_READY);
+                        } else {
+                            try {
+                                // Add new segments to active recording, which also writes to m3u8.
+                                activeRecording.addSegment(file);
+                                notifyRecordingState(recordingState, RecordingState.GLOBAL_CLIENT,
+                                        STATE_RECORDING);
+                            } catch (IOException e) {
+                                Log.e(TAG, "Failed to add new segment to m3u8 playlist: " + e);
+                                notifyRecordingState(recordingState, RecordingState.GLOBAL_CLIENT,
+                                        STATE_ERROR);
+                            }
                         }
-                    }
 
-                    // We pruned recordings before, now prune segments
-                    while (totalStorageUsageBytes >= mMaxStorageUsageBytes) {
-                        totalStorageUsageBytes = deleteOldestSegments(activeRecording,
-                                totalStorageUsageBytes);
+                        // We pruned recordings before, now prune segments
+                        while (totalStorageUsageBytes >= mMaxStorageUsageBytes) {
+                            totalStorageUsageBytes = deleteOldestSegments(activeRecording,
+                                    totalStorageUsageBytes);
+                        }
+                    } else {
+                        // Remove the inactive recordings - should never be here, they get cleaned
+                        // up when marked inactive.
+                        activeRecordings.remove(activeRecording);
                     }
-                } else {
-                    // Remove the inactive recordings - should never be here, they get cleaned up
-                    // when marked inactive.
-                    activeRecordings.remove(activeRecording);
                 }
-            }
-        } else {
-            // Update the pre roll.
-            FixedSizeCircularList<File> queueFiles = cameraRecordingState.getPrerollQueue();
+            } else {
+                // Update the pre roll.
+                FixedSizeCircularList<File> queueFiles = cameraRecordingState.getPrerollQueue();
 
-            // FixedSizeCircularList returns the overflow if present
-            File overflowFile = queueFiles.add(file);
+                // FixedSizeCircularList returns the overflow if present
+                File overflowFile = queueFiles.add(file);
 
-            if (overflowFile != null) {
-                try {
-                    FileUtils.deleteFile(overflowFile);
-                } catch (IOException e) {
-                    Log.e(TAG, "Failed to delete queue file");
-                    notifyRecordingState(recordingState, RecordingState.GLOBAL_CLIENT, STATE_ERROR);
-                    // We gotta crash otherwise on disk buffer will fill up storage.
-                    throw new RuntimeException(e);
+                if (overflowFile != null) {
+                    try {
+                        FileUtils.deleteFile(overflowFile);
+                    } catch (IOException e) {
+                        Log.e(TAG, "Failed to delete queue file");
+                        notifyRecordingState(recordingState, RecordingState.GLOBAL_CLIENT,
+                                STATE_ERROR);
+                        // We gotta crash otherwise on disk buffer will fill up storage.
+                        throw new RuntimeException(e);
+                    }
                 }
             }
         }
     }
 
     private void completeRecording(CameraRecordingState cameraRecordingState, Recording recording) {
-        //End the session for the recording.
-        recording.endSession();
+        synchronized (this) {
+            //End the session for the recording.
+            recording.endSession();
 
-        // Clean up state, put in map, this may overwrite another concurrent state in camera.
-        RecordingState state =
-                createInitialRecordingState(cameraRecordingState.getCameraDescription());
+            RecordingRequest request = mRecordingToRequestsMap.get(recording);
 
-        RecordingRequest request = mRecordingToRequestsMap.get(recording);
+            // Notify listener we have completed this recording
+            notifyRecordingState(cameraRecordingState.getRecordingState(),
+                    RecordingState.GLOBAL_CLIENT,
+                    STATE_FINISHED);
 
-        if (request != null) {
-            try {
-                request.getRecordingRequestResultListener().onResult(recording, null);
-            } catch (RemoteException remoteException) {
-                Log.w(TAG, "RecordingRequestResultListener Remote Exception");
-                notifyRecordingState(state, RecordingState.GLOBAL_CLIENT, STATE_ERROR);
+            if (request != null) {
+                try {
+                    request.getRecordingRequestResultListener().onResult(recording, null);
+                } catch (RemoteException remoteException) {
+                    Log.w(TAG, "RecordingRequestResultListener Remote Exception");
+                    notifyRecordingState(cameraRecordingState.getRecordingState(),
+                            RecordingState.GLOBAL_CLIENT, STATE_ERROR);
+                }
             }
-        }
 
-        cameraRecordingState.getActiveRecordings().remove(recording);
-        mRecordingToRequestsMap.remove(recording);
+            // Clean up state
+            cameraRecordingState.getActiveRecordings().remove(recording);
+            mRecordingToRequestsMap.remove(recording);
 
-        // Tell clients that a recording is done.
-        notifyRecordingState(state, recording.getClientId(), STATE_FINISHED);
-
-        // Notify that there are still active recordings after this one finished.
-        if (!cameraRecordingState.getActiveRecordings().isEmpty()) {
-            notifyRecordingState(state, recording.getClientId(), STATE_RECORDING);
+            if (!cameraRecordingState.getActiveRecordings().isEmpty()) {
+                // Notify that there are still active recordings after this one finished.
+                notifyRecordingState(cameraRecordingState.getRecordingState(),
+                        RecordingState.GLOBAL_CLIENT, STATE_RECORDING);
+            } else {
+                // Start new fresh state.
+                RecordingState state =
+                        createInitialRecordingState(cameraRecordingState.getCameraDescription());
+                cameraRecordingState.setRecordingState(state);
+                mCameraStateMap.put(cameraRecordingState.getCameraDescription(),
+                        cameraRecordingState);
+            }
         }
     }
 
@@ -460,12 +485,14 @@ public class RecordingOrchestrator {
      */
     public long handleNewRecordingRequest(RecordingRequest request, String clientId) {
         CameraDescription camera;
-        camera = mStreamService.getCameraDescriptionFromName(request.getSensorName());
+        camera = mStreamService.getCameraDescription(request.getSensorId());
         CameraRecordingState cameraRecordingState = mCameraStateMap.get(camera);
 
         // Check if the requested camera is supported.
-        if (camera == null || cameraRecordingState == null) {
-            Log.e(TAG, "handleNewRecordingRequest camera not supported");
+        if (camera == null
+                || cameraRecordingState == null
+                || cameraRecordingState.isIsInErrorState()) {
+            Log.w(TAG, "Recording request camera not supported");
             return STATE_UNAVAILABLE; // Camera not supported
         }
 
@@ -481,6 +508,8 @@ public class RecordingOrchestrator {
 
         RecordingRequest activeRequest;
 
+        long newReqTimestamp = request.getTimeStamp();
+
         // Active recording means we have a recording for same camera same client.
         if (activeRecording != null) {
             activeRequest = mRecordingToRequestsMap.get(activeRecording);
@@ -492,11 +521,12 @@ public class RecordingOrchestrator {
                     && request.getRecordingLength().getLengthType() != RecordingLength.INDEFINITE) {
                 long activeRecordingEndTime = activeRequest.getRecordingLength().getLengthMs()
                         + activeRequest.getTimeStamp();
-                long newRequestEndTime =
-                        request.getRecordingLength().getLengthMs() + request.getTimeStamp();
+                long newRequestEndTime = request.getRecordingLength().getLengthMs()
+                        + newReqTimestamp;
                 if (newRequestEndTime > activeRecordingEndTime) {
-                    activeRequest.getRecordingLength().setLengthMs(
-                            request.getRecordingLength().getLengthMs());
+                    long diffToAdd = newRequestEndTime - activeRecordingEndTime;
+                    long newLength = request.getRecordingLength().getLengthMs() + diffToAdd;
+                    activeRequest.getRecordingLength().setLengthMs(newLength);
                 }
             } else {
                 // We are indefinite.
@@ -505,7 +535,7 @@ public class RecordingOrchestrator {
         // We do not have an ongoing recording the same camera and client, so we make a new one.
         } else {
             //Create initial recording and use passed in request.
-            activeRecording = createInitialRecording(request, camera, clientId);
+            activeRecording = createInitialRecording(request, camera, clientId, newReqTimestamp);
             activeRequest = request;
 
             int minSizePreRoll = cameraRecordingState.getPrerollQueue().capacity();
@@ -550,7 +580,6 @@ public class RecordingOrchestrator {
         cameraRecordingState.getRecordingState().setState(STATE_RECORDING);
         // Trigger is always updated to the latest trigger, we can make this a set/list instead.
         cameraRecordingState.getRecordingState().setTrigger(activeRequest.getTrigger());
-        // Set the clientId
         cameraRecordingState.getRecordingState().setClientId(clientId);
 
         activeRecording.setSessionId(activeRequest.getSessionId());
@@ -559,10 +588,9 @@ public class RecordingOrchestrator {
 
         //Write the meta data element for use in timelines, more fine-tuned that just segments.
         String triggerName = activeRequest.getTrigger().getTriggerName();
-        long timestampMs = request.getTimeStamp();
         try {
             activeRecording.addMetaDataElement(
-                    new PlaylistMetaDataElement(triggerName, timestampMs));
+                    new PlaylistMetaDataElement(triggerName, newReqTimestamp));
         } catch (IOException e) {
             Log.w(TAG,  "Failed to write playlist meta data element");
         }
@@ -593,13 +621,14 @@ public class RecordingOrchestrator {
         }
     }
 
-    private boolean isRecordingComplete(Recording request) {
-        if (request.getRecordingLength().getLengthType() == RecordingLength.INDEFINITE) {
+    private boolean isRecordingComplete(Recording recording) {
+        if (recording.getRecordingLength().getLengthType() == RecordingLength.INDEFINITE) {
             return false;
         }
 
         long now = ZonedDateTime.now().toInstant().toEpochMilli();
-        return (request.getRecordingLength().getLengthMs() + request.getStartTimestampMs()) < now;
+        return (recording.getRecordingLength().getLengthMs() + recording.getStartTimestampMs())
+                < now;
     }
 
     /** Returns recording associated with unique sessionId */
@@ -633,10 +662,8 @@ public class RecordingOrchestrator {
                 return completedRecording.get();
             }
 
+            // State is handled here.
             completeRecording(cameraRecordingState, completedRecording.get());
-
-            //Notify we are ready for new recordings.
-            notifyRecordingState(state, completedRecording.get().getClientId(), STATE_READY);
         }
 
         return null;
@@ -750,74 +777,79 @@ public class RecordingOrchestrator {
 
     /** Deletes files on disk for specified recordingMetaData */
     public boolean deleteRecording(Recording recording) {
-
-        if (recording == null) {
-            Log.e(TAG, "Invalid recording metadata for deletion.");
-            return false;
-        }
-
-        if (recording.isActive()) {
-            Log.w(TAG, "Cannot delete an active recording.");
-            return false;
-        }
-
-        try {
-            File m3u8File = new File(recording.getM3u8File());
-
-            // Parse the M3U8 playlist to get video segment file paths
-            List<String> segmentFilePaths = M3u8PlaylistReader.parsePlaylistToFiles(m3u8File);
-
-            //Delete the recording from mappings so we can calculate if there are any shared files
-            CameraDescription camera = mStreamService.getCameraDescription(recording.getSensorId());
-
-            CameraRecordingState cameraRecordingState = mCameraStateMap.get(camera);
-
-            //Clean up state in the case it's still in the state and not active.
-            if (cameraRecordingState != null) {
-                cameraRecordingState.getActiveRecordings().remove(recording);
-            }
-
-            //Remove from mapping
-            mRecordingToRequestsMap.remove(recording);
-
-            // Delete thumbnail file if it exists
-            if (recording.getThumbnailUri() != null) {
-                if (!FileUtils.deleteFile(new File(recording.getThumbnailUri()))) {
-                    Log.w(TAG, "Failed to delete thumbnail file.");
-                    return false;
-                }
-            }
-
-            // Delete the M3U8 playlist file
-            if (!FileUtils.deleteFile(m3u8File)) {
-                Log.w(TAG, "Failed to delete M3U8 file.");
+        synchronized (this) {
+            if (recording == null) {
+                Log.e(TAG, "Invalid recording metadata for deletion.");
                 return false;
             }
 
-            if (segmentFilePaths == null) return true;
-
-            // Delete segments.
-            for (String filePath : segmentFilePaths) {
-                File file = new File(filePath);
-                if (!isFileInActiveRecording(file) && !isFileInSavedRecording(file)) {
-                    boolean result = FileUtils.deleteFile(file);
-                    if (!result) {
-                        Log.w(TAG, "Failed to delete segment file: " + filePath);
-                    }
-                }
+            if (recording.isActive()) {
+                Log.w(TAG, "Cannot delete an active recording.");
+                return false;
             }
 
-        } catch (IOException e) {
-            Log.e(TAG, "Error deleting recording: " + e.getMessage());
-            return false;
+            try {
+                File m3u8File = new File(recording.getM3u8File());
+
+                // Parse the M3U8 playlist to get video segment file paths
+                List<String> segmentFilePaths = M3u8PlaylistReader.parsePlaylistToFiles(m3u8File);
+
+                //Delete the recording from mappings so we can calculate if there are any shared
+                // files
+                CameraDescription camera = mStreamService.getCameraDescription(
+                        recording.getSensorId());
+
+                CameraRecordingState cameraRecordingState = mCameraStateMap.get(camera);
+
+                //Clean up state in the case it's still in the state and not active.
+                if (cameraRecordingState != null) {
+                    cameraRecordingState.getActiveRecordings().remove(recording);
+                }
+
+                //Remove from mapping
+                mRecordingToRequestsMap.remove(recording);
+
+                // Delete thumbnail file if it exists
+                if (recording.getThumbnailUri() != null) {
+                    if (!FileUtils.deleteFile(new File(recording.getThumbnailUri()))) {
+                        Log.w(TAG, "Failed to delete thumbnail file.");
+                        return false;
+                    }
+                }
+
+                // Delete the M3U8 playlist file
+                if (!FileUtils.deleteFile(m3u8File)) {
+                    Log.w(TAG, "Failed to delete M3U8 file.");
+                    return false;
+                }
+
+                if (segmentFilePaths == null) return true;
+
+                // Delete segments.
+                for (String filePath : segmentFilePaths) {
+                    File file = new File(filePath);
+                    if (!isFileInActiveRecording(file) && !isFileInSavedRecording(file)) {
+                        boolean result = FileUtils.deleteFile(file);
+                        if (!result) {
+                            Log.w(TAG, "Failed to delete segment file: " + filePath);
+                        }
+                    } else {
+                        Log.v(TAG, "Will not delete file, in another recording: " + filePath);
+                    }
+                }
+
+            } catch (IOException e) {
+                Log.e(TAG, "Error deleting recording: " + e.getMessage());
+                return false;
+            }
+
+            // empty state to just trigger a UI refresh on delete.
+            RecordingState state = new RecordingState(PREROLL_SESSION_ID, -1, -1, null,
+                    RecordingState.STATE_DELETE);
+
+            notifyRecordingState(state, recording.getClientId(), RecordingState.STATE_DELETE);
+
         }
-
-        // empty state to just trigger a UI refresh on delete.
-        RecordingState state = new RecordingState(
-                PREROLL_SESSION_ID, -1, -1, 0, null, RecordingState.STATE_DELETE);
-
-        notifyRecordingState(state, recording.getClientId(), RecordingState.STATE_DELETE);
-
         return true;
     }
 
@@ -908,8 +940,8 @@ public class RecordingOrchestrator {
         }
 
         // empty state to just trigger a UI refresh on delete.
-        RecordingState state = new RecordingState(
-                PREROLL_SESSION_ID, -1, -1, 0, null, RecordingState.STATE_DELETE);
+        RecordingState state = new RecordingState(PREROLL_SESSION_ID, -1, -1, null,
+                RecordingState.STATE_DELETE);
 
         notifyRecordingState(state, recording.getClientId(), RecordingState.STATE_DELETE);
 
@@ -1111,7 +1143,8 @@ public class RecordingOrchestrator {
     private File getFileForSegment(CameraDescription camera) throws IOException {
         String time = currentTimeString();
         String mp4File = String.format(Locale.getDefault(), "%s-%s.mp4",
-                camera.getName(), time);
+                camera.getName().trim().toLowerCase(Locale.ROOT)
+                        .replaceAll("[^a-zA-Z0-9_-]", "_"), time);
         File file;
         try {
             file = FileUtils.getOrCreateFile(getExternalFileLocation(), mp4File);
@@ -1121,6 +1154,7 @@ public class RecordingOrchestrator {
                             + mp4File + " : " + e.getMessage());
             return null;
         }
+
         return file;
     }
 
@@ -1128,7 +1162,8 @@ public class RecordingOrchestrator {
     private File getFileForPlaylist(CameraDescription camera, long sessionId) {
         String time = currentTimeString();
         String m3u8File = String.format(Locale.getDefault(), "%s-%s-%d.m3u8",
-                camera.getName(), time, sessionId);
+                camera.getName().trim().toLowerCase(Locale.ROOT)
+                        .replaceAll("[^a-zA-Z0-9_-]", "_"), time, sessionId);
         File file;
         try {
             file = FileUtils.getOrCreateFile(getExternalFileLocation(), m3u8File);
@@ -1143,7 +1178,8 @@ public class RecordingOrchestrator {
     private File getFileForThumbnail(CameraDescription camera, long sessionId) {
         String time = currentTimeString();
         String bmpFile = String.format(Locale.getDefault(), "%s-%s-%d.jpg",
-                camera.getName(), time, sessionId);
+                camera.getName().trim().toLowerCase(Locale.ROOT)
+                        .replaceAll("[^a-zA-Z0-9_-]", "_"), time, sessionId);
         File file;
         try {
             file = FileUtils.getOrCreateFile(getExternalFileLocation(), bmpFile);
@@ -1156,15 +1192,8 @@ public class RecordingOrchestrator {
 
     private File getExternalFileLocation() {
         // Attempt to use OEM specified location.
-        File externalStorage = null;
-        String OEMLocation = "";
-        Config config = ConfigReader.readConfig(mContext);
-
-        if (config != null && config.getRecord() != null) {
-            OEMLocation = ConfigReader.readConfig(mContext).getRecord().getSaveLocation();
-            externalStorage = FileUtils.mkdir(OEMLocation);
-            Log.d(TAG, "OEM: " + OEMLocation);
-        }
+        String OEMLocation = mContext.getResources().getString(R.string.save_location);
+        File externalStorage = FileUtils.mkdir(OEMLocation);
 
         // Default to writable external storage in dashcam dir.
         if (externalStorage == null) {
@@ -1186,7 +1215,7 @@ public class RecordingOrchestrator {
     }
 
     /** Searches all passed in sensorGroups for supplied sensorId. */
-    private SensorSource getSource(int sensorId, List<SensorGroup> sensorGroups) {
+    private SensorSource getSource(long sensorId, List<SensorGroup> sensorGroups) {
         // Find source group with ID.
         Optional<SensorGroup> sensorGroup = SensorUtils.getSensorGroupForId(sensorId, sensorGroups);
 
@@ -1202,7 +1231,7 @@ public class RecordingOrchestrator {
     }
 
     /** Searches all passed in sensorGroups for supplied sensorId. */
-    private SensorGroup getSourceGroup(int sensorId, List<SensorGroup> sensorGroups) {
+    private SensorGroup getSourceGroup(long sensorId, List<SensorGroup> sensorGroups) {
         Optional<SensorGroup> sensorGroup = SensorUtils.getSensorGroupForId(sensorId, sensorGroups);
         return sensorGroup.orElse(null);
     }

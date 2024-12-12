@@ -31,23 +31,24 @@ import java.util.Objects;
  */
 public final class Recording implements Parcelable {
 
-    private long mSessionId;
+    private final long mSessionId;
     private final long mGroupId;
+    // Timestamp of first trigger, not inclusive of pre roll.
     private final long mStartTimestampMs;
-    private long mEndTimestampMs;
+    private final long mEndTimestampMs;
     private final List<String> mRecordedSegments;
     private final RecordingLength mRecordingLength;
     private transient String mClientId;
-    private final int mSensorId;
-    private String mM3u8File;
-    private String mThumbnailUri;
+    private final long mSensorId;
+    private final String mM3u8File;
+    private final String mThumbnailUri;
     private final String mResolution;
     private final long mSegmentLengthMs;
     private final String mVideoCodec;
     private final int mVideoBitrate;
-    private Location mLocation;
+    private final Location mLocation;
 
-    public Recording(int sensorId, String clientId, @Nullable String thumbnailUri,
+    public Recording(long sensorId, String clientId, @Nullable String thumbnailUri,
             @Nullable String m3u8File, long startTimestampMs, String resolution,
             long segmentLengthMs, RecordingLength recordingLength, String videoCodec,
             int videoBitrate, @Nullable Location location, long sessionId, long groupId,
@@ -78,7 +79,7 @@ public final class Recording implements Parcelable {
         in.readStringList(mRecordedSegments);
         mRecordingLength = in.readParcelable(RecordingLength.class.getClassLoader(),
                 RecordingLength.class);
-        mSensorId = in.readInt();
+        mSensorId = in.readLong();
         mM3u8File = in.readString();
         mThumbnailUri = in.readString();
         mResolution = in.readString();
@@ -113,7 +114,7 @@ public final class Recording implements Parcelable {
         dest.writeLong(mEndTimestampMs);
         dest.writeStringList(mRecordedSegments);
         dest.writeParcelable(mRecordingLength, flags);
-        dest.writeInt(mSensorId);
+        dest.writeLong(mSensorId);
         dest.writeString(mM3u8File);
         dest.writeString(mThumbnailUri);
         dest.writeString(mResolution);
@@ -121,10 +122,6 @@ public final class Recording implements Parcelable {
         dest.writeString(mVideoCodec);
         dest.writeInt(mVideoBitrate);
         dest.writeParcelable(mLocation, flags);
-    }
-
-    public void setSessionId(long sessionId) {
-        this.mSessionId = sessionId;
     }
 
     public long getSessionId() {
@@ -135,12 +132,14 @@ public final class Recording implements Parcelable {
         return mGroupId;
     }
 
+    /**
+     * Timestamp of first trigger that triggered recording, not inclusive of pre roll. To
+     * calculate the start of the recording includisve of pre roll, look at timestamp of first
+     * segment in {@link Recording#getRecordedSegments()}
+     * @return timestamp in Ms from epoch of first trigger.
+     */
     public long getStartTimestampMs() {
         return mStartTimestampMs;
-    }
-
-    public void setEndTimestampMs(long endTimestampMs) {
-        mEndTimestampMs = endTimestampMs;
     }
 
     public long getEndTimestampMs() {
@@ -151,24 +150,16 @@ public final class Recording implements Parcelable {
         return mRecordedSegments;
     }
 
-
     public RecordingLength getRecordingLength() {
         return mRecordingLength;
     }
 
-    public int getSensorId() {
+    public long getSensorId() {
         return mSensorId;
     }
 
-    public void setM3u8File(String filePath) {
-        mM3u8File = filePath;
-    }
     public String getM3u8File() {
         return mM3u8File;
-    }
-
-    public void setThumbnailUri(String thumbnailUri) {
-        this.mThumbnailUri = thumbnailUri;
     }
 
     public String getThumbnailUri() {
@@ -191,20 +182,12 @@ public final class Recording implements Parcelable {
         return mVideoBitrate;
     }
 
-    public void setLocation(Location location) {
-        this.mLocation = location;
-    }
-
     public Location getLocation() {
         return mLocation;
     }
 
     public String getClientId() {
         return mClientId;
-    }
-
-    public void setClientId(String clientId) {
-        this.mClientId = clientId;
     }
 
     @Override

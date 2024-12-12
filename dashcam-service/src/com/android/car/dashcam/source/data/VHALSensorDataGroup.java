@@ -29,30 +29,31 @@ import java.util.concurrent.ConcurrentHashMap;
 public class VHALSensorDataGroup extends SensorDataGroup {
     private static final String TAG = "dash-VHALSensorDataGroup";
     private final CarPropertyManager mCarPropertyManager;
-    ConcurrentHashMap<Integer, SensorDataSource> mPropertySensorMap = new ConcurrentHashMap<>();
+    ConcurrentHashMap<Long, SensorDataSource> mPropertySensorMap = new ConcurrentHashMap<>();
 
     public VHALSensorDataGroup(Car car) {
         this.mCarPropertyManager = (CarPropertyManager) car.getCarManager(Car.PROPERTY_SERVICE);
     }
 
     @Override
-    public int[] getMemberIds() {
-        return mPropertySensorMap.keySet().stream().mapToInt(Integer::intValue).toArray();
+    public long[] getMemberIds() {
+        return mPropertySensorMap.keySet().stream().mapToLong(Long::longValue).toArray();
     }
 
     @Override
-    public int[] getSupportedIds() {
-        return mCarPropertyManager.getPropertyList().stream().mapToInt(
+    public long[] getSupportedIds() {
+        return mCarPropertyManager.getPropertyList().stream().mapToLong(
                 CarPropertyConfig::getPropertyId).toArray();
     }
 
     @Override
-    public SensorSource getOrCreate(int sensorId) {
+    public SensorSource getOrCreate(long sensorId) {
         Log.i(TAG, "getOrCreate: " + sensorId);
 
         // TODO: Handle case where it is not continuous. This returns 0, in that case and then we
         // need to create a periodic query.
-        float sampleRate = mCarPropertyManager.getCarPropertyConfig(sensorId).getMaxSampleRate();
+        float sampleRate = mCarPropertyManager.getCarPropertyConfig(
+                (int) sensorId).getMaxSampleRate();
         SensorDataSource sensorDataProducer = mPropertySensorMap.get(sensorId);
 
         if (sensorDataProducer == null) {
@@ -70,7 +71,7 @@ public class VHALSensorDataGroup extends SensorDataGroup {
     }
 
     @Override
-    public String getSensorName(int id) {
-        return mCarPropertyManager.getCarPropertyConfig(id).toString();
+    public String getSensorName(long id) {
+        return mCarPropertyManager.getCarPropertyConfig((int) id).toString();
     }
 }

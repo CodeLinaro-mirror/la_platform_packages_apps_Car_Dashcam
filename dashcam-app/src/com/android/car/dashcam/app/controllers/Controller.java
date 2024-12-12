@@ -16,20 +16,29 @@
 
 package com.android.car.dashcam.app.controllers;
 
+import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.lifecycle.LifecycleOwner;
 
 import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
 
 /** Base controller */
 public abstract class Controller {
-    protected View mContainer;
+    protected final ViewGroup mContainer;
     protected View mContent;
-    protected DashcamViewModel mDashcamViewModel;
+    protected final DashcamViewModel mDashcamViewModel;
+    protected final LifecycleOwner mLifecycleOwner;
 
-    public Controller(View container, View content, DashcamViewModel mDashcamViewModel) {
+    public Controller(ViewGroup container, View content, DashcamViewModel mDashcamViewModel,
+            LifecycleOwner lifecycleOwner) {
         this.mContainer = container;
         this.mContent = content;
+        mContainer.addView(content);
         this.mDashcamViewModel = mDashcamViewModel;
+        this.mLifecycleOwner = lifecycleOwner;
     }
 
     /** Sets visibility of controller */
@@ -40,4 +49,10 @@ public abstract class Controller {
 
     /** Cleans up any resources such as cameras before closing */
     public abstract void cleanup();
+
+    /** Saved instance state */
+    public void saveInstanceState(@NonNull Bundle outState) {}
+
+    /** Restore instance state */
+    public void restoreInstanceState(@NonNull Bundle inState) {}
 }

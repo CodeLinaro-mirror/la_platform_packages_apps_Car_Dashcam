@@ -16,157 +16,165 @@
 
 package com.android.car.dashcam.app.player;
 
-import android.app.AlertDialog;
+import static android.media.MediaPlayer.SEEK_CLOSEST;
+import static android.media.MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT;
+
+import static com.android.car.dashcam.app.player.PlaybackState.PlaybackMode.ERROR;
+import static com.android.car.dashcam.app.player.PlaybackState.PlaybackMode.FINISHED;
+import static com.android.car.dashcam.app.player.PlaybackState.PlaybackMode.READY;
+import static com.android.car.dashcam.app.player.PlaybackState.PlaybackMode.PAUSED;
+import static com.android.car.dashcam.app.player.PlaybackState.PlaybackMode.PLAYING;
+import static com.android.car.dashcam.app.player.PlaybackState.PlaybackMode.UN_INIT;
+
 import android.content.Context;
-import android.content.DialogInterface;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.util.TypedValue;
-import android.view.LayoutInflater;
 import android.view.Surface;
-import android.view.SurfaceHolder;
-import android.view.SurfaceView;
-import android.view.View;
-import android.widget.TextView;
 
-import androidx.annotation.NonNull;
+import androidx.lifecycle.MutableLiveData;
 
-import com.android.car.dashcam.app.R;
 import com.android.car.dashcam.recording.playlist.SegmentMetaData;
+import com.android.car.dashcam.utils.VideoUtils;
 
 import java.io.File;
 import java.io.IOException;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 
-/** m3u8 playlist player */
+/** Simple playlist player
+ *  <p>
+ *      Usage:
+ *      <ul>
+ *          <li>
+ *              {@link RecordingPlayer#RecordingPlayer(Context, Surface, List)}
+ *              Pass in a list of SegmentMetaData.
+ *          </li>
+ *          <li>
+ *              {@link RecordingPlayer#initializeAsync()} init.
+ *
+ *          </li>
+ *          <li>
+ *              {@link RecordingPlayer#observePlaybackState()} observe state, listen for READY.
+ *
+ *          </li>
+ *          <li>
+ *              {@link PlaybackState.PlaybackMode#READY} when ready to play
+ *          </li>
+ *          <li>
+ *              play(), pause(), seekTo() standard operations.
+ *          </li>
+ *      </ul>
+ *  </p>
+ */
 public class RecordingPlayer {
     private static final String TAG = RecordingPlayer.class.getSimpleName();
-
-    private MediaPlayer mMediaPlayer;
-    private Surface mSurface;
-    private final List<SegmentMetaData> mSegmentMetaData;
-    private int mCurrentSegmentIndex = 0;
-    private boolean mIsPlaying = false;
+    private static final long TIME_UPDATE_INTERVAL = 100L;
     private final Context mContext;
-    private final String mTitle;
-    private TextView mTotalTimeTextView;
-    private TextView mCurrentTimeTextView;
-    private TextView mTotalSegmentsTextView;
-    private TextView mCurrentSegmentTextView;
-    private TextView mStartTimeTextView;
-    private AlertDialog mDialog;
-    private DialogInterface.OnDismissListener mOnDismissListener;
+    private PlaybackState mPlaybackState = new PlaybackState();
+    private MediaPlayer mMediaPlayer;
+    private final Surface mSurface;
+    private final List<SegmentMetaData> mSegmentMetaData;
+    private final MutableLiveData<PlaybackState> mPlaybackStateLiveData =
+            new MutableLiveData<>(mPlaybackState);
+    private boolean mIsPlaying = false;
+    private final long mStartTimeStampMs;
+    private long mTotalTimeMs = 0;
+    private long mCurrentTimeMs = 0;
+    private File mCombinedFile = null;
+    private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
+    Handler mHandler = new Handler(Looper.getMainLooper());
+    private Runnable mRunnable;
 
-
-    /** Pass in all segments meant to be played in the order to be played. */
-    public RecordingPlayer(Context context, String title, List<SegmentMetaData> segments) {
+    /** Pass in all segments in the order to be played. */
+    public RecordingPlayer(Context context, Surface surface, List<SegmentMetaData> segments) {
         this.mContext = context;
-        this.mTitle = title;
+        this.mSurface = surface;
         this.mSegmentMetaData = segments;
+
+        mStartTimeStampMs = mSegmentMetaData
+                .stream()
+                .mapToLong(SegmentMetaData::getSegmentTimestamp)
+                .min()
+                .orElse(-1L);
     }
 
-    /** Plays the m3u8 playlist */
-    public void play() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(mContext);
-        LayoutInflater inflater = LayoutInflater.from(mContext);
-        View dialogView = inflater.inflate(R.layout.dialog_video_playback, null);
+    /** Async initializes player */
+    public MutableLiveData<PlaybackState> initializeAsync() {
+        concatenateSegments();
+        return mPlaybackStateLiveData;
+    }
 
-        mCurrentSegmentIndex = 0;
-        mIsPlaying = true;
+    /** Plays from start */
+    public void play() throws IllegalStateException  {
+        if (mPlaybackState.getPlaybackMode() == UN_INIT) {
+            throw new IllegalStateException("Player not initialized, call initializeAsync");
+        }
 
-        mTotalTimeTextView = dialogView.findViewById(R.id.total_time_text_view);
-        long totalTimeMs = mSegmentMetaData.stream()
-                .mapToLong(SegmentMetaData::getDurationMs)
-                .sum();
-
-        mTotalTimeTextView.setText(mContext.getString(R.string.dialog_label_playback_total_time,
-                formatDuration(totalTimeMs)));
-
-        mCurrentTimeTextView = dialogView.findViewById(R.id.current_time_text_view);
-        mCurrentTimeTextView.setText(
-                mContext.getString(R.string.dialog_label_playback_current_time,
-                        formatDuration(0)));
-
-        mTotalSegmentsTextView = dialogView.findViewById(R.id.total_segments_text_view);
-        mTotalSegmentsTextView.setText(
-                mContext.getString(R.string.dialog_label_playback_total_segments,
-                        mSegmentMetaData.size()));
-
-        mCurrentSegmentTextView = dialogView.findViewById(R.id.current_segment_text_view);
-        mCurrentSegmentTextView.setText(
-                mContext.getString(R.string.dialog_label_playback_current_segment, 1));
-
-        mStartTimeTextView = dialogView.findViewById(R.id.start_time_text_view);
-        mStartTimeTextView.setText(mContext.getString(R.string.dialog_label_playback_start_time,
-                formatTimestamp(mSegmentMetaData.get(0).getSegmentTimestamp())));
-
-        startCurrentTimeUpdater(mCurrentTimeTextView);
-
-        // Create a custom title view
-        View titleView = LayoutInflater.from(mContext)
-                .inflate(R.layout.multi_camera_modal_title, null);
-        TextView titleTextView = titleView.findViewById(R.id.dialog_title);
-        titleTextView.setText(mTitle);
-        titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-
-        mDialog = builder
-                .setView(dialogView)
-                .setCustomTitle(titleView)
-                .setOnDismissListener(dialog -> stop())
-                .show();
-
-        mDialog.getWindow().setLayout(1080, 900);
-
-        mDialog.setOnDismissListener(mOnDismissListener);
-
-        if (mSegmentMetaData.isEmpty()) {
+        if (mSegmentMetaData.isEmpty() || mCombinedFile == null) {
             Log.e(TAG, "No segments found in playlist.");
             return;
         }
 
-        SurfaceView surfaceView = dialogView.findViewById(R.id.video_surface_view);
-        SurfaceHolder surfaceHolder = surfaceView.getHolder();
-        surfaceHolder.addCallback(new SurfaceHolder.Callback() {
-            @Override
-            public void surfaceCreated(@NonNull SurfaceHolder holder) {
-                mSurface = holder.getSurface();
-                if (mDialog != null && mDialog.isShowing()) {
-                    playNextSegment();
-                }
-            }
+        mIsPlaying = true;
 
-            @Override
-            public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int width,
-                    int height) {
-                holder.setFixedSize(width, height);
-            }
+        mCurrentTimeMs = 0;
 
-            @Override
-            public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-                stop();
-                mIsPlaying = false;
-                mSurface = null;
-                mDialog = null;
-            }
-        });
+        startCurrentTimeUpdater();
+        playHelper();
     }
 
-    private void playNextSegment() {
-        if (!mIsPlaying || mCurrentSegmentIndex >= mSegmentMetaData.size()) {
-            mIsPlaying = false;
+    /** Starts playback from the supplied start time */
+    public void play(long startTimeMs) throws IllegalStateException  {
+        if (mPlaybackState.getPlaybackMode() == UN_INIT) {
+            throw new IllegalStateException("Player not initialized, call initializeAsync");
+        }
+
+        if (mSegmentMetaData.isEmpty() || mCombinedFile == null) {
+            Log.e(TAG, "No segments found in playlist.");
             return;
         }
 
-        SegmentMetaData segment = mSegmentMetaData.get(mCurrentSegmentIndex);
-        Uri segmentUri = Uri.fromFile(new File(segment.getSegmentFile()));
+        mIsPlaying = true;
+
+        mCurrentTimeMs = startTimeMs;
+
+        if (mMediaPlayer != null) {
+            mMediaPlayer.seekTo(Math.max(0, mCurrentTimeMs), SEEK_CLOSEST);
+        }
+
+        startCurrentTimeUpdater();
+        playHelper();
+    }
+
+    /** Seeks to time */
+    public void seekTo(long startTimeMs) throws IllegalStateException  {
+        if (mPlaybackState.getPlaybackMode() == UN_INIT) {
+            throw new IllegalStateException("Player not initialized, call initializeAsync");
+        }
+
+        if (mSegmentMetaData.isEmpty() || mCombinedFile == null) {
+            Log.e(TAG, "No segments found in playlist.");
+            return;
+        }
+
+        mCurrentTimeMs = startTimeMs;
+
+        if (mMediaPlayer != null) {
+            mMediaPlayer.seekTo(startTimeMs, SEEK_CLOSEST);
+        }
+    }
+
+    private void playHelper() {
+        if (!mIsPlaying || mSurface == null || !mSurface.isValid()) {
+            return;
+        }
+
+        Uri segmentUri = Uri.fromFile(mCombinedFile);
 
         if (mMediaPlayer != null) {
             mMediaPlayer.reset();
@@ -180,82 +188,165 @@ public class RecordingPlayer {
         mMediaPlayer.setOnPreparedListener(MediaPlayer::start);
 
         mMediaPlayer.setOnCompletionListener(mediaPlayer -> {
-            mCurrentSegmentIndex++;
-            playNextSegment();
+            mIsPlaying = false;
+            mHandler.removeCallbacks(mRunnable);
+
+            mPlaybackState =
+                    new PlaybackState(FINISHED, mTotalTimeMs, mTotalTimeMs, mStartTimeStampMs);
+            mPlaybackStateLiveData.postValue(mPlaybackState);
         });
 
         mMediaPlayer.setOnErrorListener((mediaPlayer, what, extra) -> {
             Log.e(TAG, "MediaPlayer error: " + what + ", " + extra);
-            mCurrentSegmentIndex++;
-            playNextSegment();
+            mIsPlaying = false;
+            mHandler.removeCallbacks(mRunnable);
+
+            mPlaybackState =
+                    new PlaybackState(ERROR, mCurrentTimeMs, mTotalTimeMs, mStartTimeStampMs);
+            mPlaybackStateLiveData.postValue(mPlaybackState);
             return true;
         });
 
         try {
             mMediaPlayer.setDataSource(mContext, segmentUri);
+            mMediaPlayer.setVideoScalingMode(VIDEO_SCALING_MODE_SCALE_TO_FIT);
             mMediaPlayer.prepareAsync();
+            mPlaybackState =
+                    new PlaybackState(PLAYING, mCurrentTimeMs, mTotalTimeMs, mStartTimeStampMs);
+            mPlaybackStateLiveData.postValue(mPlaybackState);
         } catch (IOException | IllegalStateException e) {
             Log.e(TAG, "Error preparing MediaPlayer for segment: " + segmentUri, e);
-            mCurrentSegmentIndex++;
-            playNextSegment();
+            mIsPlaying = false;
+            mHandler.removeCallbacks(mRunnable);
+            mPlaybackState =
+                    new PlaybackState(ERROR, mCurrentTimeMs, mTotalTimeMs, mStartTimeStampMs);
+            mPlaybackStateLiveData.postValue(mPlaybackState);
         }
-
-        mCurrentSegmentTextView.setText(
-                mContext.getString(R.string.dialog_label_playback_current_segment,
-                        mCurrentSegmentIndex + 1));
     }
 
-    /** Stops the playing */
-    public void stop() {
+    /** Pauses the playback */
+    public void pause() throws IllegalStateException  {
+        if (mPlaybackState.getPlaybackMode() == UN_INIT) {
+            throw new IllegalStateException("Player not initialized, call initializeAsync");
+        }
+
+        mIsPlaying = false;
+        if (mMediaPlayer != null && mMediaPlayer.isPlaying()) {
+            mMediaPlayer.pause();
+            mPlaybackState =
+                    new PlaybackState(PAUSED, mCurrentTimeMs, mTotalTimeMs, mStartTimeStampMs);
+            mPlaybackStateLiveData.postValue(mPlaybackState);
+        } else {
+            mPlaybackState =
+                    new PlaybackState(ERROR, mCurrentTimeMs, mTotalTimeMs, mStartTimeStampMs);
+            mPlaybackStateLiveData.postValue(mPlaybackState);
+        }
+    }
+
+    /** Resumes the playback */
+    public void resume() throws IllegalStateException {
+        if (mPlaybackState.getPlaybackMode() == UN_INIT) {
+            throw new IllegalStateException("Player not initialized, call initializeAsync");
+        }
+
+        mIsPlaying = true;
+        if (mMediaPlayer != null) {
+            mMediaPlayer.start();
+            startCurrentTimeUpdater();
+            mPlaybackState =
+                    new PlaybackState(PLAYING, mCurrentTimeMs, mTotalTimeMs, mStartTimeStampMs);
+            mPlaybackStateLiveData.postValue(mPlaybackState);
+        } else {
+            mPlaybackState =
+                    new PlaybackState(ERROR, mCurrentTimeMs, mTotalTimeMs, mStartTimeStampMs);
+            mPlaybackStateLiveData.postValue(mPlaybackState);
+        }
+    }
+
+    /** Cleans up player and surface */
+    public void cleanup() {
         mIsPlaying = false;
         if (mMediaPlayer != null) {
             mMediaPlayer.reset();
             mMediaPlayer.release();
             mMediaPlayer = null;
         }
+
+        if (mSurface != null) {
+            mSurface.release();
+        }
+
+        mPlaybackState = new PlaybackState();
+        mPlaybackStateLiveData.postValue(mPlaybackState);
     }
 
-    public void setOnDismissListener(DialogInterface.OnDismissListener onDismissListener) {
-        this.mOnDismissListener = onDismissListener;
-    }
+    private void startCurrentTimeUpdater() {
+        mHandler.removeCallbacks(mRunnable);
 
-    private void startCurrentTimeUpdater(TextView currentTimeTextView) {
-        Handler handler = new Handler(Looper.getMainLooper());
-        Runnable runnable = new Runnable() {
+        mRunnable = new Runnable() {
             @Override
             public void run() {
-                if (mIsPlaying && mMediaPlayer != null && mDialog != null && mDialog.isShowing()) {
+                if (mIsPlaying && mMediaPlayer != null) {
+                    mCurrentTimeMs = mMediaPlayer.getCurrentPosition();
 
-                    long segmentStartTimeMs = 0;
-                    for (int i = 0; i < mCurrentSegmentIndex; i++) {
-                        segmentStartTimeMs += mSegmentMetaData.get(i).getDurationMs();
-                    }
+                    mPlaybackStateLiveData.postValue(new PlaybackState(PLAYING, mCurrentTimeMs,
+                            mTotalTimeMs, mStartTimeStampMs));
 
-                    long currentTimeMs = mMediaPlayer.getCurrentPosition() + segmentStartTimeMs;
-                    currentTimeTextView.setText(
-                            mContext.getString(R.string.dialog_label_playback_current_time,
-                                    formatDuration(currentTimeMs)));
-                    handler.postDelayed(this, 1000);
+                    mHandler.postDelayed(this, TIME_UPDATE_INTERVAL);
                 }
             }
         };
 
-        handler.postDelayed(runnable, 1000);
+        mHandler.postDelayed(mRunnable, TIME_UPDATE_INTERVAL);
     }
 
-    private String formatDuration(long timeMs) {
-        long totalSeconds = timeMs / 1000;
-        long seconds = totalSeconds % 60;
-        long minutes = (totalSeconds / 60) % 60;
-        long hours = totalSeconds / 3600;
+    private void concatenateSegments() {
+        mExecutor.submit(() -> {
+            List<String> segmentPaths = mSegmentMetaData.stream()
+                    .map(SegmentMetaData::getSegmentFile)
+                    .collect(Collectors.toList());
 
-        return String.format(Locale.getDefault(), "%02d:%02d:%02d", hours, minutes, seconds);
+            mTotalTimeMs = mSegmentMetaData.stream()
+                    .mapToLong(SegmentMetaData::getDurationMs)
+                    .sum();
+
+            mCurrentTimeMs = 0;
+
+            mCombinedFile = new File(mContext.getFilesDir(), "combined.mp4");
+
+            String outputFilePath = mCombinedFile.getAbsolutePath();
+            String result = VideoUtils.combineMp4Segments(mContext, segmentPaths, outputFilePath);
+            if (result != null) {
+                mPlaybackState =
+                        new PlaybackState(READY, mCurrentTimeMs, mTotalTimeMs, mStartTimeStampMs);
+                mPlaybackStateLiveData.postValue(mPlaybackState);
+            } else {
+                Log.e(TAG, "Failed to combine video segments.");
+                mPlaybackState =
+                        new PlaybackState(ERROR, mCurrentTimeMs, mTotalTimeMs, mStartTimeStampMs);
+                mPlaybackStateLiveData.postValue(mPlaybackState);
+            }
+        });
     }
 
-    private String formatTimestamp(long timestamp) {
-        LocalDateTime dateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(timestamp),
-                ZoneId.systemDefault());
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        return dateTime.format(formatter);
+    public long getCurrentTimeMs() {
+        return mCurrentTimeMs;
+    }
+
+    public long getTotalDurationMs() {
+        return mTotalTimeMs;
+    }
+
+    public PlaybackState getPlaybackState() {
+        return mPlaybackState;
+    }
+
+    /** returns playback state observer */
+    public MutableLiveData<PlaybackState> observePlaybackState() {
+        return mPlaybackStateLiveData;
+    }
+
+    private boolean isCombinedFileReady() {
+        return mCombinedFile != null && mCombinedFile.exists();
     }
 }

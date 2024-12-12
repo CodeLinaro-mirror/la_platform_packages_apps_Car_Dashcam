@@ -19,12 +19,10 @@ package com.android.car.dashcam.config;
 /** Top level config class */
 public class Config {
     private Preroll mPreroll;
-    private Record mRecord;
     private EventTriggers mEventTriggers;
 
-    public Config(Preroll preroll, Record record, EventTriggers eventTriggers) {
+    public Config(Preroll preroll, EventTriggers eventTriggers) {
         this.mPreroll = preroll;
-        this.mRecord = record;
         this.mEventTriggers = eventTriggers;
     }
 
@@ -37,14 +35,6 @@ public class Config {
 
     public void setPreroll(Preroll preroll) {
         this.mPreroll = preroll;
-    }
-
-    public Record getRecord() {
-        return mRecord;
-    }
-
-    public void setRecord(Record record) {
-        this.mRecord = record;
     }
 
     public EventTriggers getEventTriggers() {

@@ -19,6 +19,7 @@ package com.android.car.dashcam.service;
 import android.content.Context;
 import android.location.LocationManager;
 import android.os.Binder;
+import android.provider.Settings;
 import android.util.Log;
 
 import com.android.car.dashcam.config.ConfigReader;
@@ -62,6 +63,10 @@ import java.util.stream.Collectors;
  */
 public class TriggerModule extends CarDashcamModuleBase implements ITriggerModule {
     private static final String TAG = TriggerModule.class.getSimpleName();
+    public static final int NO_INIT_ERROR = 0;
+    private static final String TRIGGER_MODULE_ENABLED_SETTING = "dashcam_trigger_module_enabled";
+    private static final int TRIGGER_MODULE_ENABLED_DEFAULT = 1;
+    private boolean mIsEnabled = true;
     private String mOemClientId;
     private Context mContext;
     private List<SensorGroup> mSensorGroups;
@@ -69,7 +74,7 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
     private final List<Trigger<?>> mActiveTriggers = new ArrayList<>();
 
     @Override
-    public void init(Context context, IRecorderModule recorderBinder,
+    public int init(Context context, IRecorderModule recorderBinder,
             List<SensorGroup> sensorGroups, String oemClientId) {
         this.mContext = context;
 
@@ -82,6 +87,43 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
         Log.v(TAG, "SupportedIDs: " + mSensorGroups.stream().map(
                 it -> Arrays.toString(it.getSupportedIds())).collect(Collectors.joining()));
 
+        mIsEnabled = Settings.Secure.getInt(mContext.getContentResolver(),
+                TRIGGER_MODULE_ENABLED_SETTING, TRIGGER_MODULE_ENABLED_DEFAULT) == 1;
+        setEnabled(mIsEnabled);
+
+        return NO_INIT_ERROR;
+    }
+
+    @Override
+    public void setEnabled(boolean enabledTriggerModule) throws SecurityException {
+        enforcePermissions(mContext, "android.car.permission.USE_DASHCAM_TRIGGER");
+        int callingUid = Binder.getCallingUid();
+        String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
+
+        if (!mOemClientId.equals(callingPackage) && !isServiceCalling(callingUid)) {
+            throw new SecurityException("Only OEM allow listed apps can call setEnabled");
+        }
+
+        mIsEnabled = enabledTriggerModule;
+        Settings.Global.putInt(mContext.getContentResolver(), TRIGGER_MODULE_ENABLED_SETTING,
+                mIsEnabled ? 1 : 0);
+
+        if (mIsEnabled) {
+            enabledModule();
+        } else {
+            disabledModule();
+        }
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return mIsEnabled;
+    }
+
+    private void enabledModule() {
+        //Clear it out before building again.
+        disabledModule();
+
         List<EventTrigger> triggers = Objects.requireNonNull(
                 ConfigReader.readConfig(mContext)).getEventTriggers().getEventTriggers();
 
@@ -91,12 +133,21 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
             oemTriggerDescs.add(new TriggerDesc(eventTrigger));
         }
 
-        buildTriggers(oemTriggerDescs, oemClientId);
+        buildTriggers(oemTriggerDescs, mOemClientId);
+    }
+
+    private void disabledModule() {
+        mActiveTriggers.forEach(Trigger::stop);
+        mActiveTriggers.clear();
     }
 
     @Override
     public void addTrigger(TriggerDesc trigger, long sessionId) {
         checkPermissions(sessionId);
+        if (!mIsEnabled) {
+            Log.w(TAG, "TriggerModule is disabled. Ignoring addTrigger request.");
+            return;
+        }
         String clientId = mSessionPackageMap.get(sessionId);
         buildTrigger(trigger, clientId);
     }
@@ -104,6 +155,11 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
     @Override
     public void removeTrigger(TriggerDesc trigger, long sessionId) {
         checkPermissions(sessionId);
+
+        if (!mIsEnabled) {
+            Log.w(TAG, "TriggerModule is disabled. Ignoring addTrigger request.");
+            return;
+        }
 
         String clientId = mSessionPackageMap.get(sessionId);
 
@@ -116,6 +172,7 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
                         .filter(it -> it.getTriggerDesc().equals(trigger))
                         .collect(Collectors.toCollection(ArrayList::new));
 
+        triggers.forEach(Trigger::stop);
         mActiveTriggers.removeAll(triggers);
     }
 
@@ -276,5 +333,9 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
                 || !mSessionPackageMap.get(sessionId).equals(callingPackage)) {
             throw new SecurityException("Invalid SessionId");
         }
+    }
+
+    private boolean isServiceCalling(int callingUid) {
+        return callingUid == android.os.Process.myUid();
     }
 }

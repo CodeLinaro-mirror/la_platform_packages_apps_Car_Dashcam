@@ -17,11 +17,15 @@
     <!-- config file overlay with RRO to supply OEM config, must be in assets -->
     <string name="config_file">config.xml</string>
 
-    <!-- Internal storage allowed -->
-    <bool name="allow_internal">true</bool>
+    <!-- Recording settings -->
+    <bool name="allow_internal_storage">true</bool>
+    <string name="save_location">/storage/emulated/10/Recordings/dashcam</string>
+    <integer name="segment_length_seconds">5</integer>
+    <integer name="max_storage_mb">500</integer>
+    <integer name="max_age_days">7</integer>
 
     <!-- Service -->
-    <bool name="boot_startup_enabled">false</bool>
+    <bool name="boot_startup_enabled">true</bool>
     <bool name="notifications_on">true</bool>
 
     <!-- Sinks -->
@@ -35,7 +39,8 @@
     <bool name="sensor_manager_enabled">true</bool>
 
     <!-- Modules -->
-    <item name="default_app_package" type="string">com.android.car.dashcam.app</item>
+    <item name="default_app_component" type="string">com.android.car.dashcam.app/com.android.car
+        .dashcam.app.</item>
     <item name="recording_module" type="string">com.android.car.dashcam.service/com.android.car.dashcam.service.RecorderModule</item>
     <item name="streaming_module" type="string">com.android.car.dashcam.service/com.android.car.dashcam.service.StreamModule</item>
     <item name="trigger_module" type="string">com.android.car.dashcam.service/com.android.car.dashcam.service.TriggerModule</item>

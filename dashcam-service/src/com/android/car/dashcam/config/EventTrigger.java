@@ -19,14 +19,13 @@ package com.android.car.dashcam.config;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /** Definition of a recording trigger. */
 public class EventTrigger {
 
     private String mName;
     private String mDescription;
-    private final List<CameraType> mCameraTypes;
+    private final List<Long> mCameraIds;
     private SensorType mSensorType;
     private SensorValueType mSensorValueType;
     private int mPropertyID;
@@ -65,16 +64,16 @@ public class EventTrigger {
     }
 
     public EventTrigger() {
-        mCameraTypes = new ArrayList<>();
+        mCameraIds = new ArrayList<>();
     }
 
-    public EventTrigger(String name, String description, List<CameraType> mCameraTypes,
+    public EventTrigger(String name, String description, List<Long> mCameraIds,
             SensorType sensorType, SensorValueType sensorValueType, int propertyID,
             ThresholdType thresholdType, String thresholdValue, String thresholdExtra,
             int recordingLengthMs, int triggerCooldown) {
         this.mName = name;
         this.mDescription = description;
-        this.mCameraTypes = mCameraTypes;
+        this.mCameraIds = mCameraIds;
         this.mSensorType = sensorType;
         this.mSensorValueType = sensorValueType;
         this.mPropertyID = propertyID;
@@ -101,13 +100,13 @@ public class EventTrigger {
         this.mDescription = description;
     }
 
-    /** Add camera type to list of camera types */
-    public void addCameraType(CameraType camera) {
-        this.mCameraTypes.add(camera);
+    /** Add camera ID to list of camera IDs */
+    public void addCameraId(Long camera) {
+        this.mCameraIds.add(camera);
     }
 
-    public List<String> getCameraNames() {
-        return mCameraTypes.stream().map(Enum::name).collect(Collectors.toList());
+    public List<Long> getCameraIds() {
+        return new ArrayList<>(mCameraIds);
     }
 
     public SensorType getSensorType() {
@@ -177,7 +176,7 @@ public class EventTrigger {
     @Override
     public String toString() {
         return "EventTrigger{" + "name='" + mName + '\'' + ", cameras=" + Arrays.toString(
-                mCameraTypes.toArray()) + ", sensorType=" + mSensorType + ", sensorValueType="
+                mCameraIds.toArray()) + ", sensorType=" + mSensorType + ", sensorValueType="
                 + mSensorValueType + ", propertyID=" + mPropertyID + ", thresholdType="
                 + mThresholdType + ", thresholdValue='" + mThresholdValue + '\''
                 + ", thresholdExtra='" + mThresholdExtra + '\'' + ", recordingLength="

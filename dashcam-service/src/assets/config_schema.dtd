@@ -1,34 +1,24 @@
-<!ELEMENT config (preroll, record, event_triggers)>
+<!ELEMENT config (Preroll, EventTriggers)>
 
-    <!ELEMENT preroll (camera)+>
+    <!ELEMENT Preroll (Camera)+>
 
-    <!ELEMENT camera EMPTY>
-    <!ATTLIST camera
-        name
-            (FRONTVIEW|LEFTVIEW|RIGHTVIEW|REARVIEW|SURROUNDVIEW|FRONT_PASSENGERSVIEW|REAR_PASSENGERSVIEW|OTHER) #REQUIRED
-        pre_roll_length_ms CDATA #REQUIRED
-        >
+    <!ELEMENT Camera EMPTY>
+    <!ATTLIST Camera
+        ID CDATA #REQUIRED
+        prerollLengthMs CDATA #REQUIRED >
 
-    <!ELEMENT record EMPTY>
-    <!ATTLIST record
-        save_location CDATA #REQUIRED
-        segment_length_seconds CDATA #REQUIRED
-        max_storage_mb CDATA #REQUIRED
-        max_age_days CDATA #REQUIRED
-        >
+    <!ELEMENT EventTriggers (EventTrigger)+>
 
-    <!ELEMENT event_triggers (event_trigger)+>
-
-    <!ELEMENT event_trigger EMPTY>
-    <!ATTLIST event_trigger
+    <!ELEMENT EventTrigger EMPTY>
+    <!ATTLIST EventTrigger
         name CDATA #REQUIRED
-        camera (FRONTVIEW|LEFTVIEW|RIGHTVIEW|REARVIEW|SURROUNDVIEW|FRONT_PASSENGERSVIEW|REAR_PASSENGERSVIEW|OTHER) #REQUIRED
-        sensor_type (VHAL|COMPOSITE|PERCEPTION|SENSOR_MANAGER) #REQUIRED
-        sensor_value_type (INT|INT_ARRAY|FLOAT|FLOAT_ARRAY|BOOLEAN|STRING) #REQUIRED
-        propertyID CDATA #REQUIRED
+        cameraID CDATA #REQUIRED
+        sensorType (VHAL|COMPOSITE|PERCEPTION|SENSOR_MANAGER) #REQUIRED
+        sensorValueType (INT|INT_ARRAY|FLOAT|FLOAT_ARRAY|BOOLEAN|STRING) #REQUIRED
+        sesnorPropertyID CDATA #REQUIRED
         description CDATA ""
-        threshold_type (AVERAGE|BOOLEAN|EQUALS|LEAP|LEAP_AVERAGE|LEAP_OVER|PEAK|PEAK_HOLD) #REQUIRED
-        threshold_value CDATA #REQUIRED
-        threshold_extra CDATA "0"
-        recording_length_ms CDATA #REQUIRED
-        trigger_cooldown CDATA "10000" >
+        thresholdType (AVERAGE|BOOLEAN|EQUALS|LEAP|LEAP_AVERAGE|LEAP_OVER|PEAK|PEAK_HOLD) #REQUIRED
+        thresholdValue CDATA #REQUIRED
+        thresholdExtra CDATA "0"
+        recordingLengthMs CDATA #REQUIRED
+        triggerCooldown CDATA "10000" >

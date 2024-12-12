@@ -51,6 +51,7 @@ import java.util.stream.Collectors;
 public class StreamModule extends CarDashcamModuleBase implements IStreamModule {
     public static final String TAG = StreamModule.class.getSimpleName();
 
+    public static final int NO_INIT_ERROR = 0;
     private final Map<Long, Set<FrameSink>> mSessionSinks = new ConcurrentHashMap<>();
     private Context mContext;
     private List<SensorGroup> mSensorFrameGroups;
@@ -59,7 +60,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
             new ConcurrentHashMap<>();
 
     @Override
-    public void init(Context context, List<SensorGroup> sensorGroups) {
+    public int init(Context context, List<SensorGroup> sensorGroups) {
         this.mContext = context;
         this.mSensorFrameGroups = sensorGroups;
         HandlerThread handlerThread = new HandlerThread("Snapshot Thread");
@@ -80,6 +81,8 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
                         + camera.getName());
             }
         }
+
+        return NO_INIT_ERROR;
     }
 
     @Override
@@ -92,10 +95,10 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     public List<CameraDescription> getSupportedCameraDescriptions() {
         List<CameraDescription> cameraDescriptionList = new ArrayList<>();
 
-        int[] ids = mSensorFrameGroups.stream().flatMapToInt(
+        long[] ids = mSensorFrameGroups.stream().flatMapToLong(
                 group -> Arrays.stream(group.getSupportedIds())).toArray();
 
-        for (int id : ids) {
+        for (long id : ids) {
             SensorGroup group = getSourceGroup(id, mSensorFrameGroups);
             SensorFrameSource source = (SensorFrameSource) getSource(id, mSensorFrameGroups);
             String name = group.getSensorName(id);
@@ -110,7 +113,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     @Override
-    public CameraDescription getCameraDescription(int sensorId) {
+    public CameraDescription getCameraDescription(long sensorId) {
         SensorGroup group = getSourceGroup(sensorId, mSensorFrameGroups);
         SensorFrameSource source = (SensorFrameSource) getSource(sensorId, mSensorFrameGroups);
 
@@ -135,20 +138,20 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     @Override
-    public void previewStartCameraSurface(OutputSurface outputSurface, int cameraType,
+    public void previewStartCameraSurface(OutputSurface outputSurface, long cameraId,
             long sessionId) {
 
         checkSessionAndPermission(sessionId);
 
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraType, mSensorFrameGroups);
+        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
 
         if (source == null) {
-            Log.e(TAG, "previewCameraSurface failed, unsupported camera type: " + cameraType);
+            Log.e(TAG, "previewCameraSurface failed, unsupported camera type: " + cameraId);
         }
 
         boolean isNative = mContext.getResources().getBoolean(R.bool.native_renderer);
         FrameRendererSink player = new FrameRendererSink(outputSurface.getSurface(), source,
-                buffer -> returnFrameBuffer(cameraType, buffer), isNative);
+                buffer -> returnFrameBuffer(cameraId, buffer), isNative);
         Set<FrameSink> sinks = mSessionSinks.computeIfAbsent(sessionId, k -> new HashSet<>());
 
         if (!sinks.add(player)) {
@@ -160,15 +163,15 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     @Override
-    public void previewStopCameraSurface(int cameraType, long sessionId) {
+    public void previewStopCameraSurface(long cameraId, long sessionId) {
         checkSessionAndPermission(sessionId);
 
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraType, mSensorFrameGroups);
+        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
 
         Set<FrameSink> sinks = mSessionSinks.getOrDefault(sessionId, new HashSet<>());
 
         List<FrameSink> players = sinks.stream().filter(
-                it -> it.getSource().getSensorId() == cameraType).collect(Collectors.toList());
+                it -> it.getSource().getSensorId() == cameraId).collect(Collectors.toList());
 
         players.forEach(player -> {
             player.stop();
@@ -179,13 +182,13 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
 
         //Only stop if there are no sinks set.
         if (source != null && !source.inSinkAttached()) {
-            Log.v(TAG, "stopStream stopping cameratype: " + cameraType);
+            Log.v(TAG, "stopStream stopping cameraId: " + cameraId);
             source.stop();
         }
     }
 
     @Override
-    public void setStreamCallback(int cameraType, long sessionId, ISensorFrameCallback callback) {
+    public void setStreamCallback(long cameraId, long sessionId, ISensorFrameCallback callback) {
         checkSessionAndPermission(sessionId);
 
         if (callback == null) {
@@ -193,10 +196,10 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
             return;
         }
 
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraType, mSensorFrameGroups);
+        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
 
         if (source == null) {
-            Log.e(TAG, "previewCameraCallback failed, unsupported camera type: " + cameraType);
+            Log.e(TAG, "previewCameraCallback failed, unsupported camera type: " + cameraId);
             return;
         }
 
@@ -204,14 +207,14 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     @Override
-    public void removeStreamCallback(int cameraType, long sessionId,
+    public void removeStreamCallback(long cameraId, long sessionId,
             ISensorFrameCallback callback) {
         checkSessionAndPermission(sessionId);
 
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraType, mSensorFrameGroups);
+        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
 
         if (source == null) {
-            Log.e(TAG, "previewCameraCallback failed, unsupported camera type: " + cameraType);
+            Log.e(TAG, "previewCameraCallback failed, unsupported camera type: " + cameraId);
             return;
         }
 
@@ -219,25 +222,25 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
 
         //Only stop if there are no sinks set.
         if (!source.inSinkAttached()) {
-            Log.v(TAG, "stopStream stopping cameratype: " + cameraType);
+            Log.v(TAG, "stopStream stopping cameraId: " + cameraId);
             source.stop();
         }
     }
 
     @Override
-    public void returnFrameBuffer(int cameraType, SensorFrameDescriptor buffer) {
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraType, mSensorFrameGroups);
+    public void returnFrameBuffer(long cameraId, SensorFrameDescriptor buffer) {
+        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
         source.releaseFrame(buffer);
     }
 
     @Override
-    public void startStream(int cameraType, long sessionId) {
+    public void startStream(long cameraId, long sessionId) {
         checkSessionAndPermission(sessionId);
 
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraType, mSensorFrameGroups);
+        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
 
         if (source == null) {
-            Log.e(TAG, "startStream failed, uninitialized cameratype: " + cameraType);
+            Log.e(TAG, "startStream failed, uninitialized cameraId: " + cameraId);
             return;
         }
 
@@ -245,13 +248,13 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     @Override
-    public void stopStream(int cameraType, long sessionId) {
+    public void stopStream(long cameraId, long sessionId) {
         checkSessionAndPermission(sessionId);
 
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraType, mSensorFrameGroups);
+        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
 
         if (source == null) {
-            Log.e(TAG, "stopStream failed, uninitialized cameratype: " + cameraType);
+            Log.e(TAG, "stopStream failed, uninitialized cameraId: " + cameraId);
             return;
         }
 
@@ -261,7 +264,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
 
         List<FrameSink> activeSinks = sinks
                 .stream()
-                .filter(s -> s.getSource().getSensorId() == cameraType)
+                .filter(s -> s.getSource().getSensorId() == cameraId)
                 .toList();
 
         activeSinks.forEach(it -> {
@@ -271,7 +274,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
 
         //Only stop if there are no sinks set.
         if (!source.inSinkAttached()) {
-            Log.v(TAG, "stopStream stopping cameratype: " + cameraType);
+            Log.v(TAG, "stopStream stopping cameraId: " + cameraId);
             source.stop();
         }
     }
@@ -281,14 +284,14 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
      */
     static class SnapshotSessionData {
         public static final int ONE_SHOT_SESSION_ID = 0;
-        public final int cameraId;
+        public final long cameraId;
         public final long snapshotSessionId;
         public final SnapshotRequest request;
         public final ISnapshotCallback mCallback;
         public final Handler handler;
         public Runnable mSnapshotTask;
 
-        SnapshotSessionData(int cameraId, long snapshotSessionId,
+        SnapshotSessionData(long cameraId, long snapshotSessionId,
                 SnapshotRequest request, Handler handler,
                 ISnapshotCallback callback) {
             this.cameraId = cameraId;

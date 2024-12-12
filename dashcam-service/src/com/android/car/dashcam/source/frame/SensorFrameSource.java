@@ -40,8 +40,8 @@ public abstract class SensorFrameSource implements SensorSource {
         this.mCameraType = cameraType;
     }
 
-    public int getSensorId() {
-        return (int) mCameraType;
+    public long getSensorId() {
+        return mCameraType;
     }
 
     /** Initiates frame acquisition */

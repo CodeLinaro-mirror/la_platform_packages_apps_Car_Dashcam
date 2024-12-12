@@ -25,6 +25,21 @@ import java.util.List;
 
 public interface ITriggerModule {
     /**
+     * Sets if trigger module is enabled - can only be called by oemClientId otherwise will
+     *  throw security exception
+     * @param automaticTriggersEnabled boolean value to set automatic recording enable state.
+     * @throws SecurityException thrown if non-OEM allow listed client calls method.
+     */
+    void setEnabled(boolean automaticTriggersEnabled) throws SecurityException;
+
+    /**
+     * Returns boolean value indicating is Trigger Module is enabled. OEM client apps can toggle
+     * using {@link ITriggerModule#setEnabled(boolean)}
+     *
+     * @return boolean value indicates if module is enabled.
+     */
+    boolean isEnabled();
+    /**
      * Initializes the trigger module.
      *
      * @param context      The Context to grab the location service.
@@ -32,7 +47,7 @@ public interface ITriggerModule {
      * @param sensorGroups The sensors to monitor for triggers.
      * @param oemClientId  The client ID associated with OEM triggers, typically the package name.
      */
-    void init(Context context, IRecorderModule recorder, List<SensorGroup> sensorGroups,
+    int init(Context context, IRecorderModule recorder, List<SensorGroup> sensorGroups,
             String oemClientId);
 
     /**

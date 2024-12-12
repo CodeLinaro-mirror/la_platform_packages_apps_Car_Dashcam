@@ -22,6 +22,8 @@ import androidx.annotation.NonNull;
 
 import com.android.car.dashcam.sink.data.TriggerDesc;
 
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -30,7 +32,7 @@ public class RecordingRequestBuilder {
 
     @RecordingSession
     private long mSessionId;
-    private List<String> mSensorNames;
+    private List<Long> mSensorIds;
     private Location mLocation = null;
     private TriggerDesc mTrigger;
     private RecordingLength mRecordingLength;
@@ -39,14 +41,14 @@ public class RecordingRequestBuilder {
             new RecordingRequestResultListener();
 
     /**
-     * Build a recording request. Converts camera type name
-     * {@link com.android.car.dashcam.config.CameraType} string to camera type int.
+     * Build a recording request. Converts Camera Name {@link
+     * com.android.car.dashcam.config.Camera.CameraType} string to camera type int.
      *
      * @param trigger description of the trigger that started this recording.
      */
     public RecordingRequestBuilder(TriggerDesc trigger) {
         this.mTrigger = trigger;
-        this.mSensorNames = trigger.getRecordingSensorNames();
+        this.mSensorIds = trigger.getRecordingSensorIds();
         this.mRecordingLength = new RecordingLength(
                 trigger.getRecordingLengthMs() > 0 ? RecordingLength.DEFINITE
                         : RecordingLength.INDEFINITE, trigger.getRecordingLengthMs());
@@ -60,10 +62,10 @@ public class RecordingRequestBuilder {
 
     /**
      * Sets sensors to record.
-     * @param sensorNames names of sensors to record.
+     * @param sensorIds Ids of sensors to record.
      */
-    public RecordingRequestBuilder setSensorNames(List<String> sensorNames) {
-        this.mSensorNames = sensorNames;
+    public RecordingRequestBuilder setSensorIds(List<Long> sensorIds) {
+        this.mSensorIds = sensorIds;
         return this;
     }
 
@@ -94,8 +96,9 @@ public class RecordingRequestBuilder {
 
     /** Build request */
     public List<RecordingRequest> build() {
-        return mSensorNames.stream().map(sensorName -> new RecordingRequest(mSessionId, sensorName,
-                System.currentTimeMillis(), mLocation, mRecordingLength, mTrigger,
+        long timestampMs = ZonedDateTime.now(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        return mSensorIds.stream().map(sensorId -> new RecordingRequest(mSessionId, sensorId,
+                timestampMs, mLocation, mRecordingLength, mTrigger,
                 mRecordingRequestResultListener)).collect(Collectors.toList());
     }
 }

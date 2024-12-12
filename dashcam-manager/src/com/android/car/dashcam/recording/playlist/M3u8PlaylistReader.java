@@ -27,7 +27,6 @@ import com.android.car.dashcam.m3u8lib.elements.MetaData;
 import com.android.car.dashcam.m3u8lib.elements.ProgramDateTime;
 import com.android.car.dashcam.m3u8lib.elements.StreamInfo;
 
-import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -47,6 +46,8 @@ public class M3u8PlaylistReader {
      * @param m3u8File playlist file
      */
     public static PlaylistMetaData extractPlaylistMetadata(String m3u8File) {
+        if (m3u8File == null) return null;
+
         List<SegmentMetaData> metadataList = new ArrayList<>();
 
         try (FileInputStream fis = new FileInputStream(m3u8File)) {
@@ -57,12 +58,11 @@ public class M3u8PlaylistReader {
             for (Element segment : segments) {
 
                 String segmentFilePath = segment.getAttributes().get(Element.KEY_PATH);
-                String startTimestampString = segment.getAttributes().get("START-TIME");
-                LocalDateTime startDateTime = LocalDateTime.parse(startTimestampString,
-                        DateTimeFormatter.ISO_DATE_TIME);
+                String startTimeString = segment.getAttributes().get("START-TIME");
+                LocalDateTime startDateTime = LocalDateTime.parse(startTimeString, FORMATTER);
                 long segmentStartTime =
                         startDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-                float duration = Float.parseFloat(
+                float durationSeconds = Float.parseFloat(
                         segment.getAttributes().get(Element.KEY_ELEMENT_VALUE));
 
                 Location location = null;
@@ -74,7 +74,7 @@ public class M3u8PlaylistReader {
                 }
 
                 metadataList.add(new SegmentMetaData(segmentFilePath, segmentStartTime,
-                        (long) (duration * 1000), location));
+                        (long) (durationSeconds * 1000), location));
             }
 
 
@@ -90,8 +90,7 @@ public class M3u8PlaylistReader {
                 startTimestampString =
                         programDateTime.getAttributes().get(ProgramDateTime.KEY_REQUIRED_DATE_TIME);
             }
-            LocalDateTime ldtStartTime = LocalDateTime.parse(
-                    startTimestampString, DateTimeFormatter.ISO_DATE_TIME);
+            LocalDateTime ldtStartTime = LocalDateTime.parse(startTimestampString, FORMATTER);
             long startTime = ldtStartTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
 
             Custom sessionElement = playlist.getCustomElement("EXT-X-SESSION-ID");
@@ -123,8 +122,9 @@ public class M3u8PlaylistReader {
             List<PlaylistMetaDataElement> playlistMetaDataElements = new ArrayList<>();
             List<MetaData> metaDataElements = playlist.getElements(MetaData.class);
             metaDataElements.forEach(it -> {
-                long timestamp = Long.parseLong(
-                        it.getAttributes().get(MetaData.KEY_REQUIRED_TIME_STAMP));
+                String timestampString = it.getAttributes().get(MetaData.KEY_REQUIRED_TIME_STAMP);
+                LocalDateTime dateTime = LocalDateTime.parse(timestampString, FORMATTER);
+                long timestamp = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
                 String name = it.getAttributes().get(MetaData.KEY_REQUIRED_META_DATA_NAME);
                 playlistMetaDataElements.add(new PlaylistMetaDataElement(name, timestamp));
             });
@@ -135,31 +135,5 @@ public class M3u8PlaylistReader {
             Log.e(TAG, "Error reading M3U8 playlist", e);
             return null;
         }
-    }
-
-    /**
-     * Reads supplied m3u8 playlist file and returns a list of files described in the playlist.
-     *
-     * @param m3u8PlaylistFile playlist file
-     * @return a list of files described in the playlist file
-     * @throws IOException issue reading file
-     */
-    public static List<String> parsePlaylistToFiles(File m3u8PlaylistFile) throws IOException {
-        List<String> segmentFilePaths = new ArrayList<>();
-        try (FileInputStream fis = new FileInputStream(m3u8PlaylistFile)) {
-            M3u8Playlist playlist = M3u8Playlist.read(fis);
-            List<Element> segments = playlist.getSegments();
-
-            for (Element segment : segments) {
-                String path = segment.getAttributes().get(Element.KEY_PATH);
-                segmentFilePaths.add(path);
-            }
-
-        } catch (IllegalArgumentException e) {
-            Log.e(TAG, "Error parsePlaylistToFiles", e);
-            return null;
-        }
-
-        return segmentFilePaths;
     }
 }

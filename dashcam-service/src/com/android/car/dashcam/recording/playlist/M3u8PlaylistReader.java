@@ -42,6 +42,8 @@ import java.util.List;
 public class M3u8PlaylistReader {
     private static final String TAG = M3u8PlaylistReader.class.getSimpleName();
 
+    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
+
     /**
      * Extracts metadata from an M3U8 playlist file and creates a Recording object.
      *
@@ -118,16 +120,12 @@ public class M3u8PlaylistReader {
             }
 
             ProgramDateTime programDateTime = playlist.getElement(ProgramDateTime.class);
-            String startTimestampString =
-                    null;
+            String startTimestampString = "";
             if (programDateTime != null) {
                 startTimestampString =
                         programDateTime.getAttributes().get(ProgramDateTime.KEY_REQUIRED_DATE_TIME);
             }
-            LocalDateTime triggerDateTime = LocalDateTime.parse(
-                    startTimestampString, DateTimeFormatter.ISO_DATE_TIME);
-            long startTime = triggerDateTime.atZone(
-                    ZoneId.systemDefault()).toInstant().toEpochMilli();
+            long startTime = timeStringToTimeStamp(startTimestampString);
 
             Encoding encoding = playlist.getElement(Encoding.class);
             String encodingString = null;
@@ -141,7 +139,12 @@ public class M3u8PlaylistReader {
 
             List<String> segments = parsePlaylistToFiles(m3u8File);
 
-            long endTime = (startTime + (lengthSeconds * 1_000));
+            String endTimeString = "";
+            Custom endTimeElement = playlist.getCustomElement("EXT-X-ENDTIME");
+            if (endTimeElement != null) {
+                endTimeString = endTimeElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE);
+            }
+            long endTime = timeStringToTimeStamp(endTimeString);
 
             return new Recording(cameraType, clientId, thumbnailUri, m3u8File.getAbsolutePath(),
                     startTime, resolution, duration, recordingLength, encodingString,
@@ -151,6 +154,12 @@ public class M3u8PlaylistReader {
             Log.e(TAG, "Error reading RecordingMetaData", e);
             return null;
         }
+    }
+
+    private static long timeStringToTimeStamp(String timeString) {
+        if (timeString == null || timeString.isEmpty()) return 0;
+        return LocalDateTime.parse(timeString, FORMATTER).atZone(
+                ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
     /**

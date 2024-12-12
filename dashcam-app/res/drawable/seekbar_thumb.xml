@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/seekbar_separator" />
+            <size
+                android:width="@dimen/seekbar_thumb_separator_width"
+                android:height="@dimen/seekbar_thumb_height" />
+            <corners android:radius="@dimen/seekbar_radius"/>
+        </shape>
+    </item>
+
+    <item
+        android:left="4dp"
+        android:right="4dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/seekbar_thumb" />
+            <size
+                android:width="@dimen/seekbar_thumb_width"
+                android:height="@dimen/seekbar_thumb_height" />
+            <corners android:radius="@dimen/seekbar_radius"/>
+        </shape>
+    </item>
+</layer-list>

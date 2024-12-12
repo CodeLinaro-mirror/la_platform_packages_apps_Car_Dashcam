@@ -30,10 +30,10 @@ public class SensorManagerDataSource extends SensorDataSource implements SensorE
     SensorManager mSensorManager;
     Sensor mSensor;
 
-    public SensorManagerDataSource(SensorManager sensorManager, int sensorId) {
-        super(sensorId);
+    public SensorManagerDataSource(SensorManager sensorManager, long sensorId) {
+        super((int) sensorId);
         this.mSensorManager = sensorManager;
-        mSensor = sensorManager.getDefaultSensor(sensorId, true);
+        mSensor = sensorManager.getDefaultSensor((int) sensorId, true);
         Log.v("SensorManagerDataSource", "mSensor: " + mSensor);
         mSensorManager.registerListener(this, mSensor, SensorManager.SENSOR_DELAY_UI);
     }

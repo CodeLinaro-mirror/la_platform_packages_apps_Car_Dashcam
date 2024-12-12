@@ -15,18 +15,71 @@
   ~ limitations under the License.
   -->
 <resources xmlns:android="http://schemas.android.com/apk/res/android">
-    <color name="button_text">@*android:color/car_body1_light</color>
-    <color name="button_background">@*android:color/car_card_dark</color>
-    <color name="checkbox_text">@*android:color/car_body1_light</color>
-    <color name="checkbox_background">@*android:color/car_card_dark</color>
-    <color name="textview_background">@*android:color/car_card_dark</color>
+    <!-- palette -->
+    <color name="surface_container">#1C2024</color>
+    <color name="primary_color">#91CEF5</color>
+    <color name="on_primary">#00344B</color>
+    <color name="secondary_primary">#0B57D0</color>
+    <color name="secondary_container">#374955</color>
+    <color name="secondary_container_translucent">#7B374955</color>
+    <color name="on_secondary_container">#D2E5F4</color>
+    <color name="on_surface_variant">#C1C7CE</color>
+    <color name="lowlight_color">#313539</color>
+    <color name="icon_color">#DFE3E7</color>
 
-    <color name="recording_status_error">#FF0000</color>
-    <color name="recording_status_ready">#00FF00</color>
-    <color name="recording_status_recording">#0000FF</color>
-    <color name="recording_status_unavailable">#808080</color>
+    <color name="black">#000000</color>
+    <color name="white">#EEF1F6</color>
+    <color name="light_grey">#A5ACB2</color>
+    <color name="grey">#41484D</color>
+    <color name="red">#FF4242</color>
 
-    <color name="snapshot_status_stop">#FF0000</color>
-    <color name="snapshot_status_start">#00FF00</color>
+    <color name="divider_color">@color/grey</color>
+    <color name="ripple_color">@color/secondary_container</color>
+
+    <color name="text_primary">@color/white</color>
+    <color name="text_secondary">@color/light_grey</color>
+
+    <!-- components -->
+    <color name="button_normal_color">@color/secondary_container</color>
+    <color name="button_selected_color">@color/primary_color</color>
+    <color name="button_disabled_color">@color/surface_container</color>
+    <color name="selected_red">@color/red</color>
+
+    <!-- items -->
+    <color name="nav_bar_background">@color/surface_container</color>
+    <color name="nav_item_background_active">@color/secondary_container</color>
+    <color name="nav_item_background_inactive">@color/surface_container</color>
+    <color name="nav_item_icon_active">@color/on_secondary_container</color>
+    <color name="nav_item_icon_inactive">@color/icon_color</color>
+    <color name="nav_text_active">@color/on_secondary_container</color>
+    <color name="nav_text_inactive">@color/icon_color</color>
+
+    <color name="recording_status_error">@color/surface_container</color>
+    <color name="recording_status_ready">@color/primary_color</color>
+    <color name="recording_status_recording">@color/selected_red</color>
+    <color name="recording_status_unavailable">@color/light_grey</color>
+
+    <color name="checkbox_checked_color">@color/secondary_primary</color>
+    <color name="checkbox_unchecked_color">@color/surface_container</color>
+    <color name="checkbox_outline_color">@color/text_primary</color>
+
+    <color name="camera_picked">@color/button_selected_color</color>
+    <color name="camera_not_picked">@color/white</color>
+    <color name="camera_picked_unavailable">@color/recording_status_unavailable</color>
+    <color name="camera_picked_error">@color/recording_status_error</color>
+    <color name="camera_picker_background">@color/surface_container</color>
+
+    <color name="seekbar_background">@color/secondary_container</color>
+    <color name="seekbar_highlight">@color/primary_color</color>
+    <color name="seekbar_thumb">@color/primary_color</color>
+    <color name="seekbar_separator">@color/surface_container</color>
+
+    <color name="switch_thumb_on">@color/on_secondary_container</color>
+    <color name="switch_thumb_off">@color/on_primary</color>
+    <color name="switch_track_on">@color/primary_color</color>
+    <color name="switch_track_off">@color/light_grey</color>
+
+    <color name="default_tick_color">@color/primary_color</color>
+    <color name="default_tick_secondary_color">@color/secondary_container</color>
 </resources>
 

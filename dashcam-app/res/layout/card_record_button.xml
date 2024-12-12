@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/button_record_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="@dimen/button_record_padding">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_record"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:layout_margin="@dimen/button_record_container_margin"
+        android:contentDescription="@string/button_record_description"
+        android:scaleType="fitXY"
+        android:textAppearance="@style/RecordButtonTextStyle"
+        app:icon="@drawable/ic_recording_status_unavailable"
+        app:iconGravity="start"
+        app:iconPadding="@dimen/button_record_icon_padding"
+        app:iconSize="@dimen/button_record_icon_size"
+        app:rippleColor="@color/ripple_color"
+        app:shapeAppearance="@style/RoundedSquare" />
+</LinearLayout>
