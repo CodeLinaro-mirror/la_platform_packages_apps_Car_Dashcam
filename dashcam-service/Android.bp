@@ -36,6 +36,8 @@ android_app {
     certificate: "platform",
     privileged: true,
 
+    min_sdk_version : "35",
+    target_sdk_version: "35",
     platform_apis : true,
 
     enforce_uses_libs: false,
