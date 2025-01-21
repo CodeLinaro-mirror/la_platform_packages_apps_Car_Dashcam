@@ -39,8 +39,7 @@
     <bool name="sensor_manager_enabled">true</bool>
 
     <!-- Modules -->
-    <item name="default_app_component" type="string">com.android.car.dashcam.app/com.android.car
-        .dashcam.app.</item>
+    <item name="default_app_component" type="string">com.android.car.dashcam.app/com.android.car.dashcam.app.DashcamActivity</item>
     <item name="recording_module" type="string">com.android.car.dashcam.service/com.android.car.dashcam.service.RecorderModule</item>
     <item name="streaming_module" type="string">com.android.car.dashcam.service/com.android.car.dashcam.service.StreamModule</item>
     <item name="trigger_module" type="string">com.android.car.dashcam.service/com.android.car.dashcam.service.TriggerModule</item>

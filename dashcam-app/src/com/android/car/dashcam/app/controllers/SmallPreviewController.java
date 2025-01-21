@@ -175,9 +175,9 @@ public class SmallPreviewController extends Controller {
 
         ImageView imageView = smallPreviewItem.findViewById(R.id.small_preview_icon);
         if ((displayRecording == null && isRecording) || camera == null) {
-            imageView.setImageResource(R.drawable.ic_video_camera_strike);
+            state.isEnabled = false;
         } else {
-            imageView.setImageResource(R.drawable.ic_video_camera);
+            state.isEnabled = true;
         }
 
         setRowState(smallPreviewItem, state);
@@ -257,6 +257,8 @@ public class SmallPreviewController extends Controller {
                 }
             }
         });
+
+        setRowState(smallPreviewItem, state);
     }
 
     private void addBlankPreview() {
@@ -297,8 +299,9 @@ public class SmallPreviewController extends Controller {
         });
 
         populateRecordingThumbnail((ViewGroup) smallPreviewItem, camera, displayRec);
-
         mContentContainer.addView(smallPreviewItem);
+
+        setRowState(smallPreviewItem, state);
     }
 
     private void addBlankThumbnail() {
@@ -352,21 +355,27 @@ public class SmallPreviewController extends Controller {
                     mContainer.getResources().getColor(R.color.primary_color, null));
             ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
                     mContainer.getResources().getColor(R.color.primary_color, null));
-            ((ImageView) viewGroup.findViewById(R.id.small_preview_icon)).setColorFilter(
-                    mContainer.getResources().getColor(R.color.on_primary, null));
+            ImageView imageView = viewGroup.findViewById(R.id.small_preview_icon);
+            imageView.setImageResource(R.drawable.ic_video_camera);
+            imageView.setColorFilter(mContainer.getResources().getColor(R.color.on_primary, null));
         } else if (state.isEnabled) {
             viewGroup.setBackgroundColor(
                     mContainer.getResources().getColor(R.color.lowlight_color, null));
             ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
                     mContainer.getResources().getColor(R.color.text_primary, null));
-            ((ImageView) viewGroup.findViewById(R.id.small_preview_icon)).setColorFilter(
+            ImageView imageView = viewGroup.findViewById(R.id.small_preview_icon);
+            imageView.setImageResource(R.drawable.ic_video_camera);
+            imageView.setColorFilter(
                     mContainer.getResources().getColor(R.color.text_primary, null));
         } else {
             viewGroup.setBackgroundColor(
                     mContainer.getResources().getColor(R.color.lowlight_color, null));
             ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
                     mContainer.getResources().getColor(R.color.text_secondary, null));
-            ((ImageView) viewGroup.findViewById(R.id.small_preview_icon)).setColorFilter(
+
+            ImageView imageView = viewGroup.findViewById(R.id.small_preview_icon);
+            imageView.setImageResource(R.drawable.ic_video_camera_strike);
+            imageView.setColorFilter(
                     mContainer.getResources().getColor(R.color.text_secondary, null));
         }
     }
@@ -378,16 +387,18 @@ public class SmallPreviewController extends Controller {
             ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
                     mContainer.getResources().getColor(R.color.primary_color, null));
 
-            viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.VISIBLE);
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.GONE);
 
-            ((ImageView) viewGroup.findViewById(R.id.small_preview_selected)).setColorFilter(
-                    mContainer.getResources().getColor(R.color.on_primary, null));
+            ImageView imageView = viewGroup.findViewById(R.id.small_preview_selected);
+            imageView.setVisibility(View.VISIBLE);
+            imageView.setImageResource(R.drawable.ic_camera_inverse);
+            imageView.setColorFilter(mContainer.getResources().getColor(R.color.on_primary, null));
         } else if (state.isEnabled) {
             viewGroup.setBackgroundColor(
                     mContainer.getResources().getColor(R.color.text_primary, null));
             ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
                     mContainer.getResources().getColor(R.color.text_primary, null));
+
             viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.GONE);
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.VISIBLE);
         } else {
@@ -395,9 +406,13 @@ public class SmallPreviewController extends Controller {
                     mContainer.getResources().getColor(R.color.lowlight_color, null));
             ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
                     mContainer.getResources().getColor(R.color.text_secondary, null));
-            viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.VISIBLE);
+
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.GONE);
-            ((ImageView) viewGroup.findViewById(R.id.small_preview_selected)).setColorFilter(
+
+            ImageView imageView = viewGroup.findViewById(R.id.small_preview_selected);
+            imageView.setVisibility(View.VISIBLE);
+            imageView.setImageResource(R.drawable.ic_video_camera_strike);
+            imageView.setColorFilter(
                     mContainer.getResources().getColor(R.color.text_secondary, null));
         }
     }
@@ -408,25 +423,35 @@ public class SmallPreviewController extends Controller {
                     mContainer.getResources().getColor(R.color.primary_color, null));
             ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
                     mContainer.getResources().getColor(R.color.on_primary, null));
-            viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.GONE);
-            viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.VISIBLE);
-            ((ImageView) viewGroup.findViewById(R.id.small_preview_selected)).setColorFilter(
-                    mContainer.getResources().getColor(R.color.on_primary, null));
+            viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.INVISIBLE);
+
+            ImageView imageView = viewGroup.findViewById(R.id.small_preview_selected);
+            imageView.setVisibility(View.VISIBLE);
+            imageView.setImageResource(R.drawable.ic_camera_inverse);
+            imageView.setColorFilter(mContainer.getResources().getColor(R.color.on_primary, null));
         } else if (state.isEnabled) {
             viewGroup.setBackgroundColor(
                     mContainer.getResources().getColor(R.color.text_primary, null));
             ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
                     mContainer.getResources().getColor(R.color.text_primary, null));
             viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.VISIBLE);
-            viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.GONE);
+
+            ImageView imageView = viewGroup.findViewById(R.id.small_preview_selected);
+            imageView.setVisibility(View.GONE);
+            imageView.setImageResource(R.drawable.ic_camera);
+            imageView.setColorFilter(
+                    mContainer.getResources().getColor(R.color.text_primary, null));
         } else {
             viewGroup.setBackgroundColor(
                     mContainer.getResources().getColor(R.color.lowlight_color, null));
             ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
                     mContainer.getResources().getColor(R.color.text_secondary, null));
-            viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.GONE);
-            viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.VISIBLE);
-            ((ImageView) viewGroup.findViewById(R.id.small_preview_selected)).setColorFilter(
+            viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.INVISIBLE);
+
+            ImageView imageView = viewGroup.findViewById(R.id.small_preview_selected);
+            imageView.setVisibility(View.VISIBLE);
+            imageView.setImageResource(R.drawable.ic_video_camera_strike);
+            imageView.setColorFilter(
                     mContainer.getResources().getColor(R.color.text_secondary, null));
         }
     }

@@ -21,9 +21,14 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LifecycleOwner;
 
+import com.android.car.dashcam.app.R;
 import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
+
+import com.google.android.material.snackbar.Snackbar;
 
 /** Base controller */
 public abstract class Controller {
@@ -55,4 +60,15 @@ public abstract class Controller {
 
     /** Restore instance state */
     public void restoreInstanceState(@NonNull Bundle inState) {}
+
+    void showToast(@StringRes int stringRes, String... args) {
+        String text = mContent.getContext().getString(stringRes, (Object[]) args);
+        Snackbar.make(mContainer, text, Snackbar.LENGTH_SHORT)
+                .setTextColor(ContextCompat.getColor(mContainer.getContext(),
+                        R.color.text_primary))
+                .setBackgroundTint(ContextCompat.getColor(mContainer.getContext(),
+                        R.color.surface_container))
+                .setAnchorView(mContainer.getRootView())
+                .show();
+    }
 }

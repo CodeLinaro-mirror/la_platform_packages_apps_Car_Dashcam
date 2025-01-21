@@ -38,6 +38,7 @@ import android.os.IBinder;
 import android.util.Log;
 
 import androidx.annotation.IntDef;
+import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
 import com.android.car.dashcam.recording.IRecordingStateListener;
@@ -369,11 +370,15 @@ public final class CarDashcamService extends Service {
     }
 
     private PendingIntent createPendingIntent(Context context) {
+        ComponentName componentName = ComponentName.unflattenFromString(
+                context.getString(R.string.default_app_component));
+
+        if (componentName == null) return null;
+
         Intent intent = new Intent();
-        intent.setComponent(ComponentName.unflattenFromString(
-                context.getString(R.string.default_app_component)));
+        intent.setPackage(componentName.getPackageName());
         intent.setAction(ACTION_RECORDING_TRIGGERED);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return PendingIntent.getActivity(context, 0, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
@@ -394,7 +399,9 @@ public final class CarDashcamService extends Service {
         return !resolveInfo.isEmpty();
     }
 
-    private boolean isValidComponentName(ComponentName componentName) {
+    private boolean isValidComponentName(@Nullable ComponentName componentName) {
+        if (componentName == null) return false;
+
         try {
             Class.forName(componentName.getClassName());
             return true;

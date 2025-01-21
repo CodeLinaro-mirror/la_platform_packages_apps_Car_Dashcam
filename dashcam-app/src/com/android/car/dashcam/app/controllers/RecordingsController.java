@@ -33,7 +33,6 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
@@ -309,8 +308,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         List<Recording> selected = mAdapter.getSelectedRecordings();
 
         if (selected.isEmpty()) {
-            Toast.makeText(mContainer.getContext(), R.string.toast_no_recordings_selected,
-                    Toast.LENGTH_SHORT).show();
+            showToast(R.string.toast_no_recordings_selected);
             return;
         }
 
@@ -363,8 +361,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         List<Recording> selected = mAdapter.getSelectedRecordings();
 
         if (selected.isEmpty()) {
-            Toast.makeText(mContainer.getContext(), R.string.toast_no_recordings_selected,
-                    Toast.LENGTH_SHORT).show();
+            showToast(R.string.toast_no_recordings_selected);
             return;
         }
 
@@ -390,16 +387,13 @@ public class RecordingsController extends Controller implements PlaybackControl 
             for (Recording recording : selected) {
                 List<Recording> grouped = getGroupRecordings(recording);
                 for (Recording grouper : grouped) {
-                    mDashcamViewModel.deleteRecording(grouper,
-                            new RecordingDeleteResultListener() {
-                                @Override
-                                public void onDeleteResult(boolean success) {
-                                    mActivity.runOnUiThread(() ->
-                                            Toast.makeText(mContainer.getContext(),
-                                                    R.string.toast_recordings_deleted,
-                                                    Toast.LENGTH_SHORT).show());
-                                }
-                            });
+                    mDashcamViewModel.deleteRecording(grouper, new RecordingDeleteResultListener() {
+                        @Override
+                        public void onDeleteResult(boolean success) {
+                            mActivity.runOnUiThread(
+                                    () -> showToast(R.string.toast_recordings_deleted));
+                        }
+                    });
                 }
             }
             mDashcamViewModel.fetchRecordings();
@@ -651,8 +645,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         List<Recording> groupRecordings = getGroupRecordings(mCurrentPlayingRecording);
 
         if (groupRecordings == null || groupRecordings.isEmpty()) {
-            Toast.makeText(mContent.getContext(), "No recordings for:" + positionName,
-                    Toast.LENGTH_SHORT).show();
+            showToast(R.string.toast_no_recordings_for_camera, positionName);
             return;
         }
 
@@ -665,8 +658,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         if (recording != null) {
             onRecordingClicked(recording);
         } else {
-            Toast.makeText(mContent.getContext(), "No camera for " + positionName,
-                    Toast.LENGTH_SHORT).show();
+            showToast(R.string.toast_no_camera_for_position, positionName);
         }
     }
 

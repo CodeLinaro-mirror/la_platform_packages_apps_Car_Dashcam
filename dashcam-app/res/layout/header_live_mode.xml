@@ -4,7 +4,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_gravity="center"
-    app:cardBackgroundColor="@color/surface_container"
+    app:cardBackgroundColor="@android:color/transparent"
     app:cardCornerRadius="@dimen/radius_square"
     app:cardElevation="0dp">
 
@@ -16,7 +16,6 @@
         android:layout_gravity="center"
         android:layout_marginEnd="5dp"
         android:layout_marginStart="5dp"
-        android:background="@color/surface_container"
         android:textAppearance="@style/PreviewTimeStyle"
         android:visibility="gone"
         app:icon="@drawable/ic_dot"

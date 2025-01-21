@@ -51,7 +51,7 @@ res/values/config.xml
 src/assets/config.xml
 -Define prerolls, triggers, OEM service implementation locations.
 
-###NOTE: configurations can be RRO overlayed. To overlay src/assets/config.xml file, create new
+###NOTE: Trigger definitions can be RRO overlayed. To overlay src/assets/config.xml file, create new
 file, with new name, e.g. custom_config.xml. Put that name in res/values/config.xml config_file.
 This will resolve through assetManager at runtime and custom_config.xml will be used for config.
 Validate config through tools/validate_config - validates against tools/config_schema

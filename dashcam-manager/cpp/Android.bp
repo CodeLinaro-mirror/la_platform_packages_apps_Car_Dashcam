@@ -15,8 +15,6 @@
 cc_library_shared {
     name: "libdashcammanager",
 
-    sdk_version: "35",
-
     srcs: ["*.cpp"],
     local_include_dirs: ["include"],
 

@@ -29,7 +29,6 @@ static_libs = [
     "com.google.android.material_material",
     "hilt_android",
     "DashcamManager-lib",
-//    "car-ui-lib",
 ]
 
 android_app {
@@ -63,6 +62,10 @@ android_app {
     dex_preopt: {
         enabled: false,
     },
+
+    jni_libs: [
+        //"libdashcammanager", // Only needed if we are doing local rendering.
+    ],
 
     use_embedded_native_libs: true,
 }

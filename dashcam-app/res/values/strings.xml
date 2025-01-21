@@ -49,7 +49,6 @@
     <string name="label_state_recording_error">Recording Error</string>
     <string name="label_state_recording_deleted">Recording Delete</string>
 
-
     <!-- recordings list strings -->
     <string name="recording_heading">History</string>
     <string name="dialog_delete_recordings_confirmation">Delete %1$d selected recordings?</string>
@@ -61,6 +60,8 @@
     <string name="toast_recordings_deleted">Recordings deleted</string>
     <string name="toast_no_recordings_selected">No recordings selected</string>
     <string name="toast_delete_all_no_found">No recordings found</string>
+    <string name="toast_no_recordings_for_camera">No recording for %1$s</string>
+    <string name="toast_no_camera_for_position">No camera for %1$s</string>
 
     <string name="button_recording_select_button_label">Select</string>
     <string name="button_recording_select_all_button_label">Select all</string>

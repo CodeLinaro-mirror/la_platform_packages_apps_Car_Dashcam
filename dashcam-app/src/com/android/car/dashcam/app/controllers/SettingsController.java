@@ -25,7 +25,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
@@ -172,10 +171,8 @@ public class SettingsController extends Controller implements
             if (intent.resolveActivity(context.getPackageManager()) != null) {
                 context.startActivity(intent);
             } else {
-                mDashcamViewModel.ejectDrive(volume, (success) -> Toast.makeText(context,
-                        success ? context.getString(R.string.eject_dialog_success)
-                                : context.getString(R.string.eject_dialog_fail),
-                        Toast.LENGTH_SHORT).show());
+                mDashcamViewModel.ejectDrive(volume, (success) -> showToast(
+                        success ? R.string.eject_dialog_success : R.string.eject_dialog_fail));
             }
             dialog.dismiss();
         });
