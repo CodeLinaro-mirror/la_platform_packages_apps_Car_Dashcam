@@ -38,8 +38,8 @@ android_app {
 
     enforce_uses_libs: false,
 
-    min_sdk_version : "35",
-    target_sdk_version: "35",
+    min_sdk_version : "34",
+    target_sdk_version: "34",
     platform_apis : true,
 
     manifest: "AndroidManifest.xml",
