@@ -37,12 +37,6 @@ cc_library_shared {
 
     export_include_dirs: ["include"],
 
-    arch: {
-        arm: {
-            instruction_set: "arm",
-        },
-    },
-
     target: {
         android: {
             enabled: true,

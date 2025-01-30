@@ -20,6 +20,7 @@ import android.os.Environment;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -42,8 +43,9 @@ public class FileUtils {
      * @return The file for the created or existing file.
      * @throws IOException If there's an error creating the file or directory.
      */
-    public static File getOrCreateFile(@NonNull File directory, @NonNull String fileName)
+    public static File getOrCreateFile(@Nullable File directory, @NonNull String fileName)
             throws IOException {
+        if (directory == null) throw new IOException("Directory null");
 
         // Ensure the directory exists
         if (!directory.exists()) {

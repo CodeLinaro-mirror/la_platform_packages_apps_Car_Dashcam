@@ -756,7 +756,8 @@ public class RecordingOrchestrator {
     public List<Recording> getAllRecordings() {
         File externalVideoDirectory = getExternalFileLocation();
 
-        if (externalVideoDirectory == null || !externalVideoDirectory.exists()
+        if (externalVideoDirectory == null
+                || !externalVideoDirectory.exists()
                 || !externalVideoDirectory.isDirectory()) {
             Log.w(TAG, "External video directory not available or not a directory.");
             return Collections.emptyList(); // Return an empty list
@@ -952,7 +953,8 @@ public class RecordingOrchestrator {
     private void pruneRecordings() {
         File storageDirectory = getExternalFileLocation();
 
-        if (storageDirectory == null || !storageDirectory.exists()
+        if (storageDirectory == null
+                || !storageDirectory.exists()
                 || !storageDirectory.isDirectory()) {
             Log.w(TAG, "Storage directory not available or not a directory.");
             return;
@@ -1011,7 +1013,10 @@ public class RecordingOrchestrator {
     /** Removes mp4 files that are not contained in a m3u8, most likely old pre roll*/
     private void pruneOrphanedMP4Files() {
         File storageDirectory = getExternalFileLocation();
-        if (!storageDirectory.exists() || !storageDirectory.isDirectory()) {
+
+        if (storageDirectory == null
+                || !storageDirectory.exists()
+                || !storageDirectory.isDirectory()) {
             Log.w(TAG, "Storage directory not available or not a directory.");
             return;
         }
