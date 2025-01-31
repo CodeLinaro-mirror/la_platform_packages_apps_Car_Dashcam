@@ -20,8 +20,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 public class OobeUtils {
-    private static final String PREFS_NAME = "DashcamPrefs";
-    private static final String FIRST_RUN_KEY = "first_run";
+    public static final String PREFS_NAME = "DashcamPrefs";
+    public static final String FIRST_RUN_KEY = "first_run";
 
     /** Returns whether is first run of app */
     public static boolean isFirstRun(Context context) {

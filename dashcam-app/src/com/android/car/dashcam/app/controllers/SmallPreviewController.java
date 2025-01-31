@@ -19,9 +19,12 @@ package com.android.car.dashcam.app.controllers;
 import static com.android.car.dashcam.app.controllers.SmallPreviewController.CameraPreviewState.ICON;
 import static com.android.car.dashcam.app.controllers.SmallPreviewController.CameraPreviewState.LIVE;
 import static com.android.car.dashcam.app.controllers.SmallPreviewController.CameraPreviewState.THUMBNAIL;
+import static com.android.car.dashcam.recording.RecordingState.STATE_RECORDING;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.PorterDuff;
 import android.view.LayoutInflater;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -30,13 +33,19 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.ColorInt;
+import androidx.annotation.ColorRes;
+import androidx.annotation.DrawableRes;
+import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.lifecycle.LifecycleOwner;
 
 import com.android.car.dashcam.app.R;
 import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
 import com.android.car.dashcam.recording.Recording;
+import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.frame.CameraDescription;
 
@@ -56,10 +65,76 @@ public class SmallPreviewController extends Controller {
         public static final int ICON = 0;
         public static final int LIVE = 1;
         public static final int THUMBNAIL = 2;
-        public boolean isEnabled = false;
-        public boolean isFocused = false;
+
+        @IntDef(flag = true, value = {ICON, LIVE, THUMBNAIL})
+        public @interface Type {}
+
+        @IntDef(flag = true, value = {DISABLED, ENABLED, FOCUSED, RECORDING})
+        public @interface State {}
+
+        public static final int DISABLED = 0;
+        public static final int ENABLED = 1;
+        public static final int FOCUSED = 1 << 1; // or 2
+        public static final int RECORDING = 1 << 2; // or 4
+
+        private @State int mState = DISABLED;
+        private @Type int mType = ICON;
         public View viewGroup = null;
-        public int type = ICON;
+
+        public void setState(@State int newState) {
+            mState = newState;
+        }
+
+        public @State int getState() {
+            return mState;
+        }
+
+        public CameraPreviewState setEnabled(boolean enabled) {
+            if (enabled) {
+                mState |= ENABLED; // Set the ENABLED bit
+            } else {
+                mState &= ~ENABLED; // Clear the ENABLED bit
+            }
+            return this;
+        }
+
+        public CameraPreviewState setFocused(boolean focused) {
+            if (focused) {
+                mState |= FOCUSED;  // Set the FOCUSED bit
+            } else {
+                mState &= ~FOCUSED; // Clear the FOCUSED bit
+            }
+            return this;
+        }
+
+        public CameraPreviewState setRecording(boolean recording) {
+            if (recording) {
+                mState |= RECORDING; // Set the RECORDING bit
+            } else {
+                mState &= ~RECORDING; // Clear the RECORDING bit
+            }
+            return this;
+        }
+
+        public boolean isEnabled() {
+            return (mState & ENABLED) != 0;
+        }
+
+        public boolean isFocused() {
+            return (mState & FOCUSED) != 0;
+        }
+
+        public boolean isRecording() {
+            return (mState & RECORDING) != 0;
+        }
+
+        public @Type int getType() {
+            return mType;
+        }
+
+        public void setType(@Type int newType) {
+            this.mType = newType;
+        }
     }
 
     ViewGroup mContentContainer;
@@ -81,6 +156,7 @@ public class SmallPreviewController extends Controller {
 
     @Override
     public void setVisibility(int visibility) {
+        // Container so settings can slide over.
         mContainer.setVisibility(visibility);
     }
 
@@ -92,13 +168,13 @@ public class SmallPreviewController extends Controller {
                     CameraPreviewState state = mCameraToStateMap.computeIfAbsent(setting.first,
                             (key) -> new CameraPreviewState());
 
-                    state.isEnabled = setting.second;
+                    state.setEnabled(setting.second);
 
                     if (Objects.equals(mDashcamViewModel.getSelectedCamera(), setting.first)) {
-                        state.isFocused = setting.second;
+                        state.setFocused(setting.second);
                     }
 
-                    setRowState(state.viewGroup, state);
+                    setRowState(state);
                 }));
 
         mDashcamViewModel.observePlayingRecording().observe(mLifecycleOwner,
@@ -107,8 +183,24 @@ public class SmallPreviewController extends Controller {
                     CameraPreviewState state = mCameraToStateMap.computeIfAbsent(camera,
                             (key) -> new CameraPreviewState());
 
-                    state.isFocused = true;
-                    setRowState(state.viewGroup, state);
+                    state.setFocused(true);
+                    setRowState(state);
+                });
+
+
+        mDashcamViewModel.observeRecordingState().observe(mLifecycleOwner,
+                recordingState -> {
+
+                    CameraDescription cameraDescription =
+                            mDashcamViewModel.getCamera(recordingState.getCameraId());
+                    @RecordingState.State int recState = recordingState.getState();
+
+                    CameraPreviewState previewState = mCameraToStateMap.get(cameraDescription);
+
+                    if (previewState != null) {
+                        previewState.setRecording(recState == STATE_RECORDING);
+                        setRowState(previewState);
+                    }
                 });
     }
 
@@ -128,23 +220,25 @@ public class SmallPreviewController extends Controller {
     }
 
     /** Sets is camera is enabled. Defaults to false when first adding, call this to enabled */
-    public void setCameraEnableState(CameraDescription camera, boolean isEnabled) {
-        CameraPreviewState state = mCameraToStateMap.computeIfAbsent(camera,
-                (key) -> new CameraPreviewState());
-        state.isEnabled = isEnabled;
+    public void setCameraEnableState(CameraDescription camera,
+            @NonNull CameraPreviewState newState) {
+        CameraPreviewState state = mCameraToStateMap.put(camera, newState);
 
         if (state.viewGroup == null) return;
 
-        Objects.requireNonNull(mCameraToStateMap.get(camera)).isEnabled = isEnabled;
-
-        if (state.isEnabled) {
+        if (state.isEnabled()) {
             state.viewGroup.setOnClickListener(v -> mClickListener.onSmallPreviewClicked(camera));
         } else {
             state.viewGroup.setOnClickListener(null);
             state.viewGroup.setEnabled(false);
         }
 
-        setRowState(state.viewGroup, state);
+        setRowState(state);
+    }
+
+    /** Returns the preview state for the camera */
+    public CameraPreviewState getCameraState(CameraDescription camera) {
+        return mCameraToStateMap.computeIfAbsent(camera, (c) -> new CameraPreviewState());
     }
 
     /** Adds icon and label */
@@ -155,15 +249,15 @@ public class SmallPreviewController extends Controller {
         CameraPreviewState state = mCameraToStateMap.computeIfAbsent(camera,
                 (key) -> new CameraPreviewState());
         state.viewGroup = smallPreviewItem;
-        state.type = ICON;
+        state.mType = ICON;
         if (isRecording) {
-            state.isFocused = Objects.equals(displayRecording, playingRecording);
+            state.setFocused(Objects.equals(displayRecording, playingRecording));
         } else {
-            state.isFocused = Objects.equals(camera, mDashcamViewModel.getSelectedCamera());
+            state.setFocused(Objects.equals(camera, mDashcamViewModel.getSelectedCamera()));
         }
 
         smallPreviewItem.setOnClickListener((v) -> {
-            if (state.isEnabled) mClickListener.onSmallPreviewClicked(camera);
+            if (state.isEnabled()) mClickListener.onSmallPreviewClicked(camera);
         });
 
         mContentContainer.addView(smallPreviewItem);
@@ -173,14 +267,9 @@ public class SmallPreviewController extends Controller {
                     camera.getName());
         }
 
-        ImageView imageView = smallPreviewItem.findViewById(R.id.small_preview_icon);
-        if ((displayRecording == null && isRecording) || camera == null) {
-            state.isEnabled = false;
-        } else {
-            state.isEnabled = true;
-        }
+        state.setEnabled((displayRecording != null || (!isRecording && camera != null)));
 
-        setRowState(smallPreviewItem, state);
+        setRowState(state);
     }
 
     /**
@@ -198,10 +287,10 @@ public class SmallPreviewController extends Controller {
         CameraPreviewState state = mCameraToStateMap.computeIfAbsent(camera,
                 (key) -> new CameraPreviewState());
         state.viewGroup = smallPreviewItem;
-        state.isFocused = camera.equals(mDashcamViewModel.getSelectedCamera());
-        state.type = LIVE;
+        state.setFocused(camera.equals(mDashcamViewModel.getSelectedCamera()));
+        state.mType = LIVE;
         smallPreviewItem.setOnClickListener((v) -> {
-            if (state.isEnabled) mClickListener.onSmallPreviewClicked(camera);
+            if (state.isEnabled()) mClickListener.onSmallPreviewClicked(camera);
         });
         mContentContainer.addView(smallPreviewItem);
 
@@ -258,7 +347,7 @@ public class SmallPreviewController extends Controller {
             }
         });
 
-        setRowState(smallPreviewItem, state);
+        setRowState(state);
     }
 
     private void addBlankPreview() {
@@ -290,18 +379,18 @@ public class SmallPreviewController extends Controller {
         CameraPreviewState state = mCameraToStateMap.computeIfAbsent(camera,
                 (key) -> new CameraPreviewState());
         state.viewGroup = smallPreviewItem;
-        state.isEnabled = true;
-        state.isFocused = Objects.equals(displayRec, focusedRec);
-        state.type = THUMBNAIL;
+        state.setEnabled(true);
+        state.setFocused(Objects.equals(displayRec, focusedRec));
+        state.mType = THUMBNAIL;
 
         smallPreviewItem.setOnClickListener((v) -> {
-            if (state.isEnabled) mClickListener.onSmallPreviewClicked(camera);
+            if (state.isEnabled()) mClickListener.onSmallPreviewClicked(camera);
         });
 
         populateRecordingThumbnail((ViewGroup) smallPreviewItem, camera, displayRec);
         mContentContainer.addView(smallPreviewItem);
 
-        setRowState(smallPreviewItem, state);
+        setRowState(state);
     }
 
     private void addBlankThumbnail() {
@@ -335,14 +424,14 @@ public class SmallPreviewController extends Controller {
         }
     }
 
-    private void setRowState(@Nullable View viewGroup, CameraPreviewState state) {
-        if (viewGroup == null) return;
+    private void setRowState(CameraPreviewState state) {
+        if (state.viewGroup == null) return;
 
-        ViewGroup container = viewGroup.findViewById(R.id.small_preview_container);
+        ViewGroup container = state.viewGroup.findViewById(R.id.small_preview_container);
 
-        if (state.type == ICON) {
+        if (state.mType == ICON) {
             updateIconRowState(container, state);
-        } else if (state.type == THUMBNAIL) {
+        } else if (state.mType == THUMBNAIL) {
             updateThumbnailRowState(container, state);
         } else {
             updateSurfaceRowState(container, state);
@@ -350,110 +439,91 @@ public class SmallPreviewController extends Controller {
     }
 
     private void updateIconRowState(View viewGroup, CameraPreviewState state) {
-        if (state.isFocused) {
-            viewGroup.setBackgroundColor(
-                    mContainer.getResources().getColor(R.color.primary_color, null));
-            ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
-                    mContainer.getResources().getColor(R.color.primary_color, null));
-            ImageView imageView = viewGroup.findViewById(R.id.small_preview_icon);
-            imageView.setImageResource(R.drawable.ic_video_camera);
-            imageView.setColorFilter(mContainer.getResources().getColor(R.color.on_primary, null));
-        } else if (state.isEnabled) {
-            viewGroup.setBackgroundColor(
-                    mContainer.getResources().getColor(R.color.lowlight_color, null));
-            ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
-                    mContainer.getResources().getColor(R.color.text_primary, null));
-            ImageView imageView = viewGroup.findViewById(R.id.small_preview_icon);
-            imageView.setImageResource(R.drawable.ic_video_camera);
-            imageView.setColorFilter(
-                    mContainer.getResources().getColor(R.color.text_primary, null));
+        if (state.isRecording()) {
+            setBackgroundAndLabelColor(viewGroup, R.color.dashcam_red, R.color.dashcam_white);
+            setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
+                    R.drawable.ic_video_camera, R.color.dashcam_white);
+        } else if (state.isFocused()) {
+            setBackgroundAndLabelColor(viewGroup, R.color.primary_color, R.color.primary_color);
+            setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
+                    R.drawable.ic_video_camera, R.color.on_primary);
+        } else if (state.isEnabled()) {
+            setBackgroundAndLabelColor(viewGroup, R.color.lowlight_color, R.color.text_primary);
+            setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
+                    R.drawable.ic_video_camera, R.color.text_primary);
         } else {
-            viewGroup.setBackgroundColor(
-                    mContainer.getResources().getColor(R.color.lowlight_color, null));
-            ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
-                    mContainer.getResources().getColor(R.color.text_secondary, null));
-
-            ImageView imageView = viewGroup.findViewById(R.id.small_preview_icon);
-            imageView.setImageResource(R.drawable.ic_video_camera_strike);
-            imageView.setColorFilter(
-                    mContainer.getResources().getColor(R.color.text_secondary, null));
+            setBackgroundAndLabelColor(viewGroup, R.color.lowlight_color, R.color.text_secondary);
+            setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
+                    R.drawable.ic_video_camera_strike, R.color.text_secondary);
         }
     }
 
     private void updateThumbnailRowState(View viewGroup, CameraPreviewState state) {
-        if (state.isFocused) {
-            viewGroup.setBackgroundColor(
-                    mContainer.getResources().getColor(R.color.primary_color, null));
-            ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
-                    mContainer.getResources().getColor(R.color.primary_color, null));
-
+        if (state.isRecording()) {
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.GONE);
-
-            ImageView imageView = viewGroup.findViewById(R.id.small_preview_selected);
-            imageView.setVisibility(View.VISIBLE);
-            imageView.setImageResource(R.drawable.ic_camera_inverse);
-            imageView.setColorFilter(mContainer.getResources().getColor(R.color.on_primary, null));
-        } else if (state.isEnabled) {
-            viewGroup.setBackgroundColor(
-                    mContainer.getResources().getColor(R.color.text_primary, null));
-            ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
-                    mContainer.getResources().getColor(R.color.text_primary, null));
-
+            setBackgroundAndLabelColor(viewGroup, R.color.dashcam_red, R.color.dashcam_white);
+            setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
+                    R.drawable.ic_camera_inverse, R.color.dashcam_white);
+        } else if (state.isFocused()) {
+            viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.GONE);
+            setBackgroundAndLabelColor(viewGroup, R.color.primary_color, R.color.primary_color);
+            setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
+                    R.drawable.ic_camera_inverse, R.color.on_primary);
+        } else if (state.isEnabled()) {
             viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.GONE);
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.VISIBLE);
+            setBackgroundAndLabelColor(viewGroup, R.color.secondary_container,
+                    R.color.dashcam_white);
         } else {
-            viewGroup.setBackgroundColor(
-                    mContainer.getResources().getColor(R.color.lowlight_color, null));
-            ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
-                    mContainer.getResources().getColor(R.color.text_secondary, null));
-
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.GONE);
-
-            ImageView imageView = viewGroup.findViewById(R.id.small_preview_selected);
-            imageView.setVisibility(View.VISIBLE);
-            imageView.setImageResource(R.drawable.ic_video_camera_strike);
-            imageView.setColorFilter(
-                    mContainer.getResources().getColor(R.color.text_secondary, null));
+            setBackgroundAndLabelColor(viewGroup, R.color.lowlight_color, R.color.text_secondary);
+            setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
+                    R.drawable.ic_video_camera_strike, R.color.text_secondary);
         }
     }
 
     private void updateSurfaceRowState(View viewGroup, CameraPreviewState state) {
-        if (state.isFocused) {
-            viewGroup.setBackgroundColor(
-                    mContainer.getResources().getColor(R.color.primary_color, null));
-            ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
-                    mContainer.getResources().getColor(R.color.on_primary, null));
+        if (state.isRecording()) {
             viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.INVISIBLE);
-
-            ImageView imageView = viewGroup.findViewById(R.id.small_preview_selected);
-            imageView.setVisibility(View.VISIBLE);
-            imageView.setImageResource(R.drawable.ic_camera_inverse);
-            imageView.setColorFilter(mContainer.getResources().getColor(R.color.on_primary, null));
-        } else if (state.isEnabled) {
-            viewGroup.setBackgroundColor(
-                    mContainer.getResources().getColor(R.color.text_primary, null));
-            ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
-                    mContainer.getResources().getColor(R.color.text_primary, null));
+            setBackgroundAndLabelColor(viewGroup, R.color.dashcam_red, R.color.dashcam_white);
+            setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
+                    R.drawable.ic_camera_inverse, R.color.dashcam_white);
+        } else if (state.isFocused()) {
+            viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.INVISIBLE);
+            setBackgroundAndLabelColor(viewGroup, R.color.primary_color, R.color.primary_color);
+            setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
+                    R.drawable.ic_camera_inverse, R.color.on_primary);
+        } else if (state.isEnabled()) {
             viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.VISIBLE);
-
-            ImageView imageView = viewGroup.findViewById(R.id.small_preview_selected);
-            imageView.setVisibility(View.GONE);
-            imageView.setImageResource(R.drawable.ic_camera);
-            imageView.setColorFilter(
-                    mContainer.getResources().getColor(R.color.text_primary, null));
+            viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.GONE);
+            setBackgroundAndLabelColor(viewGroup, R.color.secondary_container,
+                    R.color.dashcam_white);
         } else {
-            viewGroup.setBackgroundColor(
-                    mContainer.getResources().getColor(R.color.lowlight_color, null));
-            ((TextView) viewGroup.findViewById(R.id.small_preview_label)).setTextColor(
-                    mContainer.getResources().getColor(R.color.text_secondary, null));
             viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.INVISIBLE);
-
-            ImageView imageView = viewGroup.findViewById(R.id.small_preview_selected);
-            imageView.setVisibility(View.VISIBLE);
-            imageView.setImageResource(R.drawable.ic_video_camera_strike);
-            imageView.setColorFilter(
-                    mContainer.getResources().getColor(R.color.text_secondary, null));
+            setBackgroundAndLabelColor(viewGroup, R.color.lowlight_color, R.color.text_secondary);
+            setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
+                    R.drawable.ic_video_camera_strike, R.color.text_secondary);
         }
+    }
+
+    private void setBackgroundAndLabelColor(View view, @ColorRes int backgroundColorRes,
+            @ColorRes int labelColorRes) {
+        if (view == null) return;
+        @ColorInt int bgColor = ResourcesCompat.getColor(mContent.getResources(),
+                backgroundColorRes, null);
+        @ColorInt int labelColor = ResourcesCompat.getColor(mContent.getResources(),
+                labelColorRes, null);
+        view.setBackgroundColor(bgColor);
+        ((TextView) view.findViewById(R.id.small_preview_label)).setTextColor(labelColor);
+    }
+
+    private void setImageViewIconAndColor(ImageView imageView, @DrawableRes int drawableRes,
+            @ColorRes int color) {
+        if (imageView == null) return;
+
+        imageView.setVisibility(View.VISIBLE);
+        imageView.setImageResource(drawableRes);
+        imageView.setColorFilter(ResourcesCompat.getColor(mContent.getResources(), color, null));
     }
 
     public int getChildCount() {

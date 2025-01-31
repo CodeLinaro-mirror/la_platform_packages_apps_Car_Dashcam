@@ -18,6 +18,7 @@ package com.android.car.dashcam.app.controllers;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
 import android.os.storage.StorageVolume;
 import android.provider.Settings;
 import android.util.Log;
@@ -80,7 +81,7 @@ public class SettingsController extends Controller implements
 
     @Override
     public void setVisibility(int visibility) {
-        mContainer.setVisibility(visibility);
+        mContent.setVisibility(visibility);
         // Update trigger module state since we don't have a listener
         if (visibility == View.VISIBLE) {
             boolean isEnabled = mDashcamViewModel.isTriggerModuleEnabled();
@@ -90,12 +91,16 @@ public class SettingsController extends Controller implements
     }
 
     private void setupHeader() {
+        int colorBackgroundRes = R.color.surface_container;
+        int iconTint = R.color.on_secondary_container;
+        Drawable backIcon =  ResourcesCompat.getDrawable(mContainer.getResources(),
+                R.drawable.ic_back_arrow, null);
+
         mHeaderController.setHeaderContent(R.layout.header_settings_mode);
-        mHeaderController.setStartHeaderNavIconAndText(
-                ResourcesCompat.getDrawable(mContainer.getResources(), R.drawable.ic_back_arrow,
-                        null), null);
+        mHeaderController.setStartHeaderNavIconAndText(colorBackgroundRes, backIcon, iconTint, null,
+                -1);
         mHeaderController.setStartHeaderNavButtonCallback(mNavController::setPreviousNavState);
-        mHeaderController.setEndHeaderNavIconAndText(null, null);
+        mHeaderController.setEndHeaderNavIconAndText(-1, null, -1, null, -1);
     }
 
     @Override
@@ -159,7 +164,7 @@ public class SettingsController extends Controller implements
         messageTextView.setText(context.getString(
                 R.string.eject_dialog_message, volume.getDescription(context)));
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, 0);
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, R.style.AlertDialogTheme);
         builder.setView(dialogView);
 
         AlertDialog dialog = builder.create();
@@ -171,7 +176,7 @@ public class SettingsController extends Controller implements
             if (intent.resolveActivity(context.getPackageManager()) != null) {
                 context.startActivity(intent);
             } else {
-                mDashcamViewModel.ejectDrive(volume, (success) -> showToast(
+                mDashcamViewModel.ejectDrive(volume, (success) -> showToast(R.id.footer_view,
                         success ? R.string.eject_dialog_success : R.string.eject_dialog_fail));
             }
             dialog.dismiss();

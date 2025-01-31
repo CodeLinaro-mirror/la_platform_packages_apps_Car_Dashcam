@@ -17,9 +17,14 @@
 package com.android.car.dashcam.app.controllers;
 
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
 import androidx.core.content.ContextCompat;
@@ -56,19 +61,37 @@ public abstract class Controller {
     public abstract void cleanup();
 
     /** Saved instance state */
-    public void saveInstanceState(@NonNull Bundle outState) {}
+    public void saveInstanceState(@NonNull Bundle outState) {
+    }
 
     /** Restore instance state */
-    public void restoreInstanceState(@NonNull Bundle inState) {}
+    public void restoreInstanceState(@NonNull Bundle inState) {
+    }
 
-    void showToast(@StringRes int stringRes, String... args) {
+    /**
+     * Show a snackbar with the given string resource.
+     *
+     * @param anchor The view to anchor the snackbar to, snackbar will be shown above.
+     * @param stringRes The string resource to display in the snackbar.
+     * @param args The arguments to pass to the string resource.
+     */
+    void showToast(@IdRes int anchor, @StringRes int stringRes, String... args) {
         String text = mContent.getContext().getString(stringRes, (Object[]) args);
-        Snackbar.make(mContainer, text, Snackbar.LENGTH_SHORT)
-                .setTextColor(ContextCompat.getColor(mContainer.getContext(),
-                        R.color.text_primary))
-                .setBackgroundTint(ContextCompat.getColor(mContainer.getContext(),
-                        R.color.surface_container))
-                .setAnchorView(mContainer.getRootView())
-                .show();
+        Snackbar snackBar = Snackbar.make(mContent, text, Snackbar.LENGTH_SHORT).setTextColor(
+                ContextCompat.getColor(mContent.getContext(), R.color.inverse_surface))
+                .setAnchorView(anchor).setBackgroundTint(
+                ContextCompat.getColor(mContent.getContext(), R.color.surface_container));
+        TextView textView = snackBar.getView().findViewById(
+                com.google.android.material.R.id.snackbar_text);
+        textView.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        textView.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) textView.getLayoutParams();
+        params.width = LinearLayout.LayoutParams.MATCH_PARENT;
+        textView.setLayoutParams(params);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                mContent.getContext().getResources().getDimensionPixelSize(
+                        R.dimen.text_header_small));
+        snackBar.show();
+
     }
 }

@@ -31,6 +31,7 @@ import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingRequestBuilder;
 import com.android.car.dashcam.service.IRecorderModule;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -72,9 +73,10 @@ public class TriggerDispatcher {
             return new long[]{ErrorStatus.INVALID_SERVICE};
         }
 
-        long now = System.currentTimeMillis();
+        Instant now = Instant.now();
+        long currentTime = now.toEpochMilli();
 
-        if ((trigger.getLastTriggerTimeStamp() + trigger.mTriggerCooldown) > now) {
+        if ((trigger.getLastTriggerTimeStamp() + trigger.mTriggerCooldown) > currentTime) {
             Log.i(TAG, "Trigger rejected, in cooldown: " + trigger);
             return new long[]{ErrorStatus.RECORDING};
         }
@@ -90,7 +92,7 @@ public class TriggerDispatcher {
         }
 
         if (!anyError) {
-            trigger.setLastTriggerTimeStamp(now);
+            trigger.setLastTriggerTimeStamp(currentTime);
         }
 
         return results;

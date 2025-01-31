@@ -29,11 +29,13 @@ import com.android.car.dashcam.m3u8lib.elements.StreamInfo;
 
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TimeZone;
 
 /** reads m3u8 playlists */
 public class M3u8PlaylistReader {
@@ -59,9 +61,7 @@ public class M3u8PlaylistReader {
 
                 String segmentFilePath = segment.getAttributes().get(Element.KEY_PATH);
                 String startTimeString = segment.getAttributes().get("START-TIME");
-                LocalDateTime startDateTime = LocalDateTime.parse(startTimeString, FORMATTER);
-                long segmentStartTime =
-                        startDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+                long segmentStartTime = timeStringToTimeStamp(startTimeString);
                 float durationSeconds = Float.parseFloat(
                         segment.getAttributes().get(Element.KEY_ELEMENT_VALUE));
 
@@ -90,8 +90,7 @@ public class M3u8PlaylistReader {
                 startTimestampString =
                         programDateTime.getAttributes().get(ProgramDateTime.KEY_REQUIRED_DATE_TIME);
             }
-            LocalDateTime ldtStartTime = LocalDateTime.parse(startTimestampString, FORMATTER);
-            long startTime = ldtStartTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            long startTime = timeStringToTimeStamp(startTimestampString);
 
             Custom sessionElement = playlist.getCustomElement("EXT-X-SESSION-ID");
             long sessionId = 0;
@@ -135,5 +134,11 @@ public class M3u8PlaylistReader {
             Log.e(TAG, "Error reading M3U8 playlist", e);
             return null;
         }
+    }
+
+    private static long timeStringToTimeStamp(String timeString) {
+        if (timeString == null || timeString.isEmpty()) return 0;
+        return LocalDateTime.parse(timeString, FORMATTER).atZone(
+                ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 }

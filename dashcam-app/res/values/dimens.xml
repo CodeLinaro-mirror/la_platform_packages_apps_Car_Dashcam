@@ -21,9 +21,9 @@
     <dimen name="content_size_width">900dp</dimen>
     <dimen name="content_size_height">600dp</dimen>
     <dimen name="side_content_width">240dp</dimen>
-    <dimen name="side_content_height">164dp</dimen>
-    <dimen name="header_height">88dp</dimen>
-    <dimen name="header_margin">8dp</dimen>
+    <dimen name="side_content_height">135dp</dimen>
+    <dimen name="header_height">92dp</dimen>
+    <dimen name="header_margin">@dimen/margin_small</dimen>
     <dimen name="footer_height">88dp</dimen>
     <dimen name="nav_height">128dp</dimen>
     <dimen name="margin_tiny">4dp</dimen>
@@ -33,6 +33,7 @@
     <dimen name="margin_extra_large">36dp</dimen>
     <dimen name="icon_size_extra_size">112dp</dimen>
     <dimen name="icon_size_large">96dp</dimen>
+    <dimen name="icon_size_semi_large">72dp</dimen>
     <dimen name="icon_size_standard">64dp</dimen>
     <dimen name="icon_size_small">48dp</dimen>
     <dimen name="icon_size_tiny">36dp</dimen>
@@ -43,6 +44,7 @@
     <dimen name="content_margin_end">@dimen/margin_small</dimen>
     <dimen name="content_margin_top">@dimen/margin_small</dimen>
     <dimen name="content_margin_bottom">@dimen/margin_small</dimen>
+    <dimen name="content_margin_interstitial">@dimen/margin_small</dimen>
     <dimen name="content_camera_name_margin">@dimen/margin_large</dimen>
     <dimen name="content_camera_name_margin_large">64dp</dimen>
 
@@ -66,14 +68,10 @@
     <dimen name="text_storage_header">@dimen/text_subheader</dimen>
     <dimen name="text_storage_body">@dimen/text_body</dimen>
     <dimen name="text_nav">@dimen/text_header_large</dimen>
-    <dimen name="text_rec_button">@dimen/text_body</dimen>
+    <dimen name="text_rec_button">0sp</dimen>
 
     <!-- Main Activity -->
     <dimen name="activity_corner_radius">@dimen/radius_rounded</dimen>
-    <dimen name="activity_content_margin_start">@dimen/content_margin_start</dimen>
-    <dimen name="activity_content_margin_end">@dimen/content_margin_end</dimen>
-    <dimen name="activity_content_margin_top">@dimen/content_margin_top</dimen>
-    <dimen name="activity_content_margin_bottom">@dimen/content_margin_bottom</dimen>
 
     <dimen name="divider_margin_start">@dimen/margin_standard</dimen>
 
@@ -90,7 +88,6 @@
     <dimen name="dialog_button_margin_bottom">@dimen/margin_small</dimen>
 
     <!-- Nav -->
-    <dimen name="nav_spacer">124dp</dimen>
     <dimen name="nav_bar_width">@dimen/side_content_width</dimen>
     <dimen name="nav_item_height">@dimen/icon_size_large</dimen>
     <dimen name="nav_bar_marginTop">@dimen/margin_large</dimen>
@@ -108,17 +105,9 @@
     <dimen name="camera_preview_corner_radius">@dimen/radius_rounded</dimen>
     <dimen name="camera_preview_width">@dimen/content_size_width</dimen>
     <dimen name="camera_preview_height">@dimen/content_size_height</dimen>
-    <dimen name="camera_preview_margin_top">@dimen/content_margin_top</dimen>
-    <dimen name="camera_preview_margin_bottom">@dimen/content_margin_bottom</dimen>
-    <dimen name="camera_preview_margin_start">@dimen/content_margin_start</dimen>
-    <dimen name="camera_preview_margin_end">@dimen/content_margin_end</dimen>
 
     <!-- Small camera previews -->
     <dimen name="small_camera_preview_container_width">@dimen/side_content_width</dimen>
-    <dimen name="small_camera_preview_container_height">@dimen/content_size_height</dimen>
-    <dimen name="small_camera_preview_container_margin_top">@dimen/margin_standard</dimen>
-    <dimen name="small_camera_preview_container_margin_start">@dimen/margin_tiny</dimen>
-    <dimen name="small_camera_preview_container_margin_end">@dimen/margin_standard</dimen>
     <dimen name="small_camera_preview_corner_radius">@dimen/radius_rounded</dimen>
     <dimen name="small_camera_preview_width">@dimen/side_content_width</dimen>
     <dimen name="small_camera_preview_height">@dimen/side_content_height</dimen>
@@ -135,9 +124,6 @@
     <dimen name="camera_selection_card_radius">@dimen/radius_rounded</dimen>
     <dimen name="camera_selection_container_width">@dimen/side_content_width</dimen>
     <dimen name="camera_selection_container_height">@dimen/side_content_width</dimen>
-    <dimen name="camera_selection_container_margin_top">@dimen/margin_standard</dimen>
-    <dimen name="camera_selection_container_margin_start">@dimen/margin_tiny</dimen>
-    <dimen name="camera_selection_container_margin_end">@dimen/margin_standard</dimen>
     <dimen name="camera_selection_car_image_width">224dp</dimen>
     <dimen name="camera_selection_car_image_height">136dp</dimen>
     <dimen name="camera_selection_image_width">@dimen/icon_size_tiny</dimen>
@@ -148,26 +134,23 @@
     <dimen name="camera_selection_spotlight_image_margin">@dimen/margin_extra_large</dimen>
 
     <!-- Record button -->
-    <dimen name="button_record_container_height">136dp</dimen>
-    <dimen name="button_record_container_width">232dp</dimen>
-    <dimen name="button_record_container_margin">@dimen/margin_standard</dimen>
+    <dimen name="button_record_container_height">128dp</dimen>
+    <dimen name="button_record_height">120dp</dimen>
+    <dimen name="button_record_container_margin">@dimen/margin_large</dimen>
     <dimen name="button_record_padding">4dp</dimen>
-    <dimen name="button_record_icon_size">@dimen/icon_size_standard</dimen>
-    <dimen name="button_record_icon_padding">2dp</dimen>
+    <dimen name="button_record_icon_size">@dimen/icon_size_tiny</dimen>
 
     <!-- Header -->
-    <dimen name="header_content_margin_start">148dp</dimen>
+    <dimen name="header_content_margin_start">88dp</dimen>
     <dimen name="header_button_start_margin">@dimen/margin_large</dimen>
     <dimen name="header_button_end_margin">@dimen/margin_large</dimen>
-    <dimen name="header_nav_button_height">@dimen/icon_size_standard</dimen>
+    <dimen name="header_nav_button_height">@dimen/icon_size_semi_large</dimen>
     <dimen name="header_nav_button_icon_size">@dimen/icon_size_small</dimen>
-    <dimen name="header_nav_button_icon_padding">2dp</dimen>
+    <dimen name="header_nav_button_icon_padding">12dp</dimen>
     <dimen name="header_nav_button_padding">8dp</dimen>
+    <dimen name="header_nav_button_padding_end">36dp</dimen>
 
     <!-- Recordings -->
-    <dimen name="recordings_list_margin_start">@dimen/content_margin_start</dimen>
-    <dimen name="recordings_list_margin_top">@dimen/content_margin_top</dimen>
-    <dimen name="recordings_list_margin_bottom">@dimen/content_margin_bottom</dimen>
     <dimen name="recording_list_item_margin_top">@dimen/margin_small</dimen>
     <dimen name="recording_list_item_margin_bottom">@dimen/margin_small</dimen>
     <dimen name="recording_list_item_thumbnail_width">@dimen/side_content_width</dimen>
@@ -192,14 +175,16 @@
 
     <!-- seekbar -->
     <dimen name="seekbar_radius">@dimen/radius_rounded</dimen>
-    <dimen name="seekbar_track_height">3dp</dimen>
-    <dimen name="seekbar_track_progress_height">4dp</dimen>
-    <dimen name="seekbar_thumb_separator_width">@dimen/icon_size_pico</dimen>
+    <dimen name="seekbar_track_height">5dp</dimen>
+    <dimen name="seekbar_track_progress_height">6dp</dimen>
+    <dimen name="seekbar_thumb_separator_width">12dp</dimen>
     <dimen name="seekbar_thumb_width">6dp</dimen>
-    <dimen name="seekbar_thumb_height">60dp</dimen>
-    <dimen name="seekbar_padding">3dp</dimen>
+    <dimen name="seekbar_thumb_height">48dp</dimen>
+    <dimen name="seekbar_margin">@dimen/margin_large</dimen>
+    <dimen name="seekbar_padding">8dp</dimen>
 
     <dimen name="snackbar_y_offset">200dp</dimen>
+    <dimen name="snackbar_padding">8dp</dimen>
 
     <!-- settings -->
     <dimen name="settings_padding_start">8dp</dimen>

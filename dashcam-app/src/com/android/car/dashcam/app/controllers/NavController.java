@@ -41,7 +41,7 @@ public class NavController extends Controller {
 
     private static final String TAG = NavController.class.getSimpleName();
     private static final String NAV_STATE_KEY = "nav_state";
-    private Stack<Integer> mNavStack = new Stack<>();
+    private final Stack<Integer> mNavStack = new Stack<>();
     private @NavState int mCurrentNavState = NO_VIEW;
     private NavStateListener mNavStateListener;
 
@@ -73,7 +73,7 @@ public class NavController extends Controller {
 
     @Override
     public void setVisibility(int visibility) {
-        mContainer.setVisibility(visibility);
+        mContent.setVisibility(visibility);
     }
 
     @Override
@@ -116,11 +116,15 @@ public class NavController extends Controller {
         mNavStateListener.onNavItemClicked(viewState);
     }
 
-    /** Sets state to previous state if possible */
-    public void setPreviousNavState() {
-        mCurrentNavState = mNavStack.isEmpty() ? NO_VIEW : mNavStack.pop();
+    /** Sets state to previous state if possible, returns true if previous state was set */
+    public boolean setPreviousNavState() {
+        boolean hasPrevState = !mNavStack.isEmpty();
+
+        mCurrentNavState = mNavStack.isEmpty() ? LIVE_VIEW : mNavStack.pop();
         updateUIForSelectedNavItem();
         mNavStateListener.onNavItemClicked(mCurrentNavState);
+
+        return hasPrevState;
     }
 
     private void setupCustomNavBar() {

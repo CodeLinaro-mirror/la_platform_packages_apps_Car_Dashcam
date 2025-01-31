@@ -31,6 +31,7 @@
     <!-- recording state strings -->
     <string name="button_record_description">Record Button</string>
 
+    <string name="button_state_recording_blank" />
     <string name="button_state_recording_init">Initializing</string>
     <string name="button_state_recording_unavailable">Unavailable</string>
     <string name="button_state_recording_accessed">Accessed</string>
@@ -50,7 +51,7 @@
     <string name="label_state_recording_deleted">Recording Delete</string>
 
     <!-- recordings list strings -->
-    <string name="recording_heading">History</string>
+    <string name="recording_heading">Clips</string>
     <string name="dialog_delete_recordings_confirmation">Delete %1$d selected recordings?</string>
     <string name="dialog_delete_recordings_title">Confirm delete</string>
 
@@ -62,6 +63,7 @@
     <string name="toast_delete_all_no_found">No recordings found</string>
     <string name="toast_no_recordings_for_camera">No recording for %1$s</string>
     <string name="toast_no_camera_for_position">No camera for %1$s</string>
+    <string name="toast_recording_complete">Clip saved</string>
 
     <string name="button_recording_select_button_label">Select</string>
     <string name="button_recording_select_all_button_label">Select all</string>
@@ -78,7 +80,7 @@
     <string name="playback_unknown_trigger">Unknown</string>
     <string name="playback_title_unknown">Unknown recording</string>
     <string name="playback_title">%1$s %2$s at %3$s</string>
-    <string name="snackbar_trigger_string">%1$s %2$s at %3$s</string>
+    <string name="snackbar_trigger_string">%1$s detected</string>
 
     <!-- Settings -->
     <string name="settings_heading">Dashcam Settings</string>
@@ -106,5 +108,10 @@
     <string name="error_header_storage">Welcome to Dashcam</string>
     <string name="error_body_storage">To set up, you need to connect a removable external storage device.</string>
     <string name="error_button_storage">Set up now</string>
+
+    <!-- error -->
+    <string name="dialog_error_header_storage">No storage device detected</string>
+    <string name="dialog_error_body_storage">Please insert a storage device to continue recording.</string>
+    <string name="dialog_error_button_storage">Connect</string>
 </resources>
 

@@ -16,5 +16,5 @@
 -->
 <automotiveApp>
     <uses name="service" />
-    <uses name="activity" class="com.android.car.dashcam.DashcamActivity" />
+    <uses name="activity" class="com.android.car.dashcam.app.DashcamActivity" />
 </automotiveApp>

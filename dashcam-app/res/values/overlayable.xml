@@ -25,15 +25,9 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="attr" name="tickSecondarySize"/>
       <item type="attr" name="tickShape"/>
       <item type="attr" name="tickSize"/>
-      <item type="bool" name="allow_content_under_footer"/>
-      <item type="bool" name="allow_content_under_header"/>
-      <item type="bool" name="show_footer_live"/>
-      <item type="bool" name="show_navigation_toolbar"/>
-      <item type="bool" name="show_picker_live"/>
-      <item type="bool" name="show_picker_recordings"/>
       <item type="bool" name="show_preview_thumbnails"/>
+      <item type="bool" name="show_record_button_text"/>
       <item type="bool" name="show_recording_thumbnails"/>
-      <item type="color" name="black"/>
       <item type="color" name="button_color_selectable"/>
       <item type="color" name="button_disabled_color"/>
       <item type="color" name="button_normal_color"/>
@@ -47,12 +41,15 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="color" name="checkbox_checked_color"/>
       <item type="color" name="checkbox_outline_color"/>
       <item type="color" name="checkbox_unchecked_color"/>
+      <item type="color" name="dashcam_black"/>
+      <item type="color" name="dashcam_grey"/>
+      <item type="color" name="dashcam_light_grey"/>
+      <item type="color" name="dashcam_red"/>
+      <item type="color" name="dashcam_white"/>
       <item type="color" name="default_tick_color"/>
       <item type="color" name="default_tick_secondary_color"/>
       <item type="color" name="divider_color"/>
-      <item type="color" name="grey"/>
-      <item type="color" name="icon_color"/>
-      <item type="color" name="light_grey"/>
+      <item type="color" name="inverse_surface"/>
       <item type="color" name="lowlight_color"/>
       <item type="color" name="nav_bar_background"/>
       <item type="color" name="nav_item_background_active"/>
@@ -69,7 +66,6 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="color" name="recording_status_ready"/>
       <item type="color" name="recording_status_recording"/>
       <item type="color" name="recording_status_unavailable"/>
-      <item type="color" name="red"/>
       <item type="color" name="ripple_color"/>
       <item type="color" name="secondary_container"/>
       <item type="color" name="secondary_container_translucent"/>
@@ -80,6 +76,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="color" name="seekbar_thumb"/>
       <item type="color" name="selected_red"/>
       <item type="color" name="surface_container"/>
+      <item type="color" name="surface_container_translucent"/>
       <item type="color" name="switch_thumb_color_selector"/>
       <item type="color" name="switch_thumb_off"/>
       <item type="color" name="switch_thumb_on"/>
@@ -88,33 +85,20 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="color" name="switch_track_on"/>
       <item type="color" name="text_primary"/>
       <item type="color" name="text_secondary"/>
-      <item type="color" name="white"/>
-      <item type="dimen" name="activity_content_margin_bottom"/>
-      <item type="dimen" name="activity_content_margin_end"/>
-      <item type="dimen" name="activity_content_margin_start"/>
-      <item type="dimen" name="activity_content_margin_top"/>
       <item type="dimen" name="activity_corner_radius"/>
       <item type="dimen" name="button_corner_radius"/>
       <item type="dimen" name="button_record_container_height"/>
       <item type="dimen" name="button_record_container_margin"/>
-      <item type="dimen" name="button_record_container_width"/>
-      <item type="dimen" name="button_record_icon_padding"/>
+      <item type="dimen" name="button_record_height"/>
       <item type="dimen" name="button_record_icon_size"/>
       <item type="dimen" name="button_record_padding"/>
       <item type="dimen" name="camera_preview_corner_radius"/>
       <item type="dimen" name="camera_preview_height"/>
-      <item type="dimen" name="camera_preview_margin_bottom"/>
-      <item type="dimen" name="camera_preview_margin_end"/>
-      <item type="dimen" name="camera_preview_margin_start"/>
-      <item type="dimen" name="camera_preview_margin_top"/>
       <item type="dimen" name="camera_preview_width"/>
       <item type="dimen" name="camera_selection_car_image_height"/>
       <item type="dimen" name="camera_selection_car_image_width"/>
       <item type="dimen" name="camera_selection_card_radius"/>
       <item type="dimen" name="camera_selection_container_height"/>
-      <item type="dimen" name="camera_selection_container_margin_end"/>
-      <item type="dimen" name="camera_selection_container_margin_start"/>
-      <item type="dimen" name="camera_selection_container_margin_top"/>
       <item type="dimen" name="camera_selection_container_width"/>
       <item type="dimen" name="camera_selection_image_height"/>
       <item type="dimen" name="camera_selection_image_margin"/>
@@ -128,6 +112,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="content_camera_name_margin_large"/>
       <item type="dimen" name="content_margin_bottom"/>
       <item type="dimen" name="content_margin_end"/>
+      <item type="dimen" name="content_margin_interstitial"/>
       <item type="dimen" name="content_margin_start"/>
       <item type="dimen" name="content_margin_top"/>
       <item type="dimen" name="content_size_height"/>
@@ -156,10 +141,12 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="header_nav_button_icon_padding"/>
       <item type="dimen" name="header_nav_button_icon_size"/>
       <item type="dimen" name="header_nav_button_padding"/>
+      <item type="dimen" name="header_nav_button_padding_end"/>
       <item type="dimen" name="icon_size_extra_size"/>
       <item type="dimen" name="icon_size_large"/>
       <item type="dimen" name="icon_size_micro"/>
       <item type="dimen" name="icon_size_pico"/>
+      <item type="dimen" name="icon_size_semi_large"/>
       <item type="dimen" name="icon_size_small"/>
       <item type="dimen" name="icon_size_standard"/>
       <item type="dimen" name="icon_size_tiny"/>
@@ -180,7 +167,6 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="nav_item_margin_bottom"/>
       <item type="dimen" name="nav_item_margin_start"/>
       <item type="dimen" name="nav_item_padding"/>
-      <item type="dimen" name="nav_spacer"/>
       <item type="dimen" name="nav_text_margin_start"/>
       <item type="dimen" name="radius_oval"/>
       <item type="dimen" name="radius_rounded"/>
@@ -196,12 +182,10 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="recording_list_item_thumbnail_height"/>
       <item type="dimen" name="recording_list_item_thumbnail_margin_end"/>
       <item type="dimen" name="recording_list_item_thumbnail_width"/>
-      <item type="dimen" name="recordings_list_margin_bottom"/>
-      <item type="dimen" name="recordings_list_margin_start"/>
-      <item type="dimen" name="recordings_list_margin_top"/>
       <item type="dimen" name="scrollbar_thumb_width"/>
       <item type="dimen" name="scrollbar_track_height"/>
       <item type="dimen" name="scrollbar_width"/>
+      <item type="dimen" name="seekbar_margin"/>
       <item type="dimen" name="seekbar_padding"/>
       <item type="dimen" name="seekbar_radius"/>
       <item type="dimen" name="seekbar_thumb_height"/>
@@ -222,10 +206,6 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="settings_toggle_margin_end"/>
       <item type="dimen" name="side_content_height"/>
       <item type="dimen" name="side_content_width"/>
-      <item type="dimen" name="small_camera_preview_container_height"/>
-      <item type="dimen" name="small_camera_preview_container_margin_end"/>
-      <item type="dimen" name="small_camera_preview_container_margin_start"/>
-      <item type="dimen" name="small_camera_preview_container_margin_top"/>
       <item type="dimen" name="small_camera_preview_container_width"/>
       <item type="dimen" name="small_camera_preview_corner_radius"/>
       <item type="dimen" name="small_camera_preview_height"/>
@@ -238,6 +218,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="small_camera_preview_selected_thumbnail_icon_width"/>
       <item type="dimen" name="small_camera_preview_width"/>
       <item type="dimen" name="small_preview_icon_size"/>
+      <item type="dimen" name="snackbar_padding"/>
       <item type="dimen" name="snackbar_y_offset"/>
       <item type="dimen" name="storage_icon_margin"/>
       <item type="dimen" name="switch_item_margin_end"/>
@@ -281,8 +262,9 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="drawable" name="ic_camera2"/>
       <item type="drawable" name="ic_camera_inverse"/>
       <item type="drawable" name="ic_car_spotlight"/>
-      <item type="drawable" name="ic_circle_dotted"/>
+      <item type="drawable" name="ic_circle"/>
       <item type="drawable" name="ic_circle_filled"/>
+      <item type="drawable" name="ic_circle_outlined"/>
       <item type="drawable" name="ic_circle_partial_filled"/>
       <item type="drawable" name="ic_circle_stop"/>
       <item type="drawable" name="ic_circle_strike"/>
@@ -303,6 +285,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="drawable" name="ic_recording_status_recording"/>
       <item type="drawable" name="ic_recording_status_stop"/>
       <item type="drawable" name="ic_recording_status_unavailable"/>
+      <item type="drawable" name="ic_square"/>
       <item type="drawable" name="ic_storage"/>
       <item type="drawable" name="ic_video_camera"/>
       <item type="drawable" name="ic_video_camera_strike"/>
@@ -349,7 +332,9 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="id" name="header_button_space"/>
       <item type="id" name="header_content"/>
       <item type="id" name="header_nav_button_end"/>
+      <item type="id" name="header_nav_button_end_container"/>
       <item type="id" name="header_nav_button_start"/>
+      <item type="id" name="header_nav_button_start_container"/>
       <item type="id" name="header_space"/>
       <item type="id" name="header_view"/>
       <item type="id" name="header_view_space"/>
@@ -444,6 +429,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="button_recording_select_all_button_label"/>
       <item type="string" name="button_recording_select_button_label"/>
       <item type="string" name="button_state_recording_accessed"/>
+      <item type="string" name="button_state_recording_blank"/>
       <item type="string" name="button_state_recording_deleted"/>
       <item type="string" name="button_state_recording_error"/>
       <item type="string" name="button_state_recording_finished"/>
@@ -456,6 +442,9 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="dialog_confirm_button"/>
       <item type="string" name="dialog_delete_recordings_confirmation"/>
       <item type="string" name="dialog_delete_recordings_title"/>
+      <item type="string" name="dialog_error_body_storage"/>
+      <item type="string" name="dialog_error_button_storage"/>
+      <item type="string" name="dialog_error_header_storage"/>
       <item type="string" name="dialog_share_recordings_confirmation"/>
       <item type="string" name="dialog_share_recordings_title"/>
       <item type="string" name="eject_dialog_fail"/>
@@ -504,6 +493,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="toast_no_camera_for_position"/>
       <item type="string" name="toast_no_recordings_for_camera"/>
       <item type="string" name="toast_no_recordings_selected"/>
+      <item type="string" name="toast_recording_complete"/>
       <item type="string" name="toast_recordings_deleted"/>
       <item type="string" name="welcome_body"/>
       <item type="string" name="welcome_button"/>
@@ -547,9 +537,6 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="style" name="RecordingItemTitleStyle"/>
       <item type="style" name="RecordingPlaybackTitleStyle"/>
       <item type="style" name="RoundedSquare"/>
-      <item type="style" name="SeekbarLabel"/>
-      <item type="style" name="SeekbarLabelShape"/>
-      <item type="style" name="SeekbarStyle"/>
       <item type="style" name="SettingsStorageDisableStyle"/>
       <item type="style" name="SettingsStorageHeaderStyle"/>
       <item type="style" name="SettingsStorageTextStyle"/>
@@ -557,7 +544,6 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="style" name="SettingsSwitchStyle"/>
       <item type="style" name="SettingsSwitchTextDescStyle"/>
       <item type="style" name="SettingsSwitchTextStyle"/>
-      <item type="style" name="SliderStyle"/>
       <item type="style" name="SmallVideoLabelText"/>
       <item type="style" name="SnackBarStyle"/>
       <item type="style" name="Theme.Dashcam"/>
