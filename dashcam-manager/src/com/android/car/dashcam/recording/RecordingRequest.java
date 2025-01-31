@@ -32,7 +32,7 @@ public final class RecordingRequest implements Parcelable {
     private final long mSensorId;
     @RecordingSession
     private long mSessionId;
-    private long mTimeStamp;
+    private final long mTimeStamp;
     private final TriggerDesc mTrigger;
     private final RecordingLength mRecordingLength;
     @NonNull
@@ -100,10 +100,6 @@ public final class RecordingRequest implements Parcelable {
 
     public long getTimeStamp() {
         return mTimeStamp;
-    }
-
-    public void setTimeStamp(long timeStamp) {
-        this.mTimeStamp = timeStamp;
     }
 
     public Location getLocation() {

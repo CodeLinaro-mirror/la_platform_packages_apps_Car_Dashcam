@@ -1,53 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
     android:padding="@dimen/dialog_padding"
-    android:background="@color/surface_container">
-    <TextView
-        android:id="@+id/dialog_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/dialog_text_margin"
-        style="@style/DialogTextHeader" />
-
-    <TextView
-        android:id="@+id/dialog_message"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/dialog_text_margin"
-        style="@style/DialogTextBody" />
+    app:cardBackgroundColor="@color/surface_container"
+    app:cardCornerRadius="@dimen/radius_rounded">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:orientation="vertical"
-        android:layout_gravity="center_horizontal"
-        android:gravity="end">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_negative"
-            style="@style/ButtonStyleDark"
+        android:padding="@dimen/dialog_padding"
+        android:background="@color/surface_container">
+        <TextView
+            android:id="@+id/dialog_title"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/dialog_button_height"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="@dimen/dialog_button_margin_bottom"
-            android:layout_marginStart="@dimen/dialog_button_margin_start"
-            android:layout_marginEnd="@dimen/dialog_button_margin_start"
-            android:gravity="center"
-            android:text="@string/dialog_cancel_button" />
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/dialog_text_margin"
+            style="@style/DialogTextHeader" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_positive"
-            style="@style/ButtonStyleLight"
+        <TextView
+            android:id="@+id/dialog_message"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/dialog_button_height"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/dialog_text_margin"
+            style="@style/DialogTextBody" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
             android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="@dimen/dialog_button_margin_bottom"
-            android:layout_marginStart="@dimen/dialog_button_margin_start"
-            android:layout_marginEnd="@dimen/dialog_button_margin_start"
-            android:gravity="center"
-            android:text="@string/dialog_confirm_button" />
+            android:gravity="end">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_negative"
+                style="@style/ButtonStyleDark"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/dialog_button_height"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="@dimen/dialog_button_margin_bottom"
+                android:layout_marginStart="@dimen/dialog_button_margin_start"
+                android:layout_marginEnd="@dimen/dialog_button_margin_start"
+                android:gravity="center"
+                android:text="@string/dialog_cancel_button" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_positive"
+                style="@style/ButtonStyleLight"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/dialog_button_height"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="@dimen/dialog_button_margin_bottom"
+                android:layout_marginStart="@dimen/dialog_button_margin_start"
+                android:layout_marginEnd="@dimen/dialog_button_margin_start"
+                android:gravity="center"
+                android:text="@string/dialog_confirm_button" />
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</androidx.cardview.widget.CardView>

@@ -146,7 +146,7 @@ public class CameraPickerController extends Controller {
 
     @Override
     public void setVisibility(int visibility) {
-        mContainer.setVisibility(visibility);
+        mContent.setVisibility(visibility);
     }
 
     @Override
@@ -287,14 +287,14 @@ public class CameraPickerController extends Controller {
 
         switch (cameraState) {
             case DISABLED:
-                button.setImageResource(R.drawable.ic_recording_status_unavailable);
+                button.setImageResource(R.drawable.ic_circle_partial_filled);
                 setImageViewTint(button, R.color.camera_picked_unavailable);
                 button.setClickable(false);
                 button.setEnabled(false);
                 spotlight.setVisibility(View.GONE);
                 break;
             case ERROR:
-                button.setImageResource(R.drawable.ic_recording_status_error);
+                button.setImageResource(R.drawable.ic_circle_strike);
                 setImageViewTint(button, R.color.camera_picked_error);
                 button.setClickable(false);
                 button.setEnabled(false);
@@ -312,7 +312,7 @@ public class CameraPickerController extends Controller {
                 spotlight.setVisibility(View.VISIBLE);
                 break;
             case ENABLED:
-                button.setImageResource(R.drawable.ic_recording_status_ready);
+                button.setImageResource(R.drawable.ic_circle_unfilled);
                 setImageViewTint(button, R.color.camera_not_picked);
                 button.setClickable(true);
                 button.setEnabled(true);
@@ -329,14 +329,14 @@ public class CameraPickerController extends Controller {
 
         switch (cameraState) {
             case DISABLED:
-                button.setImageResource(R.drawable.ic_recording_status_unavailable);
+                button.setImageResource(R.drawable.ic_circle_partial_filled);
                 setImageViewTint(button, R.color.camera_picked_unavailable);
                 button.setClickable(false);
                 button.setClickable(false);
                 spotlight.setVisibility(View.GONE);
                 break;
             case ERROR:
-                button.setImageResource(R.drawable.ic_recording_status_error);
+                button.setImageResource(R.drawable.ic_circle_strike);
                 setImageViewTint(button, R.color.camera_picked_error);
                 button.setClickable(false);
                 button.setClickable(false);
@@ -346,14 +346,14 @@ public class CameraPickerController extends Controller {
                 updateStateWithCameraPosition(mSelectedButton, mSelectedSpotlight, ENABLED);
                 mSelectedButton = button;
                 mSelectedSpotlight = spotlight;
-                button.setImageResource(R.drawable.ic_recording_status_recording);
+                button.setImageResource(R.drawable.ic_circle_filled);
                 setImageViewTint(button, R.color.camera_picked);
                 button.setClickable(false);
                 button.setClickable(true);
                 spotlight.setVisibility(View.VISIBLE);
                 break;
             case ENABLED:
-                button.setImageResource(R.drawable.ic_recording_status_ready);
+                button.setImageResource(R.drawable.ic_circle_unfilled);
                 setImageViewTint(button, R.color.camera_not_picked);
                 button.setClickable(true);
                 button.setClickable(true);

@@ -19,6 +19,7 @@ package com.android.car.dashcam.app.controllers;
 import static com.android.car.dashcam.app.controllers.CameraPickerController.CameraState.SELECTED;
 import static com.android.car.dashcam.utils.CameraUtils.CameraPositionName.FRONT;
 
+import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
@@ -56,9 +57,6 @@ public class PreviewController extends Controller {
     private TextView mPreviewCameraName;
     private final CameraPickerController mCameraPickerController;
     private final SmallPreviewController mSmallPreviewController;
-    private final FooterController mFooterController;
-    private final boolean mShouldShowCameraPicker;
-    private final boolean mShouldShowFooter;
     private MaterialButton mHeaderText;
     private boolean mIsCounting;
     private long mCurrentTimeMs;
@@ -68,8 +66,7 @@ public class PreviewController extends Controller {
     public PreviewController(ViewGroup container,
             CameraPickerController cameraPickerController, HeaderController headerController,
             NavController navController, SmallPreviewController smallPreviewController,
-            FooterController footerController, DashcamViewModel dashcamViewModel,
-            LifecycleOwner lifecycleOwner) {
+            DashcamViewModel dashcamViewModel, LifecycleOwner lifecycleOwner) {
         super(container,
                 LayoutInflater.from(container.getContext()).inflate(R.layout.content_preview,
                         container, false), dashcamViewModel, lifecycleOwner);
@@ -78,22 +75,15 @@ public class PreviewController extends Controller {
         mCameraPickerController = cameraPickerController;
         mMainSurfaceViewContainer = mContent.findViewById(R.id.main_preview_container);
         mSmallPreviewController = smallPreviewController;
-        mFooterController = footerController;
-
-        mShouldShowCameraPicker = mContainer.getContext().getResources()
-                .getBoolean(R.bool.show_picker_live);
-        mShouldShowFooter = mContainer.getContext().getResources()
-                .getBoolean(R.bool.show_footer_live);
 
         mHandler = new Handler(Looper.getMainLooper());
     }
 
     @Override
     public void setVisibility(int visibility) {
-        mContainer.setVisibility(visibility);
+        mContent.setVisibility(visibility);
 
-        mCameraPickerController.setVisibility(mShouldShowCameraPicker ? visibility : View.GONE);
-        mFooterController.setVisibility(mShouldShowFooter ? visibility : View.GONE);
+        mCameraPickerController.setVisibility(visibility);
         mSmallPreviewController.setVisibility(visibility);
 
         if (visibility == View.VISIBLE) {
@@ -119,15 +109,21 @@ public class PreviewController extends Controller {
         mHeaderController.setHeaderContent(R.layout.header_live_mode);
         mHeaderText = mHeaderController.getHeaderView().findViewById(R.id.live_mode_header_time);
 
-        mHeaderController.setStartHeaderNavIconAndText(
-                ResourcesCompat.getDrawable(mContainer.getResources(), R.drawable.ic_nav_history,
-                        null), mContainer.getResources().getString(R.string.nav_label_clips));
+        int colorBackgroundRes = R.color.surface_container_translucent;
+        int iconTint = R.color.on_secondary_container;
+        Drawable clipsIcon =  ResourcesCompat.getDrawable(mContainer.getResources(),
+                R.drawable.ic_nav_history, null);
+        String clipsString =  mContainer.getResources().getString(R.string.nav_label_clips);
+        Drawable settingsIcon =  ResourcesCompat.getDrawable(mContainer.getResources(),
+                R.drawable.ic_nav_settings, null);
+
+        mHeaderController.setStartHeaderNavIconAndText(colorBackgroundRes, clipsIcon, iconTint,
+                clipsString, R.color.text_primary);
         mHeaderController.setStartHeaderNavButtonCallback(
                 () -> mNavController.setNavState(NavController.RECORDINGS_VIEW));
 
-        mHeaderController.setEndHeaderNavIconAndText(
-                ResourcesCompat.getDrawable(mContainer.getResources(), R.drawable.ic_nav_settings,
-                        null), null);
+        mHeaderController.setEndHeaderNavIconAndText(colorBackgroundRes, settingsIcon, iconTint,
+                null, -1);
         mHeaderController.setEndHeaderNavButtonCallback(
                 () -> mNavController.setNavState(NavController.SETTINGS_VIEW));
     }
@@ -189,7 +185,9 @@ public class PreviewController extends Controller {
 
         // Enabled camera.
         for (CameraDescription camera : mDashcamViewModel.getEnabledCameras()) {
-            mSmallPreviewController.setCameraEnableState(camera, true);
+            SmallPreviewController.CameraPreviewState currState =
+                    mSmallPreviewController.getCameraState(camera);
+            mSmallPreviewController.setCameraEnableState(camera, currState.setEnabled(true));
         }
     }
 

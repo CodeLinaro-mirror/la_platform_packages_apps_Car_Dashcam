@@ -55,8 +55,6 @@ public class StorageUpdateReceiver extends BroadcastReceiver {
                 || Intent.ACTION_MEDIA_UNMOUNTED.equals(action)
                 || Intent.ACTION_MEDIA_EJECT.equals(action)) {
 
-            Log.d(TAG, "Storage update received: " + action);
-
             // Update the LiveData with the new list of storage devices
             List<Storage> updatedStorageDevices = getRemovableStorageDevices(context);
             mStorageDevicesLiveData.postValue(updatedStorageDevices);

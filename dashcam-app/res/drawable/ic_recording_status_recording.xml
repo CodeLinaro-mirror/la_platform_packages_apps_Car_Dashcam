@@ -2,5 +2,5 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:id="@+id/icon_tint"
-        android:drawable="@drawable/ic_circle_dotted" />
+        android:drawable="@drawable/ic_square" />
 </layer-list>

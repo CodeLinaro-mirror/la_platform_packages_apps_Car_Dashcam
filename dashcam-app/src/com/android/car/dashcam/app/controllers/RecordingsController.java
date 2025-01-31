@@ -25,6 +25,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.SurfaceTexture;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -70,6 +71,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -101,10 +103,8 @@ public class RecordingsController extends Controller implements PlaybackControl 
     private TextView mPlaybackTitle;
     private final TextView mPlaybackCameraTitle;
     private final ViewGroup mMainSurfaceViewContainer;
-    private TextureView mTextureView;
     private Surface mSurface;
     private final ViewGroup mBrowseButtonContainer;
-    private final boolean mShouldShowCameraPicker;
 
     public RecordingsController(Activity activity, ViewGroup container,
             CameraPickerController cameraPickerController,
@@ -123,9 +123,6 @@ public class RecordingsController extends Controller implements PlaybackControl 
         this.mSmallPreviewController = smallPreviewController;
         this.mCameraPickerController = cameraPickerController;
         this.mFooterController = footerController;
-
-        mShouldShowCameraPicker = mContainer.getContext().getResources()
-                .getBoolean(R.bool.show_picker_recordings);
 
         mCameraPickerController.setCameraSelectionListener(this::handleCameraClicked);
         mRecordingsRecyclerView = container.findViewById(R.id.recordings_rv);
@@ -165,7 +162,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
 
     @Override
     public void setVisibility(int visibility) {
-        mContainer.setVisibility(visibility);
+        mContent.setVisibility(visibility);
 
         if (visibility == View.VISIBLE) {
             updateMode(mMode);
@@ -250,21 +247,25 @@ public class RecordingsController extends Controller implements PlaybackControl 
     }
 
     private void setUpBrowseHeader() {
+        int colorBackgroundRes = R.color.surface_container;
+        int iconTint = R.color.on_secondary_container;
+        Drawable backIcon =  ResourcesCompat.getDrawable(mContainer.getResources(),
+                R.drawable.ic_back_arrow, null);
+
         mHeaderController.setHeaderContent(R.layout.header_browse_mode);
-        mHeaderController.setStartHeaderNavIconAndText(
-                ResourcesCompat.getDrawable(mContainer.getResources(), R.drawable.ic_back_arrow,
-                        null), null);
+        mHeaderController.setStartHeaderNavIconAndText(colorBackgroundRes, backIcon, iconTint, null,
+                -1);
         mHeaderController.setStartHeaderNavButtonCallback(mNavController::setPreviousNavState);
-        mHeaderController.setEndHeaderNavIconAndText(null, null);
+        mHeaderController.setEndHeaderNavIconAndText(-1, null, -1, null, -1);
     }
 
     private void setUpPlaybackHeader() {
         mHeaderController.setHeaderContent(R.layout.header_playback_mode);
-        mHeaderController.setStartHeaderNavIconAndText(
+        mHeaderController.setStartHeaderNavIconAndText(android.R.color.transparent,
                 ResourcesCompat.getDrawable(mContainer.getResources(), R.drawable.ic_back_arrow,
-                        null), null);
+                        null), -1, null, -1);
         mHeaderController.setStartHeaderNavButtonCallback(this::onBackPressed);
-        mHeaderController.setEndHeaderNavIconAndText(null, null);
+        mHeaderController.setEndHeaderNavIconAndText(-1, null, -1, null, -1);
 
         View headerView = mHeaderController.getHeaderView();
         mPlaybackTitle = headerView.findViewById(R.id.playback_title);
@@ -308,7 +309,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         List<Recording> selected = mAdapter.getSelectedRecordings();
 
         if (selected.isEmpty()) {
-            showToast(R.string.toast_no_recordings_selected);
+            showToast(R.id.footer_view, R.string.toast_no_recordings_selected);
             return;
         }
 
@@ -325,7 +326,8 @@ public class RecordingsController extends Controller implements PlaybackControl 
         messageTextView.setText(mContainer.getContext().getString(
                 R.string.dialog_share_recordings_confirmation));
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext(), 0);
+        AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext(),
+                R.style.AlertDialogTheme);
         builder.setView(dialogView);
 
         AlertDialog dialog = builder.create();
@@ -361,7 +363,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         List<Recording> selected = mAdapter.getSelectedRecordings();
 
         if (selected.isEmpty()) {
-            showToast(R.string.toast_no_recordings_selected);
+            showToast(R.id.footer_view, R.string.toast_no_recordings_selected);
             return;
         }
 
@@ -378,7 +380,8 @@ public class RecordingsController extends Controller implements PlaybackControl 
         messageTextView.setText(mContainer.getContext().getString(
                 R.string.dialog_delete_recordings_confirmation, selected.size()));
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext(), 0);
+        AlertDialog.Builder builder = new AlertDialog.Builder(mContainer.getContext(),
+                R.style.AlertDialogTheme);
         builder.setView(dialogView);
 
         AlertDialog dialog = builder.create();
@@ -390,8 +393,8 @@ public class RecordingsController extends Controller implements PlaybackControl 
                     mDashcamViewModel.deleteRecording(grouper, new RecordingDeleteResultListener() {
                         @Override
                         public void onDeleteResult(boolean success) {
-                            mActivity.runOnUiThread(
-                                    () -> showToast(R.string.toast_recordings_deleted));
+                            mActivity.runOnUiThread(() ->
+                                    showToast(R.id.footer_view, R.string.toast_recordings_deleted));
                         }
                     });
                 }
@@ -432,7 +435,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
 
     private void hidePlayback() {
         mMainSurfaceViewContainer.setVisibility(View.GONE);
-        if (mShouldShowCameraPicker) mCameraPickerController.setVisibility(View.GONE);
+        mCameraPickerController.setVisibility(View.GONE);
         mFooterController.setVisibility(View.GONE);
         mSmallPreviewController.setVisibility(View.GONE);
         mPlaybackCameraTitle.setVisibility(View.GONE);
@@ -442,7 +445,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
     private void showPlayback() {
         setUpPlaybackHeader();
         mMainSurfaceViewContainer.setVisibility(View.VISIBLE);
-        if (mShouldShowCameraPicker) mCameraPickerController.setVisibility(View.VISIBLE);
+        mCameraPickerController.setVisibility(View.VISIBLE);
         mFooterController.setVisibility(View.VISIBLE);
         mSmallPreviewController.setVisibility(View.VISIBLE);
         mPlaybackCameraTitle.setVisibility(View.VISIBLE);
@@ -547,11 +550,13 @@ public class RecordingsController extends Controller implements PlaybackControl 
                 .filter(recording -> recording.getSensorId() == cameraId)
                 .forEach((recording -> {
                     PlaylistMetaData metadata = mDashcamViewModel.getRecordingsMetadata(recording);
-                    if (metadata != null && !metadata.getSegments().isEmpty()) {
-                        startTime.set(Math.min(metadata.getSegments().stream()
+                    if (metadata != null) {
+                        long localMin = metadata.getSegments()
+                                .stream()
                                 .mapToLong(SegmentMetaData::getSegmentTimestamp)
                                 .min()
-                                .orElse(startTime.get()), startTime.get()));
+                                .orElse(startTime.get());
+                        startTime.set(Math.min(localMin, startTime.get()));
                         tickElements.addAll(metadata.getPlaylistMetaDataElements());
                     }
                 }));
@@ -562,7 +567,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         }
 
         // With start time, we can get relative tick marks by subtracting start time from tick time
-        for (PlaylistMetaDataElement element: tickElements) {
+        for (PlaylistMetaDataElement element : tickElements) {
             timestamps.add(element.getEventTimestampMs() - startTime.get());
 
             // Meta data uses the trigger name/Id not the description so map to description
@@ -590,10 +595,9 @@ public class RecordingsController extends Controller implements PlaybackControl 
 
         // Gather and sort segments (using the ViewModel's playlist data)
         List<SegmentMetaData> allSegments = recordingsForGroupAndCamera.stream()
-                .flatMap(recording -> mDashcamViewModel.getRecordingsMetadata()
-                        .getOrDefault(recording, new PlaylistMetaData())
-                        .getSegments()
-                        .stream())
+                .map(recording -> (mDashcamViewModel.getRecordingsMetadata().get(recording)))
+                .filter(Objects::nonNull)
+                .flatMap((metadata) -> metadata.getSegments().stream())
                 .distinct()
                 .sorted(Comparator.comparing(SegmentMetaData::getSegmentTimestamp))
                 .collect(Collectors.toList());
@@ -606,11 +610,11 @@ public class RecordingsController extends Controller implements PlaybackControl 
         mPlaybackTitle.setText(title);
         mPlaybackCameraTitle.setText(cameraDescription.getName());
 
-        mTextureView = (TextureView) LayoutInflater.from(mContent.getContext())
+        TextureView textureView = (TextureView) LayoutInflater.from(mContent.getContext())
                 .inflate(R.layout.item_texture, mMainSurfaceViewContainer, false);
-        mMainSurfaceViewContainer.addView(mTextureView);
+        mMainSurfaceViewContainer.addView(textureView);
 
-        mTextureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+        textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
             public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width,
                     int height) {
@@ -645,7 +649,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         List<Recording> groupRecordings = getGroupRecordings(mCurrentPlayingRecording);
 
         if (groupRecordings == null || groupRecordings.isEmpty()) {
-            showToast(R.string.toast_no_recordings_for_camera, positionName);
+            showToast(R.id.footer_view, R.string.toast_no_recordings_for_camera, positionName);
             return;
         }
 
@@ -658,7 +662,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         if (recording != null) {
             onRecordingClicked(recording);
         } else {
-            showToast(R.string.toast_no_camera_for_position, positionName);
+            showToast(R.id.footer_view, R.string.toast_no_camera_for_position, positionName);
         }
     }
 

@@ -33,16 +33,21 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <com.android.car.dashcam.app.widgets.RecordingPlayerSlider
+    <com.android.car.dashcam.app.widgets.RecordingPlayerSeekbar
         android:id="@+id/footer_seek_bar"
+        style="@style/PlayerSeekBarTickStyle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:background="@android:color/transparent"
-        android:padding="@dimen/seekbar_padding"
-        android:visibility="gone"
+        android:layout_marginStart="@dimen/seekbar_margin"
+        android:layout_marginEnd="@dimen/seekbar_margin"
+        android:paddingStart="@dimen/seekbar_padding"
+        android:paddingEnd="@dimen/seekbar_padding"
+        android:progressDrawable="@drawable/seekbar_progress"
+        android:thumb="@drawable/seekbar_thumb"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toEndOf="@id/footer_play_pause"
         app:layout_constraintEnd_toStartOf="@id/time_container"
+        app:layout_constraintStart_toEndOf="@id/footer_play_pause"
         app:layout_constraintTop_toTopOf="parent" />
 
     <LinearLayout

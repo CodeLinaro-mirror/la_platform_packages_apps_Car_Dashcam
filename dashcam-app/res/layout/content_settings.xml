@@ -14,8 +14,6 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fadeScrollbars="false"
-        android:paddingEnd="@dimen/settings_padding_end"
-        android:paddingStart="@dimen/settings_padding_start"
         android:scrollbarSize="@dimen/scrollbar_width"
         android:scrollbarStyle="outsideInset"
         android:scrollbarThumbVertical="@drawable/scrollbar_thumb"
@@ -25,7 +23,8 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:gravity="start">
 
             <LinearLayout
                 android:id="@+id/automatic_detection_container"
@@ -36,6 +35,8 @@
                 android:foreground="?attr/selectableItemBackground"
                 android:orientation="horizontal"
                 android:paddingBottom="@dimen/settings_text_padding_bottom"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="0dp"
                 android:paddingTop="@dimen/settings_text_padding_top">
 
                 <LinearLayout
@@ -43,8 +44,8 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical|start"
                     android:layout_marginStart="@dimen/switch_item_margin_start"
-                    android:orientation="vertical"
-                    android:layout_weight="1" >
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
                     <TextView
                         android:id="@+id/automatic_detection_label"
@@ -75,25 +76,31 @@
 
 
             <TextView
+                style="@style/SettingsSubHeaderTextStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/settings_active_cameras_label"
-                style="@style/SettingsSubHeaderTextStyle"
-                android:layout_marginBottom="@dimen/settings_text_margin_bottom"/>
+                android:layout_marginBottom="@dimen/settings_text_margin_bottom"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="@dimen/settings_padding_start"
+                android:text="@string/settings_active_cameras_label" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/camera_list"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/settings_text_margin_bottom"
                 android:nestedScrollingEnabled="false"
-                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                android:layout_marginBottom="@dimen/settings_text_margin_bottom"/>
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="@dimen/settings_padding_start"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
             <TextView
                 android:id="@+id/settings_manage_footage_textview"
                 style="@style/SettingsSubHeaderTextStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="@dimen/settings_padding_start"
                 android:text="@string/settings_manage_footage_label" />
 
             <TextView
@@ -102,6 +109,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="@dimen/settings_text_margin_bottom"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="@dimen/settings_padding_start"
                 android:text="@string/settings_manage_footage_desc" />
 
             <androidx.recyclerview.widget.RecyclerView
@@ -109,6 +118,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:nestedScrollingEnabled="false"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="@dimen/settings_padding_start"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
         </LinearLayout>

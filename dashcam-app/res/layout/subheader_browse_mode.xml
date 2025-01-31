@@ -3,10 +3,10 @@
     android:id="@+id/recording_browse_button_container"
     android:layout_width="match_parent"
     android:layout_height="@dimen/recording_header_button_height"
-    android:layout_marginBottom="@dimen/recordings_list_margin_bottom"
-    android:layout_marginEnd="@dimen/recordings_list_margin_bottom"
-    android:layout_marginStart="@dimen/recordings_list_margin_start"
-    android:layout_marginTop="@dimen/recordings_list_margin_top"
+    android:layout_marginBottom="@dimen/content_margin_interstitial"
+    android:layout_marginEnd="@dimen/content_margin_end"
+    android:layout_marginStart="@dimen/content_margin_start"
+    android:layout_marginTop="@dimen/content_margin_top"
     android:orientation="horizontal">
 
 <com.google.android.material.button.MaterialButton

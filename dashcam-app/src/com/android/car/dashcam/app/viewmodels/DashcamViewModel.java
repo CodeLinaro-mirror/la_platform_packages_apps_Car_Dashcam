@@ -318,23 +318,6 @@ public class DashcamViewModel extends AndroidViewModel {
         return mRecordingMetadataMap.get(recordingMetaData);
     }
 
-    /** Returns a mapping of recordings to trigger timestamps. */
-    public Map<Recording, List<Long>> getTriggerTimestamps(List<Recording> recordings) {
-        Map<Recording, List<Long>> recordingTimestamps = new HashMap<>();
-        if (recordings != null) {
-            for (Recording recording : recordings) {
-                PlaylistMetaData metadata = getRecordingsMetadata(recording);
-                if (metadata != null) {
-                    List<Long> timestamps = metadata.getPlaylistMetaDataElements().stream()
-                            .map(PlaylistMetaDataElement::getEventTimestampMs)
-                            .collect(Collectors.toList());
-                    recordingTimestamps.put(recording, timestamps);
-                }
-            }
-        }
-        return recordingTimestamps;
-    }
-
     /** returns the recording state for the indicated camera type */
     public RecordingState getRecordingStateForCamera(long cameraType) {
         return mRecordingStateMap.get(cameraType);

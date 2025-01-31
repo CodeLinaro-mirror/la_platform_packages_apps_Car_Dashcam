@@ -5,16 +5,16 @@
         <item name="colorContainer">@color/surface_container</item>
         <item name="colorOnContainer">@color/primary_color</item>
         <item name="colorSurface">@color/surface_container</item>
-        <item name="colorOnSurface">@color/white</item>
+        <item name="colorOnSurface">@color/dashcam_white</item>
         <item name="colorOutline">@color/on_secondary_container</item>
 
         <item name="colorPrimary">@color/primary_color</item>
         <item name="colorOnPrimary">@color/surface_container</item>
 
         <item name="colorSecondary">@color/secondary_container</item>
-        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorOnSecondary">@color/dashcam_white</item>
 
-        <item name="colorError">@color/red</item>
+        <item name="colorError">@color/dashcam_red</item>
         <item name="colorOnError">@color/surface_container</item>
 
         <item name="colorControlHighlight">@color/ripple_color</item>
@@ -31,8 +31,6 @@
         <item name="buttonStyle">@style/ButtonStyleDark</item>
         <item name="switchStyle">@style/SettingsSwitchStyle</item>
         <item name="checkboxStyle">@style/CheckboxStyle</item>
-        <item name="seekBarStyle">@style/SeekbarStyle</item>
-        <item name="sliderStyle">@style/SliderStyle</item>
         <item name="snackbarStyle">@style/SnackBarStyle</item>
     </style>
 
@@ -44,10 +42,10 @@
 
     <style name="AlertDialogOverlay">
         <item name="colorSurface">@color/surface_container</item>
-        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorOnSurface">@color/primary_color</item>
 
         <item name="colorSecondary">@color/secondary_container</item>
-        <item name="colorOnSecondary">@color/surface_container</item>
+        <item name="colorOnSecondary">@color/on_secondary_container</item>
 
         <item name="colorPrimary">@color/primary_color</item>
         <item name="colorOnPrimary">@color/on_primary</item>
@@ -117,13 +115,13 @@
 
     <style name="ButtonStyleRedOverlayTranslucent">
         <item name="colorPrimary">@color/surface_container</item>
-        <item name="colorOnPrimary">@color/red</item>
+        <item name="colorOnPrimary">@color/dashcam_red</item>
     </style>
 
     <style name="ButtonTextStyleRed" parent="TextAppearance.AppCompat">
         <item name="fontFamily">@font/google_sans_flex</item>
         <item name="android:textSize">@dimen/text_button</item>
-        <item name="android:textColor">@color/red</item>
+        <item name="android:textColor">@color/dashcam_red</item>
     </style>
 
     <style name="ButtonStyleTextButton" parent="Widget.MaterialComponents.Button.TextButton">
@@ -155,44 +153,14 @@
         <item name="android:background">@drawable/checkbox_selector</item>
     </style>
 
-    <style name="SliderStyle" parent="Widget.Material3.Slider">
-        <item name="haloRadius">2dp</item>
-        <item name="labelStyle">@style/SeekbarLabel</item>
-
-        <item name="android:progressDrawable">@drawable/seekbar_progress</item>
-        <item name="android:thumb">@drawable/seekbar_thumb</item>
-        <item name="thumbIcon">@drawable/seekbar_thumb</item>
-    </style>
-
-    <style name="SeekbarStyle" parent="Widget.AppCompat.SeekBar">
-        <item name="labelStyle">@style/SeekbarLabel</item>
-        <item name="android:progressDrawable">@drawable/seekbar_progress</item>
-        <item name="android:thumb">@drawable/seekbar_thumb</item>
-        <item name="haloRadius">0dp</item>
-    </style>
-
     <style name="PlayerSeekBarTickStyle">
         <item name="tickShape">circle</item>
-        <item name="tickRadius">6dp</item>
-        <item name="tickSecondaryRadius">3dp</item>
-        <item name="tickSize">20dp</item>
-        <item name="tickSecondarySize">10dp</item>
+        <item name="tickRadius">3dp</item>
+        <item name="tickSecondaryRadius">2dp</item>
+        <item name="tickSize">4dp</item>
+        <item name="tickSecondarySize">2dp</item>
         <item name="sliderTickColor">@color/seekbar_highlight</item>
-        <item name="sliderTickSecondaryColor">@color/on_primary</item>
-    </style>
-
-    <style name="SeekbarLabel" parent="Widget.Material3.Tooltip">
-        <item name="android:fillColor">@color/primary_color</item>
-        <item name="android:textColor">@color/on_primary</item>
-        <item name="android:textSize">@dimen/text_body_small</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
-        <item name="shapeAppearanceOverlay">@style/SeekbarLabelShape</item>
-        <item name="backgroundTint">@color/primary_color</item>
-    </style>
-
-    <style name="SeekbarLabelShape">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">50%</item>
+        <item name="sliderTickSecondaryColor">@color/seekbar_background</item>
     </style>
 
     <style name="CircularShape">
@@ -207,10 +175,12 @@
 
     <style name="SnackBarStyle" parent="Widget.MaterialComponents.Snackbar">
         <item name="android:backgroundTint">@color/surface_container</item>
-        <item name="android:textColor">@color/primary_color</item>
-        <item name="android:textSize">@dimen/text_body_small</item>
+        <item name="android:textColor">@color/inverse_surface</item>
+        <item name="android:textSize">@dimen/text_header_small</item>
+        <item name="android:textAlignment">center</item>
+        <item name="android:gravity">center</item>
         <item name="elevation">8dp</item>
-        <item name="cornerRadius">8dp</item>
+        <item name="cornerRadius">@dimen/radius_rounded</item>
     </style>
 
     <style name="SettingsSwitchStyle" parent="Widget.Material3.CompoundButton.MaterialSwitch">
@@ -278,7 +248,7 @@
 
     <style name="PreviewTimeStyle" parent="TextAppearance.AppCompat.Medium">
         <item name="android:textSize">@dimen/text_subheader</item>
-        <item name="android:textColor">@color/red</item>
+        <item name="android:textColor">@color/dashcam_red</item>
         <item name="android:fontFamily">@font/google_sans_flex</item>
     </style>
 
@@ -311,7 +281,7 @@
         <item name="android:textSize">@dimen/text_rec_button</item>
         <item name="android:fontFamily">@font/google_sans_flex</item>
         <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:textColor">@color/on_secondary_container</item>
+        <item name="android:textColor">@color/on_primary</item>
     </style>
 
     <style name="FooterCameraNameStyle" parent="TextAppearance.AppCompat.Headline">

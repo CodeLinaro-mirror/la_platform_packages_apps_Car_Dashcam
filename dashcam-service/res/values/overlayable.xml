@@ -46,6 +46,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="save_location"/>
       <item type="string" name="streaming_module"/>
       <item type="string" name="trigger_module"/>
+      <item type="xml" name="automotive_app_desc"/>
       <item type="xml" name="file_paths"/>
     </policy>
   </overlayable>
