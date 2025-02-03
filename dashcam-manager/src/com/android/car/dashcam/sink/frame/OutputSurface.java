@@ -1,0 +1,102 @@
+/*
+ * Copyright (C) 2024 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.car.dashcam.sink.frame;
+
+import android.hardware.DataSpace;
+import android.os.Parcel;
+import android.os.Parcelable;
+import android.view.Surface;
+import android.view.SurfaceControl;
+
+import androidx.annotation.NonNull;
+
+/** Wrapper for surface */
+public class OutputSurface implements Parcelable {
+
+    private Surface mSurface;
+    private SurfaceControl mSurfaceControl;
+    private int mWidth;
+    private int mHeight;
+
+    public OutputSurface(SurfaceControl surfaceControl, int width, int height) {
+        mSurfaceControl = surfaceControl;
+        mWidth = width;
+        mHeight = height;
+        mSurface = new Surface(surfaceControl);
+
+        // Set the buffer size using a transaction
+        try (SurfaceControl.Transaction transaction = new SurfaceControl.Transaction()) {
+            transaction.setDataSpace(mSurfaceControl, DataSpace.DATASPACE_SRGB);
+            transaction.setBufferSize(mSurfaceControl, width, height);
+            transaction.apply();
+        }
+    }
+
+    protected OutputSurface(Parcel in) {
+        mSurfaceControl = SurfaceControl.CREATOR.createFromParcel(in);
+        mWidth = in.readInt();
+        mHeight = in.readInt();
+        mSurface = new Surface(mSurfaceControl);
+
+        // Set the buffer size when rebuilding from Parcel
+        try (SurfaceControl.Transaction transaction = new SurfaceControl.Transaction()) {
+            transaction.setDataSpace(mSurfaceControl, DataSpace.DATASPACE_SRGB);
+            transaction.setBufferSize(mSurfaceControl, mWidth, mHeight);
+            transaction.apply();
+        }
+    }
+
+    public static final Creator<OutputSurface> CREATOR = new Creator<>() {
+        @Override
+        public OutputSurface createFromParcel(Parcel in) {
+            return new OutputSurface(in);
+        }
+
+        @Override
+        public OutputSurface[] newArray(int size) {
+            return new OutputSurface[size];
+        }
+    };
+
+    public Surface getSurface() {
+        return mSurface;
+    }
+
+    @Override
+    public void writeToParcel(@NonNull Parcel dest, int flags) {
+        mSurfaceControl.writeToParcel(dest, flags);
+        dest.writeInt(mWidth);
+        dest.writeInt(mHeight);
+    }
+
+    @Override
+    public int describeContents() {
+        return mSurface.describeContents();
+    }
+
+    /** Cleans up */
+    public void cleanup() {
+        if (mSurface != null) {
+            mSurface.release();
+            mSurface = null;
+        }
+        if (mSurfaceControl != null) {
+            mSurfaceControl.release();
+            mSurfaceControl = null;
+        }
+    }
+}

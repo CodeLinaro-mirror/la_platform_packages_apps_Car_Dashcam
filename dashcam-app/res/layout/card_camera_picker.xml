@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="@dimen/camera_selection_container_width"
+    android:layout_height="@dimen/camera_selection_container_height"
+    app:cardCornerRadius="@dimen/camera_selection_card_radius">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/camera_selection_container"
+        android:layout_width="@dimen/camera_selection_container_width"
+        android:layout_height="@dimen/camera_selection_container_height"
+        android:background="@color/camera_picker_background">
+
+        <ImageView
+            android:id="@+id/iv_front_camera"
+            android:layout_width="@dimen/camera_selection_image_width"
+            android:layout_height="@dimen/camera_selection_image_height"
+            android:layout_marginTop="@dimen/camera_selection_image_margin"
+            android:background="?attr/selectableItemBackground"
+            android:src="@drawable/ic_recording_status_error"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
+            android:id="@+id/iv_front_spotlight"
+            android:layout_width="@dimen/camera_selection_spotlight_image_width"
+            android:layout_height="@dimen/camera_selection_spotlight_image_height"
+            android:background="?attr/selectableItemBackground"
+            android:src="@drawable/ic_car_spotlight"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
+            android:id="@+id/iv_rear_camera"
+            android:layout_width="@dimen/camera_selection_image_width"
+            android:layout_height="@dimen/camera_selection_image_height"
+            android:layout_marginBottom="@dimen/camera_selection_image_margin"
+            android:background="?attr/selectableItemBackground"
+            android:src="@drawable/ic_recording_status_error"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent" />
+
+        <ImageView
+            android:id="@+id/iv_rear_spotlight"
+            android:layout_width="@dimen/camera_selection_spotlight_image_width"
+            android:layout_height="@dimen/camera_selection_spotlight_image_height"
+            android:background="?attr/selectableItemBackground"
+            android:rotation="180"
+            android:src="@drawable/ic_car_spotlight"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent" />
+
+        <ImageView
+            android:id="@+id/iv_left_camera"
+            android:layout_width="@dimen/camera_selection_image_width"
+            android:layout_height="@dimen/camera_selection_image_height"
+            android:layout_marginStart="@dimen/camera_selection_image_margin"
+            android:background="?attr/selectableItemBackground"
+            android:src="@drawable/ic_recording_status_error"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
+            android:id="@+id/iv_left_spotlight"
+            android:layout_width="@dimen/camera_selection_spotlight_image_width"
+            android:layout_height="@dimen/camera_selection_spotlight_image_height"
+            android:layout_marginStart="@dimen/camera_selection_spotlight_image_margin"
+            android:background="?attr/selectableItemBackground"
+            android:rotation="270"
+            android:src="@drawable/ic_car_spotlight"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
+            android:id="@+id/iv_right_camera"
+            android:layout_width="@dimen/camera_selection_image_width"
+            android:layout_height="@dimen/camera_selection_image_height"
+            android:layout_marginEnd="@dimen/camera_selection_image_margin"
+            android:background="?attr/selectableItemBackground"
+            android:src="@drawable/ic_recording_status_error"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
+            android:id="@+id/iv_right_spotlight"
+            android:layout_width="@dimen/camera_selection_spotlight_image_width"
+            android:layout_height="@dimen/camera_selection_spotlight_image_height"
+            android:layout_marginEnd="@dimen/camera_selection_spotlight_image_margin"
+            android:background="?attr/selectableItemBackground"
+            android:rotation="90"
+            android:src="@drawable/ic_car_spotlight"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
+            android:id="@+id/iv_car_image"
+            android:layout_width="@dimen/camera_selection_car_image_width"
+            android:layout_height="@dimen/camera_selection_car_image_height"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_car_top_view"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.cardview.widget.CardView>

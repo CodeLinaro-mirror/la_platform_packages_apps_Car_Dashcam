@@ -1,0 +1,10 @@
+Use xmllint to validate config_schema and config file after any changes.
+
+DTD
+xmllint --noout --dtdvalid tools/config_schema.dtd src/assets/config.xml
+
+XSD
+xmllint --noout --schema tools/config_schema.xsd src/assets/config.xml
+
+
+Schema lives in tools/config_schema

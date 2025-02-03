@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="show_navigation_toolbar">false</bool>
+    <bool name="allow_content_under_header">true</bool>
+    <bool name="allow_content_under_footer">true</bool>
+    <bool name="show_preview_thumbnails">true</bool>
+    <bool name="show_recording_thumbnails">true</bool>
+    <bool name="show_picker_live">false</bool>
+    <bool name="show_picker_recordings">false</bool>
+    <bool name="show_footer_live">false</bool>
+</resources>

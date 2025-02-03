@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/header_height"
+    android:layout_margin="@dimen/header_margin"
+    android:background="@android:color/transparent">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/header_nav_button_start"
+        style="@style/ButtonStyleDarkTranslucent"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/header_nav_button_height"
+        android:layout_gravity="center_vertical"
+        android:padding="@dimen/header_nav_button_padding"
+        android:scaleType="fitXY"
+        android:textAppearance="@style/HeaderNavStyle"
+        app:icon="@drawable/ic_nav_history"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp"
+        app:iconSize="@dimen/header_nav_button_icon_size"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:rippleColor="@color/ripple_color"
+        app:shapeAppearance="@style/CircularShape" />
+
+    <Space
+        android:id="@+id/header_button_space"
+        android:layout_width="@dimen/nav_spacer"
+        android:layout_height="0dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"/>
+
+    <androidx.cardview.widget.CardView
+        android:id="@+id/header_content"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/header_nav_button_height"
+        app:cardBackgroundColor="@android:color/transparent"
+        app:cardCornerRadius="@dimen/radius_square"
+        app:cardElevation="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/header_nav_button_end"
+        app:layout_constraintStart_toEndOf="@id/header_button_space"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/header_nav_button_end"
+        style="@style/ButtonStyleDarkTranslucent"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/header_nav_button_height"
+        android:layout_marginEnd="@dimen/header_button_end_margin"
+        android:scaleType="fitXY"
+        app:icon="@drawable/ic_nav_settings"
+        app:iconGravity="textStart"
+        app:iconPadding="@dimen/header_nav_button_icon_padding"
+        app:iconSize="@dimen/header_nav_button_icon_size"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:rippleColor="@color/ripple_color"
+        app:shapeAppearance="@style/CircularShape" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

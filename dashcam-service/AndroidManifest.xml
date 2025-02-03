@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (C) 2024 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+        package="com.android.car.dashcam.service"
+        android:versionCode="4"
+        android:versionName="0.0.4">
+
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS"/>
+    <!-- Only needed for internal fallback when no external drive -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
+    <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SYSTEM_CAMERA" />
+
+
+    <uses-permission android:name="android.permission.SEND_CATEGORY_CAR_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
+
+    <uses-permission android:name="android.car.permission.CONTROL_CAR_EVS_ACTIVITY"/>
+    <uses-permission android:name="android.car.permission.MONITOR_CAR_EVS_STATUS"/>
+    <uses-permission android:name="android.car.permission.REQUEST_CAR_EVS_ACTIVITY"/>
+    <uses-permission android:name="android.car.permission.USE_CAR_EVS_CAMERA"/>
+
+    <uses-permission android:name="android.car.permission.CAR_DRIVING_STATE" />
+    <uses-permission android:name="android.car.permission.CAR_DYNAMICS_STATE" />
+    <uses-permission android:name="android.car.permission.CAR_ENERGY"/>
+    <uses-permission android:name="android.car.permission.CAR_ENERGY_PORTS" />
+    <uses-permission android:name="android.car.permission.CAR_ENGINE_DETAILED" />
+    <uses-permission android:name="android.car.permission.CAR_EXTERIOR_ENVIRONMENT"/>
+    <uses-permission android:name="android.car.permission.CAR_INFO"/>
+    <uses-permission android:name="android.car.permission.CAR_POWERTRAIN"/>
+    <uses-permission android:name="android.car.permission.CAR_SPEED" />
+    <uses-permission android:name="android.car.permission.CAR_VENDOR_EXTENSION" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_WINDOW"/>
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_DOOR"/>
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_SEAT"/>
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_MIRROR"/>
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_INFO"/>
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_ENGINE"/>
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_HVAC"/>
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_LIGHT"/>
+    <uses-permission android:name="android.car.permission.PERMISSION_READ_STEERING_STATE" />
+    <uses-permission android:name="android.car.permission.PERMISSION_READ_DISPLAY_UNITS" />
+    <uses-permission android:name="android.car.permission.PRIVILEGED_CAR_INFO"/>
+    <uses-permission android:name="android.car.permission.READ_ADAS_SETTINGS" />
+    <uses-permission android:name="android.car.permission.READ_ADAS_STATES"/>
+    <uses-permission android:name="android.car.permission.READ_CAR_STEERING" />
+    <uses-permission android:name="android.car.permission.READ_CAR_VENDOR_PERMISSION_INFO" />
+    <uses-permission android:name="android.car.permission.READ_DRIVER_MONITORING_SETTINGS" />
+    <uses-permission android:name="android.car.permission.READ_DRIVER_MONITORING_STATES" />
+
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_1" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_2" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_3" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_4" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_5" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_6" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_7" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_8" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_9" />
+    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_10" />
+
+    <permission android:name="android.car.permission.USE_DASHCAM_RECORDER"
+        android:label="Access Dashcam recorder"
+        android:protectionLevel="normal" />
+
+    <permission android:name="android.car.permission.USE_DASHCAM_STREAM"
+        android:label="Access Dashcam stream"
+        android:protectionLevel="normal" />
+
+    <permission android:name="android.car.permission.USE_DASHCAM_TRIGGERS"
+        android:label="Access Dashcam triggers"
+        android:protectionLevel="normal" />
+
+    <uses-permission android:name="android.car.permission.USE_DASHCAM_RECORDER" />
+    <uses-permission android:name="android.car.permission.USE_DASHCAM_STREAM" />
+    <uses-permission android:name="android.car.permission.USE_DASHCAM_TRIGGERS" />
+
+    <application
+        android:label="@string/dashcam_label"
+        android:icon="@drawable/ic_camera"
+        android:hardwareAccelerated="true"
+        android:directBootAware="true"
+        android:requestLegacyExternalStorage="true">
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.android.car.dashcam.service.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"
+            />
+        </provider>
+
+        <receiver android:name="com.android.car.dashcam.BootBroadcastReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
+
+        <service android:name="com.android.car.dashcam.service.CarDashcamService"
+            android:exported="true"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Dashcam"/>
+            <intent-filter>
+                <action android:name="android.car.intent.action.dashcam.dashcam_service_api1"/>
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,71 @@
+// Copyright (C) 2024 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+static_libs = [
+    "androidx.annotation_annotation",
+    "androidx.core_core",
+    "androidx.legacy_legacy-support-v4",
+    "androidx.recyclerview_recyclerview",
+    "androidx.lifecycle_lifecycle-livedata",
+    "androidx.lifecycle_lifecycle-viewmodel",
+    "androidx.lifecycle_lifecycle-common-java8",
+    "androidx.lifecycle_lifecycle-extensions",
+    "androidx-constraintlayout_constraintlayout-solver",
+    "androidx-constraintlayout_constraintlayout",
+    "androidx-constraintlayout_constraintlayout",
+    "androidx.cardview_cardview",
+    "com.google.android.material_material",
+    "hilt_android",
+    "DashcamManager-lib",
+]
+
+android_app {
+    name: "DashcamApp",
+    owner: "google",
+    certificate: "platform",
+    privileged: true,
+
+    enforce_uses_libs: false,
+
+    min_sdk_version : "34",
+    target_sdk_version: "34",
+    platform_apis : true,
+
+    manifest: "AndroidManifest.xml",
+
+    srcs: [
+        "src/**/*.java",
+    ],
+
+    resource_dirs: ["res"],
+
+    static_libs: static_libs,
+
+    libs: [],
+
+    optimize: {
+        enabled: false,
+    },
+
+    dex_preopt: {
+        enabled: false,
+    },
+
+    jni_libs: [
+        //"libdashcammanager", // Only needed if we are doing local rendering.
+    ],
+
+    use_embedded_native_libs: true,
+}

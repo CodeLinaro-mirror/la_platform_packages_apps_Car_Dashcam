@@ -1,0 +1,77 @@
+###Daschcam Service
+
+##Build:
+mma DashcamService
+./gradlew :dashcam-service:assemble
+
+NOTE: mma DashcamService may fail after a gradle build as there will be cpp file collisions, run
+    ./gradlew clean or manually delete .cxx directory between gradle and soong builds.
+
+##Main functions:
+- Facade for Stream, Recording, Trigger modules -> CarDashcamService
+- Default implementations for Stream(service/StreamModule), Recording(service/RecordingModule),
+and Trigger(service/TriggerModule). Most of module is default implementations.
+
+#Stream:
+StreamModule -> Module that exposes frame sources to CarDashcamManager by implementing
+    IStreamModule.java
+source/frame -> Classes for frame sources in StreamModule.
+
+#Recording:
+RecordingModule -> Module that implements IRecordingModule.java and handles RecordingRequests.
+RecordingOrchestrator -> Maintains preroll and generates frame recordings from RecordingRequests.
+    The flow will generally be maintaining a preroll until a recording requests it received
+    RecordingService which hands off the request to RecordingOrchestrator who then creates the
+    recording and hits the callbacks. Currently only service that allows for OEM substitution by
+    config file.
+
+#Trigger:
+TriggerModule -> Module that builds Triggers from config and handles connecting triggers to
+    sensors. Implements ITriggerModule.java.
+TriggerDesc -> Pojo of trigger defined in config.
+sink/data -> Classes for grabbing sensor data.
+
+#Code base definitions:
+Source -> Classes that give sensor data
+Sink -> Classes that take sensor data
+Sensor -> HW that generates data
+SensorGroup -> Logical grouping of Sensors e.g. SensorManager group, PropertyManager group.
+Frame -> Sensor data from a camera.
+Data -> Sensor data not from a camera.
+Trigger -> Sensor to record. Sensor to monitor. Parameters that defines the criteria to start a
+    recording based off values in the sensor to monitor. Evaluator is the class that determines if
+    values meet the criteria.
+
+##Service Configuration:
+res/values/config.xml
+-Notifications, internal storage allowed, on boot complete start up, etc.
+-Component names of module implementations.
+
+##Dashcam Configurations:
+src/assets/config.xml
+-Define prerolls, triggers, OEM service implementation locations.
+
+###NOTE: Trigger definitions can be RRO overlayed. To overlay src/assets/config.xml file, create new
+file, with new name, e.g. custom_config.xml. Put that name in res/values/config.xml config_file.
+This will resolve through assetManager at runtime and custom_config.xml will be used for config.
+Validate config through tools/validate_config - validates against tools/config_schema
+(python tools/validate_config.py --format xsd config.xml).
+
+##OEM module Implementations:
+
+Option 1) Update src/assets/config.xml recorder_module with the OEM recorder implementation
+component name.
+Option 2) RRO res/values/config.xml string item "config_file" with the location of your custom
+config in src/assets. ConfigReader uses AssetManager to resolve this file so it must be in
+src/assets/
+
+Recording module is seamless substitution.
+
+Stream module requires Recording Service custom implementation for now - If you add custom
+Stream module, you need to add custom Recording module.
+On road map to completely uncouple recording from stream module, but as of now our default
+implementation of the recording module requires our stream module implementation. In the future we
+will dynamically build FrameSources from the IStreamModule, but for now we get the FrameSources
+from our StreamModule implementation of IStreamModule.
+
+Trigger module is seamless substitution.
