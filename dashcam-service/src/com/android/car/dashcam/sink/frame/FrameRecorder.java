@@ -83,7 +83,7 @@ public class FrameRecorder implements IFrameRecorder {
                 SensorFrameDescriptor frameData = mFrameBufferPool.getBufferBlocking(100);
 
                 if (frameData == null) {
-                    Log.e(TAG, "null frame");
+                    Log.i(TAG, "null frame");
                     codec.queueInputBuffer(index, 0, 0, 0, 0);
                     return;
                 }
