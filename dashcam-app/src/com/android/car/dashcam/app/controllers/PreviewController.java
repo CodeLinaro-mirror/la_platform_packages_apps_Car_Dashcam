@@ -109,7 +109,7 @@ public class PreviewController extends Controller {
         mHeaderController.setHeaderContent(R.layout.header_live_mode);
         mHeaderText = mHeaderController.getHeaderView().findViewById(R.id.live_mode_header_time);
 
-        int colorBackgroundRes = R.color.surface_container_translucent;
+        int colorBackgroundRes = R.color.surface_container_high;
         int iconTint = R.color.on_secondary_container;
         Drawable clipsIcon =  ResourcesCompat.getDrawable(mContainer.getResources(),
                 R.drawable.ic_nav_history, null);

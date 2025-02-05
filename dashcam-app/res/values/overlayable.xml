@@ -76,6 +76,8 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="color" name="seekbar_thumb"/>
       <item type="color" name="selected_red"/>
       <item type="color" name="surface_container"/>
+      <item type="color" name="surface_container_high"/>
+      <item type="color" name="surface_container_high_translucent"/>
       <item type="color" name="surface_container_translucent"/>
       <item type="color" name="switch_thumb_color_selector"/>
       <item type="color" name="switch_thumb_off"/>
@@ -109,6 +111,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="checkbox_outline_stroke"/>
       <item type="dimen" name="checkbox_size"/>
       <item type="dimen" name="content_camera_name_margin"/>
+      <item type="dimen" name="content_camera_name_margin_extra_large"/>
       <item type="dimen" name="content_camera_name_margin_large"/>
       <item type="dimen" name="content_margin_bottom"/>
       <item type="dimen" name="content_margin_end"/>
@@ -127,6 +130,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="footer_button_margin"/>
       <item type="dimen" name="footer_button_width"/>
       <item type="dimen" name="footer_height"/>
+      <item type="dimen" name="footer_margin"/>
       <item type="dimen" name="footer_padding"/>
       <item type="dimen" name="footer_state_text_size"/>
       <item type="dimen" name="footer_time_size"/>
@@ -206,6 +210,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="settings_toggle_margin_end"/>
       <item type="dimen" name="side_content_height"/>
       <item type="dimen" name="side_content_width"/>
+      <item type="dimen" name="small_camera_preview_container_margin_end"/>
       <item type="dimen" name="small_camera_preview_container_width"/>
       <item type="dimen" name="small_camera_preview_corner_radius"/>
       <item type="dimen" name="small_camera_preview_height"/>
@@ -248,6 +253,8 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="text_switch_body"/>
       <item type="dimen" name="text_switch_header"/>
       <item type="drawable" name="activity_background"/>
+      <item type="drawable" name="background_gradient"/>
+      <item type="drawable" name="background_white_outline"/>
       <item type="drawable" name="button_disabled"/>
       <item type="drawable" name="button_normal"/>
       <item type="drawable" name="button_pressed"/>
@@ -366,6 +373,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="id" name="nav_settings_container"/>
       <item type="id" name="nav_settings_icon"/>
       <item type="id" name="nav_settings_text"/>
+      <item type="id" name="overlay_view"/>
       <item type="id" name="playback_camera_title"/>
       <item type="id" name="playback_title"/>
       <item type="id" name="preview_title"/>

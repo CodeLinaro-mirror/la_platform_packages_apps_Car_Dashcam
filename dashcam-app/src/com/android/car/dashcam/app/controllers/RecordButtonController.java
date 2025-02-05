@@ -96,7 +96,7 @@ public class RecordButtonController extends Controller {
         mIsRecording = states.stream().anyMatch(
                 s -> s.getState() == RecordingState.STATE_RECORDING);
         if (currentlyRecording && !mIsRecording) {
-            showToast(R.id.button_record, R.string.toast_recording_complete);
+            showToast(R.id.footer_view, R.string.toast_recording_complete);
         }
     }
 

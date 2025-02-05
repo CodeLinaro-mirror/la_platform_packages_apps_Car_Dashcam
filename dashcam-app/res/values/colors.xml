@@ -27,8 +27,10 @@
     <color name="on_surface_variant">#C1C7CE</color>
     <color name="lowlight_color">#313539</color>
     <color name="inverse_surface">#DFE3E7</color>
+    <color name="surface_container_high">#262B2E</color>
+    <color name="surface_container_high_translucent">#80262B2E</color>
 
-    <color name="dashcam_black">#000000</color>
+    <color name="dashcam_black">#0A0F12</color>
     <color name="dashcam_white">#EEF1F6</color>
     <color name="dashcam_light_grey">#A5ACB2</color>
     <color name="dashcam_grey">#41484D</color>

@@ -23,8 +23,7 @@ import static com.android.car.dashcam.recording.RecordingState.STATE_RECORDING;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Color;
-import android.graphics.PorterDuff;
+import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -67,10 +66,12 @@ public class SmallPreviewController extends Controller {
         public static final int THUMBNAIL = 2;
 
         @IntDef(flag = true, value = {ICON, LIVE, THUMBNAIL})
-        public @interface Type {}
+        public @interface Type {
+        }
 
         @IntDef(flag = true, value = {DISABLED, ENABLED, FOCUSED, RECORDING})
-        public @interface State {}
+        public @interface State {
+        }
 
         public static final int DISABLED = 0;
         public static final int ENABLED = 1;
@@ -353,6 +354,10 @@ public class SmallPreviewController extends Controller {
     private void addBlankPreview() {
         View smallPreviewItem = LayoutInflater.from(mContainer.getContext()).inflate(
                 R.layout.item_small_preview_surface, mContentContainer, false);
+        ViewGroup container = smallPreviewItem.findViewById(R.id.small_preview_container);
+        int bgColor = ResourcesCompat.getColor(mContent.getResources(),
+                R.color.dashcam_black, null);
+        container.setBackgroundColor(bgColor);
         ImageView imageView = smallPreviewItem.findViewById(R.id.small_preview_selected);
         imageView.setImageResource(R.drawable.ic_video_camera_strike);
         imageView.setVisibility(View.VISIBLE);
@@ -396,6 +401,10 @@ public class SmallPreviewController extends Controller {
     private void addBlankThumbnail() {
         View smallPreviewItem = LayoutInflater.from(mContainer.getContext()).inflate(
                 R.layout.item_small_preview_thumbnail, mContentContainer, false);
+        ViewGroup container = smallPreviewItem.findViewById(R.id.small_preview_container);
+        int bgColor = ResourcesCompat.getColor(mContent.getResources(),
+                R.color.dashcam_black, null);
+        container.setBackgroundColor(bgColor);
         ImageView thumbnail = smallPreviewItem.findViewById(R.id.small_preview_thumbnail);
         thumbnail.setVisibility(View.GONE);
         ImageView imageView = smallPreviewItem.findViewById(R.id.small_preview_selected);
@@ -440,19 +449,23 @@ public class SmallPreviewController extends Controller {
 
     private void updateIconRowState(View viewGroup, CameraPreviewState state) {
         if (state.isRecording()) {
-            setBackgroundAndLabelColor(viewGroup, R.color.dashcam_red, R.color.dashcam_white);
+            setBackgroundAndLabelColor(viewGroup, R.drawable.background_white_outline,
+                    R.color.dashcam_black, R.color.dashcam_black);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
                     R.drawable.ic_video_camera, R.color.dashcam_white);
         } else if (state.isFocused()) {
-            setBackgroundAndLabelColor(viewGroup, R.color.primary_color, R.color.primary_color);
+            setBackgroundAndLabelColor(viewGroup, R.drawable.background_white_outline,
+                    R.color.dashcam_black, R.color.dashcam_black);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
                     R.drawable.ic_video_camera, R.color.on_primary);
         } else if (state.isEnabled()) {
-            setBackgroundAndLabelColor(viewGroup, R.color.lowlight_color, R.color.text_primary);
+            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
+                    R.color.text_primary);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
                     R.drawable.ic_video_camera, R.color.text_primary);
         } else {
-            setBackgroundAndLabelColor(viewGroup, R.color.lowlight_color, R.color.text_secondary);
+            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
+                    R.color.text_secondary);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
                     R.drawable.ic_video_camera_strike, R.color.text_secondary);
         }
@@ -461,22 +474,25 @@ public class SmallPreviewController extends Controller {
     private void updateThumbnailRowState(View viewGroup, CameraPreviewState state) {
         if (state.isRecording()) {
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.GONE);
-            setBackgroundAndLabelColor(viewGroup, R.color.dashcam_red, R.color.dashcam_white);
+            setBackgroundAndLabelColor(viewGroup, R.drawable.background_white_outline,
+                    R.color.dashcam_black, R.color.dashcam_black);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
                     R.drawable.ic_camera_inverse, R.color.dashcam_white);
         } else if (state.isFocused()) {
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.GONE);
-            setBackgroundAndLabelColor(viewGroup, R.color.primary_color, R.color.primary_color);
+            setBackgroundAndLabelColor(viewGroup, R.drawable.background_white_outline,
+                    R.color.dashcam_black, R.color.dashcam_black);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
-                    R.drawable.ic_camera_inverse, R.color.on_primary);
+                    R.drawable.ic_camera_inverse, R.color.dashcam_white);
         } else if (state.isEnabled()) {
             viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.GONE);
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.VISIBLE);
-            setBackgroundAndLabelColor(viewGroup, R.color.secondary_container,
+            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
                     R.color.dashcam_white);
         } else {
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.GONE);
-            setBackgroundAndLabelColor(viewGroup, R.color.lowlight_color, R.color.text_secondary);
+            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
+                    R.color.text_secondary);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
                     R.drawable.ic_video_camera_strike, R.color.text_secondary);
         }
@@ -485,35 +501,51 @@ public class SmallPreviewController extends Controller {
     private void updateSurfaceRowState(View viewGroup, CameraPreviewState state) {
         if (state.isRecording()) {
             viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.INVISIBLE);
-            setBackgroundAndLabelColor(viewGroup, R.color.dashcam_red, R.color.dashcam_white);
+            setBackgroundAndLabelColor(viewGroup, R.drawable.background_white_outline,
+                    R.color.dashcam_black, R.color.dashcam_black);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
                     R.drawable.ic_camera_inverse, R.color.dashcam_white);
         } else if (state.isFocused()) {
             viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.INVISIBLE);
-            setBackgroundAndLabelColor(viewGroup, R.color.primary_color, R.color.primary_color);
+            setBackgroundAndLabelColor(viewGroup, R.drawable.background_white_outline,
+                    R.color.dashcam_black, R.color.dashcam_black);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
-                    R.drawable.ic_camera_inverse, R.color.on_primary);
+                    R.drawable.ic_camera_inverse, R.color.dashcam_white);
         } else if (state.isEnabled()) {
             viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.VISIBLE);
             viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.GONE);
-            setBackgroundAndLabelColor(viewGroup, R.color.secondary_container,
+            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
                     R.color.dashcam_white);
         } else {
             viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.INVISIBLE);
-            setBackgroundAndLabelColor(viewGroup, R.color.lowlight_color, R.color.text_secondary);
+            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
+                    R.color.text_secondary);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
                     R.drawable.ic_video_camera_strike, R.color.text_secondary);
         }
     }
 
-    private void setBackgroundAndLabelColor(View view, @ColorRes int backgroundColorRes,
-            @ColorRes int labelColorRes) {
+    private void setBackgroundAndLabelColor(View view, @DrawableRes int backgroundDrawRes,
+            @ColorRes int backgroundColorRes, @ColorRes int labelColorRes) {
         if (view == null) return;
+        Drawable bgDrawable = null;
+
+        if (backgroundDrawRes != 0) {
+            bgDrawable = ResourcesCompat.getDrawable(mContent.getResources(), backgroundDrawRes,
+                    null);
+        }
+
         @ColorInt int bgColor = ResourcesCompat.getColor(mContent.getResources(),
                 backgroundColorRes, null);
-        @ColorInt int labelColor = ResourcesCompat.getColor(mContent.getResources(),
-                labelColorRes, null);
-        view.setBackgroundColor(bgColor);
+        @ColorInt int labelColor = ResourcesCompat.getColor(mContent.getResources(), labelColorRes,
+                null);
+
+        if (bgDrawable != null) {
+            view.setBackground(bgDrawable);
+        } else {
+            view.setBackgroundColor(bgColor);
+        }
+
         ((TextView) view.findViewById(R.id.small_preview_label)).setTextColor(labelColor);
     }
 
