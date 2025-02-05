@@ -14,10 +14,10 @@
 //
 
 apply plugin: 'com.android.library'
+apply plugin: 'aaosApps.buildLogic'
 
 android {
     namespace "com.android.car.dashcam.m3u8lib"
-    compileSdk 34
 
     defaultConfig {
         minSdkVersion 34
