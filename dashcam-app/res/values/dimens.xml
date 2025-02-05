@@ -45,8 +45,9 @@
     <dimen name="content_margin_top">@dimen/margin_small</dimen>
     <dimen name="content_margin_bottom">@dimen/margin_small</dimen>
     <dimen name="content_margin_interstitial">@dimen/margin_small</dimen>
-    <dimen name="content_camera_name_margin">@dimen/margin_large</dimen>
-    <dimen name="content_camera_name_margin_large">64dp</dimen>
+    <dimen name="content_camera_name_margin">@dimen/margin_extra_large</dimen>
+    <dimen name="content_camera_name_margin_large">48dp</dimen>
+    <dimen name="content_camera_name_margin_extra_large">82dp</dimen>
 
     <dimen name="checkbox_size">@dimen/icon_size_tiny</dimen>
     <dimen name="checkbox_outline_stroke">4dp</dimen>
@@ -107,6 +108,7 @@
     <dimen name="camera_preview_height">@dimen/content_size_height</dimen>
 
     <!-- Small camera previews -->
+    <dimen name="small_camera_preview_container_margin_end">@dimen/margin_large</dimen>
     <dimen name="small_camera_preview_container_width">@dimen/side_content_width</dimen>
     <dimen name="small_camera_preview_corner_radius">@dimen/radius_rounded</dimen>
     <dimen name="small_camera_preview_width">@dimen/side_content_width</dimen>
@@ -167,9 +169,10 @@
 
     <!-- footer -->
     <dimen name="footer_padding">2dp</dimen>
+    <dimen name="footer_margin">@dimen/margin_large</dimen>
     <dimen name="footer_button_margin">@dimen/margin_small</dimen>
-    <dimen name="footer_button_width">128dp</dimen>
-    <dimen name="footer_button_height">64dp</dimen>
+    <dimen name="footer_button_width">160dp</dimen>
+    <dimen name="footer_button_height">72dp</dimen>
     <dimen name="footer_state_text_size">88dp</dimen>
     <dimen name="footer_time_size">148dp</dimen>
 
