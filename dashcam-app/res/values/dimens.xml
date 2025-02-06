@@ -44,6 +44,10 @@
     <dimen name="content_margin_end">@dimen/margin_small</dimen>
     <dimen name="content_margin_top">@dimen/margin_small</dimen>
     <dimen name="content_margin_bottom">@dimen/margin_small</dimen>
+    <dimen name="content_margin_start_large">@dimen/margin_large</dimen>
+    <dimen name="content_margin_end_large">@dimen/margin_large</dimen>
+    <dimen name="content_margin_top_large">@dimen/margin_large</dimen>
+    <dimen name="content_margin_bottom_large">@dimen/margin_large</dimen>
     <dimen name="content_margin_interstitial">@dimen/margin_small</dimen>
     <dimen name="content_camera_name_margin">@dimen/margin_extra_large</dimen>
     <dimen name="content_camera_name_margin_large">48dp</dimen>
@@ -108,7 +112,6 @@
     <dimen name="camera_preview_height">@dimen/content_size_height</dimen>
 
     <!-- Small camera previews -->
-    <dimen name="small_camera_preview_container_margin_end">@dimen/margin_large</dimen>
     <dimen name="small_camera_preview_container_width">@dimen/side_content_width</dimen>
     <dimen name="small_camera_preview_corner_radius">@dimen/radius_rounded</dimen>
     <dimen name="small_camera_preview_width">@dimen/side_content_width</dimen>
@@ -138,19 +141,15 @@
     <!-- Record button -->
     <dimen name="button_record_container_height">128dp</dimen>
     <dimen name="button_record_height">120dp</dimen>
-    <dimen name="button_record_container_margin">@dimen/margin_large</dimen>
     <dimen name="button_record_padding">4dp</dimen>
     <dimen name="button_record_icon_size">@dimen/icon_size_tiny</dimen>
 
     <!-- Header -->
     <dimen name="header_content_margin_start">88dp</dimen>
-    <dimen name="header_button_start_margin">@dimen/margin_large</dimen>
-    <dimen name="header_button_end_margin">@dimen/margin_large</dimen>
     <dimen name="header_nav_button_height">@dimen/icon_size_semi_large</dimen>
     <dimen name="header_nav_button_icon_size">@dimen/icon_size_small</dimen>
     <dimen name="header_nav_button_icon_padding">12dp</dimen>
     <dimen name="header_nav_button_padding">8dp</dimen>
-    <dimen name="header_nav_button_padding_end">36dp</dimen>
 
     <!-- Recordings -->
     <dimen name="recording_list_item_margin_top">@dimen/margin_small</dimen>
@@ -169,7 +168,6 @@
 
     <!-- footer -->
     <dimen name="footer_padding">2dp</dimen>
-    <dimen name="footer_margin">@dimen/margin_large</dimen>
     <dimen name="footer_button_margin">@dimen/margin_small</dimen>
     <dimen name="footer_button_width">160dp</dimen>
     <dimen name="footer_button_height">72dp</dimen>

@@ -4,27 +4,24 @@
     android:layout_width="match_parent"
     android:layout_height="@dimen/header_height"
     android:layout_gravity="center_vertical"
-    android:layout_marginTop="@dimen/header_margin"
     android:background="@android:color/transparent">
 
     <FrameLayout
         android:id="@+id/header_nav_button_start_container"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:visibility="visible"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        android:visibility="visible">
+        app:layout_constraintTop_toTopOf="parent">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/header_nav_button_start"
             style="@style/ButtonStyleDarkTranslucent"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/header_nav_button_height"
-            android:paddingBottom="@dimen/header_nav_button_padding"
-            android:paddingEnd="@dimen/header_nav_button_padding_end"
-            android:paddingStart="@dimen/header_nav_button_padding"
-            android:paddingTop="@dimen/header_nav_button_padding"
+            android:padding="@dimen/header_nav_button_padding"
             android:scaleType="fitXY"
             android:textAppearance="@style/HeaderNavStyle"
             app:icon="@drawable/ic_nav_history"
@@ -60,25 +57,23 @@
         android:id="@+id/header_nav_button_end_container"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:visibility="visible"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        android:visibility="visible">
+        app:layout_constraintTop_toTopOf="parent">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/header_nav_button_end"
             style="@style/ButtonStyleDarkTranslucent"
             android:layout_width="@dimen/header_nav_button_height"
             android:layout_height="@dimen/header_nav_button_height"
-            android:layout_marginEnd="@dimen/header_button_end_margin"
+            android:layout_gravity="center_vertical"
+            android:visibility="gone"
             app:icon="@drawable/ic_nav_settings"
             app:iconGravity="textStart"
             app:iconSize="@dimen/header_nav_button_icon_size"
             app:rippleColor="@color/ripple_color"
-            app:shapeAppearance="@style/CircularShape"
-            android:visibility="gone"/>
+            app:shapeAppearance="@style/CircularShape" />
     </FrameLayout>
-
-
 
 </androidx.constraintlayout.widget.ConstraintLayout>
