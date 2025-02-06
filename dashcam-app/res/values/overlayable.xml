@@ -90,7 +90,6 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="activity_corner_radius"/>
       <item type="dimen" name="button_corner_radius"/>
       <item type="dimen" name="button_record_container_height"/>
-      <item type="dimen" name="button_record_container_margin"/>
       <item type="dimen" name="button_record_height"/>
       <item type="dimen" name="button_record_icon_size"/>
       <item type="dimen" name="button_record_padding"/>
@@ -114,10 +113,14 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="content_camera_name_margin_extra_large"/>
       <item type="dimen" name="content_camera_name_margin_large"/>
       <item type="dimen" name="content_margin_bottom"/>
+      <item type="dimen" name="content_margin_bottom_large"/>
       <item type="dimen" name="content_margin_end"/>
+      <item type="dimen" name="content_margin_end_large"/>
       <item type="dimen" name="content_margin_interstitial"/>
       <item type="dimen" name="content_margin_start"/>
+      <item type="dimen" name="content_margin_start_large"/>
       <item type="dimen" name="content_margin_top"/>
+      <item type="dimen" name="content_margin_top_large"/>
       <item type="dimen" name="content_size_height"/>
       <item type="dimen" name="content_size_width"/>
       <item type="dimen" name="dialog_button_height"/>
@@ -130,14 +133,11 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="footer_button_margin"/>
       <item type="dimen" name="footer_button_width"/>
       <item type="dimen" name="footer_height"/>
-      <item type="dimen" name="footer_margin"/>
       <item type="dimen" name="footer_padding"/>
       <item type="dimen" name="footer_state_text_size"/>
       <item type="dimen" name="footer_time_size"/>
       <item type="dimen" name="forward_arrow_height"/>
       <item type="dimen" name="forward_arrow_width"/>
-      <item type="dimen" name="header_button_end_margin"/>
-      <item type="dimen" name="header_button_start_margin"/>
       <item type="dimen" name="header_content_margin_start"/>
       <item type="dimen" name="header_height"/>
       <item type="dimen" name="header_margin"/>
@@ -145,7 +145,6 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="header_nav_button_icon_padding"/>
       <item type="dimen" name="header_nav_button_icon_size"/>
       <item type="dimen" name="header_nav_button_padding"/>
-      <item type="dimen" name="header_nav_button_padding_end"/>
       <item type="dimen" name="icon_size_extra_size"/>
       <item type="dimen" name="icon_size_large"/>
       <item type="dimen" name="icon_size_micro"/>
@@ -210,7 +209,6 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="settings_toggle_margin_end"/>
       <item type="dimen" name="side_content_height"/>
       <item type="dimen" name="side_content_width"/>
-      <item type="dimen" name="small_camera_preview_container_margin_end"/>
       <item type="dimen" name="small_camera_preview_container_width"/>
       <item type="dimen" name="small_camera_preview_corner_radius"/>
       <item type="dimen" name="small_camera_preview_height"/>
