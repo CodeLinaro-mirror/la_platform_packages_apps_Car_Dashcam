@@ -18,31 +18,17 @@ plugins {
     id("aaosApps.buildLogic")
 }
 
+aaosAppsBuildCfg { jdkToolchain.set(17) }
+
 android {
     namespace = "com.android.car.dashcam.m3u8lib"
 
-    defaultConfig {
-        minSdk = 34
-    }
+    defaultConfig { minSdk = 34 }
 
     buildTypes {
-        getByName("release") {
-            isMinifyEnabled = true
-        }
+        getByName("release") { isMinifyEnabled = true }
 
-        getByName("debug") {
-            isMinifyEnabled = false
-        }
-    }
-
-    // Add this block to allow the use of Java 8 features
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    configurations.getByName("implementation").apply {
-        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk8")
+        getByName("debug") { isMinifyEnabled = false }
     }
 
     sourceSets.getByName("main") {
@@ -64,6 +50,7 @@ android {
             keyPassword = "android"
         }
     }
+
     flavorDimensions += listOf("signingkey")
     productFlavors {
         if (file(gradle.extra["platformGoogleCertPath"].toString()).exists()) {
@@ -79,13 +66,10 @@ android {
         }
     }
 
-    lint {
-        abortOnError = false
-    }
+    lint { abortOnError = false }
 }
 
 dependencies {
     implementation("androidx.annotation:annotation:1.8.2")
     implementation("androidx.core:core:1.13.1")
-    implementation("androidx.legacy:legacy-support-v4:1.0.0")
 }

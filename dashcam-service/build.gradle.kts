@@ -1,10 +1,3 @@
-import org.xml.sax.SAXException
-import javax.xml.transform.stream.StreamSource
-import javax.xml.validation.Schema
-import javax.xml.validation.SchemaFactory
-import javax.xml.validation.Validator
-import javax.xml.XMLConstants
-
 // Copyright (C) 2024 The Android Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -18,18 +11,27 @@ import javax.xml.XMLConstants
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-//
+
+import java.io.IOException
+import javax.xml.XMLConstants
+import javax.xml.transform.stream.StreamSource
+import javax.xml.validation.SchemaFactory
+import org.xml.sax.SAXException
 
 plugins {
     id("com.android.application")
     id("aaosApps.buildLogic")
 }
 
+aaosAppsBuildCfg { jdkToolchain.set(17) }
+
+var applicationID = "com.android.car.dashcam.service"
+
 android {
-    namespace = "com.android.car.dashcam.service"
+    namespace = applicationID
 
     defaultConfig {
-        applicationId = "com.android.car.dashcam.service"
+        applicationId = applicationID
         minSdk = 34
         targetSdk = 34
         versionCode = 4
@@ -47,21 +49,13 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            externalNativeBuild {
-                cmake {
-                    cppFlags += listOf("-O3", "-DNDEBUG")
-                }
-            }
+            externalNativeBuild { cmake { cppFlags += listOf("-O3", "-DNDEBUG") } }
         }
         debug {
             isMinifyEnabled = false
             initWith(buildTypes.getByName("debug"))
             isJniDebuggable = true
-            externalNativeBuild {
-                ndkBuild {
-                    cFlags += listOf("-DDEBUG=1")
-                }
-            }
+            externalNativeBuild { ndkBuild { cFlags += listOf("-DDEBUG=1") } }
         }
     }
 
@@ -73,16 +67,14 @@ android {
             jni.srcDirs("cpp")
             manifest.srcFile("AndroidManifest.xml")
         }
+
+        getByName("androidTest") {
+            java.srcDirs("tests/androidtests")
+            resources.srcDirs("tests/androidtests/resources")
+        }
     }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    buildFeatures {
-        aidl = true
-    }
+    buildFeatures { aidl = true }
 
     signingConfigs {
         create("platformGoogle") {
@@ -114,9 +106,7 @@ android {
         }
     }
 
-    lint {
-        abortOnError = false
-    }
+    lint { abortOnError = false }
 }
 
 dependencies {
@@ -152,22 +142,35 @@ dependencies {
     implementation(project(":m3u8lib"))
 }
 
-tasks.register<DefaultTask>("validateXmlConfig") {
-    doLast {
-        val xmlFile = file("src/assets/config.xml")
-        val xsdFile = file("src/assets/config_schema.xsd")
+abstract class ValidateXmlConfigTask : DefaultTask() {
+    @get:InputFile abstract val xmlFile: RegularFileProperty
 
+    @get:InputFile abstract val xsdFile: RegularFileProperty
+
+    @TaskAction
+    fun validateXmlConfig() {
+        val xmlFile = xmlFile.get().asFile
+        val xsdFile = xsdFile.get().asFile
         val factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
-        val schema = factory.newSchema(StreamSource(xsdFile))
+        val schema = factory.newSchema(xsdFile)
         val validator = schema.newValidator()
+        logger.info("Validating XML file: $xmlFile against schema: $xsdFile")
 
         try {
             validator.validate(StreamSource(xmlFile))
-            println("XML is valid against the schema")
+            logger.info("XML is valid against the schema")
         } catch (e: SAXException) {
-            throw GradleException("XML validation failed: ${e.message}")
+            throw GradleException("XML validation failed: " + e.message)
+        } catch (e: IOException) {
+            throw GradleException("I/O error occurred: " + e.message)
         }
     }
 }
 
-tasks.getByName("preBuild").dependsOn("validateXmlConfig")
+val validateXmlConfig by
+    tasks.registering(ValidateXmlConfigTask::class) {
+        xmlFile = layout.projectDirectory.file("src/assets/config.xml")
+        xsdFile = layout.projectDirectory.file("src/assets/config_schema.xsd")
+    }
+
+tasks.getByName("preBuild").dependsOn(validateXmlConfig)

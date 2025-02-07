@@ -18,12 +18,12 @@ plugins {
     id("aaosApps.buildLogic")
 }
 
+aaosAppsBuildCfg { jdkToolchain.set(17) }
+
 android {
     namespace = "com.android.car.dashcam.manager"
 
-    defaultConfig {
-        minSdk = 34
-    }
+    defaultConfig { minSdk = 34 }
 
     externalNativeBuild {
         cmake {
@@ -35,35 +35,16 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            externalNativeBuild {
-                cmake {
-                    cppFlags += listOf("-O3", "-DNDEBUG")
-                }
-            }
+            externalNativeBuild { cmake { cppFlags += listOf("-O3", "-DNDEBUG") } }
         }
         debug {
             isMinifyEnabled = false
             isJniDebuggable = true
-            externalNativeBuild {
-                ndkBuild {
-                    cFlags += listOf("-DDEBUG=1")
-                }
-            }
+            externalNativeBuild { ndkBuild { cFlags += listOf("-DDEBUG=1") } }
         }
     }
 
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-
-    configurations.getByName("implementation") {
-        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk8")
-    }
-
-    buildFeatures {
-        aidl = true
-    }
+    buildFeatures { aidl = true }
 
     sourceSets {
         getByName("main") {
@@ -99,21 +80,23 @@ android {
                 signingConfig = signingConfigs.getByName("platformGoogle")
             }
         }
+
         create("platformAosp") {
             dimension = "signingkey"
             signingConfig = signingConfigs.getByName("platformAosp")
         }
     }
 
-    lint {
-        abortOnError = false
-    }
+    lint { abortOnError = false }
 }
 
 dependencies {
     implementation("androidx.annotation:annotation:1.8.2")
     implementation("androidx.core:core:1.12.0")
-    implementation("androidx.legacy:legacy-support-v4:1.0.0")
+    implementation("androidx.lifecycle:lifecycle-livedata:2.8.7") {
+        // b/394849939 - Workaround for b/343735749
+        exclude(group = "androidx.lifecycle", module = "lifecycle-viewmodel-desktop")
+    }
 
     compileOnly(files(gradle.extra["lib_car_system_stubs"]))
     implementation(project(":m3u8lib"))
