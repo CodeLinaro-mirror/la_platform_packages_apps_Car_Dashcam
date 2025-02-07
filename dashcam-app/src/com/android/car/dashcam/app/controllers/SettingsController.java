@@ -19,6 +19,8 @@ package com.android.car.dashcam.app.controllers;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.storage.StorageVolume;
 import android.provider.Settings;
 import android.util.Log;
@@ -54,6 +56,17 @@ public class SettingsController extends Controller implements
     private final CameraListAdapter mCameraListAdapter;
     private final StorageListAdapter mStorageListAdapter;
     private final SwitchCompat mAutomaticDetectionSwitch;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mUpdateStorageRunnable = new Runnable() {
+        @Override
+        public void run() {
+            List<Storage> storageDevices = mDashcamViewModel.fetchStorageDevices();
+            mStorageListAdapter.setStorageDevices(storageDevices);
+            mHandler.postDelayed(this, STORAGE_UPDATE_DELAY);
+        }
+    };
+    private static final long STORAGE_UPDATE_DELAY = 5_000L;
+
 
     public SettingsController(ViewGroup container, HeaderController headerController,
             NavController navController, DashcamViewModel dashcamViewModel,
@@ -87,6 +100,9 @@ public class SettingsController extends Controller implements
             boolean isEnabled = mDashcamViewModel.isTriggerModuleEnabled();
             mAutomaticDetectionSwitch.setChecked(isEnabled);
             setupHeader();
+            mHandler.postDelayed(mUpdateStorageRunnable, STORAGE_UPDATE_DELAY);
+        } else {
+            mHandler.removeCallbacks(mUpdateStorageRunnable);
         }
     }
 
@@ -138,6 +154,7 @@ public class SettingsController extends Controller implements
 
     @Override
     public void cleanup() {
+        mHandler.removeCallbacks(mUpdateStorageRunnable);
     }
 
     @Override

@@ -16,7 +16,6 @@
 
 package com.android.car.dashcam.service;
 
-import android.content.Context;
 import android.os.RemoteException;
 
 import com.android.car.dashcam.recording.IRecordingDeleteResultListener;
@@ -36,15 +35,13 @@ import java.util.List;
 
 public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
 
-    private final Context mContext;
     private final IRecorderModule mRecorderModule;
     private final IStreamModule mStreamModule;
     private final ITriggerModule mTriggerModule;
 
-    public CarDashcamServiceApi1(Context context, IRecorderModule recorderModule,
+    public CarDashcamServiceApi1(IRecorderModule recorderModule,
             IStreamModule streamModule,
             ITriggerModule triggerModule) {
-        this.mContext = context;
         this.mRecorderModule = recorderModule;
         this.mStreamModule = streamModule;
         this.mTriggerModule = triggerModule;
@@ -52,7 +49,7 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
 
     @Override
     public boolean isStorageAvailable() {
-        return ExternalStorageUtils.canWriteToExternal(mContext);
+        return ExternalStorageUtils.isExternalStorageWritable();
     }
 
     @Override

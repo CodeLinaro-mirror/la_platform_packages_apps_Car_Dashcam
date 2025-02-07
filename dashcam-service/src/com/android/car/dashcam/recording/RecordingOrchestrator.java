@@ -29,6 +29,7 @@ import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.RemoteException;
+import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -123,7 +124,7 @@ public class RecordingOrchestrator {
         pruneOrphanedMP4Files();
 
         //Check if we have external to write to.
-        boolean hasExternal = ExternalStorageUtils.canWriteToExternal(mContext);
+        boolean hasExternal = ExternalStorageUtils.isExternalStorageWritable();
 
         if (!hasExternal) {
             RecordingState initialState = createInitialRecordingState(null);
@@ -892,7 +893,6 @@ public class RecordingOrchestrator {
     }
 
     private long deleteOldestRecordings(long currentStorageUsageBytes) {
-        Log.e(TAG, "deleteOldestRecordings called");
         List<Recording> recordings = new ArrayList<>(getAllRecordings());
 
         // Sort recordings by start time in ascending order (oldest first)
@@ -902,17 +902,13 @@ public class RecordingOrchestrator {
             long delSize = calculateRecordingSize(recording);
 
             if (deleteRecording(recording)) {
-                Log.e(TAG, "deleteOldestRecordings " + recording + " deleted");
-
                 // Update current storage usage
                 currentStorageUsageBytes -= delSize;
                 if (currentStorageUsageBytes < mMaxStorageUsageBytes) {
                     break; // Stop deleting if the limit is no longer exceeded
                 }
             } else {
-                // We have serious issue, will probably fill up storage and crash :(
-                Log.e(TAG, "deleteOldestRecordings file delete failed, aborting ");
-                throw new RuntimeException("Failed to delete recording, aborting.");
+                Log.e(TAG, "deleteOldestRecordings file delete failed");
             }
         }
 
@@ -1219,16 +1215,17 @@ public class RecordingOrchestrator {
     private File getExternalFileLocation() {
         // Attempt to use OEM specified location.
         String OEMLocation = mContext.getResources().getString(R.string.save_location);
-        File externalStorage = FileUtils.mkdir(OEMLocation);
 
-        // Default to writable external storage in dashcam dir.
-        if (externalStorage == null) {
-            Log.d(TAG, "OEM: " + OEMLocation + " : failed, trying default");
-            externalStorage = ExternalStorageUtils.getRemovableVideoDirectory(mContext);
+        if (TextUtils.isEmpty(OEMLocation)) {
+            OEMLocation = "dashcam";
         }
 
+        File externalStorage = ExternalStorageUtils.getRecordingDirectory(mContext,
+                OEMLocation);
+
         if (externalStorage == null || !externalStorage.exists()) {
-            Log.e(TAG, "Cannot save to default location, no recordings possible!");
+            Log.e(TAG, "External storage not available, no recordings possible!");
+            return null;
         }
 
         return externalStorage;
