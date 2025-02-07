@@ -18,11 +18,15 @@ plugins {
     id("aaosApps.buildLogic")
 }
 
+aaosAppsBuildCfg { jdkToolchain.set(17) }
+
+var applicationID = "com.android.car.dashcam.app"
+
 android {
-    namespace = "com.android.car.dashcam.app"
+    namespace = applicationID
 
     defaultConfig {
-        applicationId = "com.android.car.dashcam.app"
+        applicationId = applicationID
         minSdk = 34
         targetSdk = 34
         versionCode = 4
@@ -33,24 +37,15 @@ android {
         java.srcDirs("src")
         res.srcDirs("res")
         manifest.srcFile("AndroidManifest.xml")
-        }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            isMinifyEnabled = false
+            proguardFiles.add(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles.add(file("proguard-rules.pro"))
         }
     }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    configurations.all {
-        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk8")
-    }
-
 
     signingConfigs {
         create("platformGoogle") {
@@ -82,9 +77,7 @@ android {
         }
     }
 
-    lint {
-        abortOnError = false
-    }
+    lint { abortOnError = false }
 }
 
 dependencies {
