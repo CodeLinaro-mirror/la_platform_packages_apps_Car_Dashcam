@@ -1,5 +1,4 @@
 import org.xml.sax.SAXException
-
 import javax.xml.transform.stream.StreamSource
 import javax.xml.validation.Schema
 import javax.xml.validation.SchemaFactory
@@ -21,74 +20,64 @@ import javax.xml.XMLConstants
 // limitations under the License.
 //
 
-apply plugin: 'com.android.application'
-apply plugin: 'aaosApps.buildLogic'
+plugins {
+    id("com.android.application")
+    id("aaosApps.buildLogic")
+}
 
 android {
-    namespace "com.android.car.dashcam.service"
+    namespace = "com.android.car.dashcam.service"
 
     defaultConfig {
-        applicationId "com.android.car.dashcam.service"
-        minSdkVersion 34
-        targetSdkVersion 34
-        versionCode 4
-        versionName "0.0.4"
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-
+        applicationId = "com.android.car.dashcam.service"
+        minSdk = 34
+        targetSdk = 34
+        versionCode = 4
+        versionName = "0.0.4"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     externalNativeBuild {
         cmake {
-            path file('cpp/CMakeLists.txt')
-            version '3.22.1'
+            path = file("cpp/CMakeLists.txt")
+            version = "3.22.1"
         }
     }
 
     buildTypes {
         release {
-            minifyEnabled true
+            isMinifyEnabled = true
             externalNativeBuild {
                 cmake {
-                    cppFlags "-O3", "-DNDEBUG"
+                    cppFlags += listOf("-O3", "-DNDEBUG")
                 }
             }
         }
-
         debug {
-            minifyEnabled false
-            debuggable true
-            initWith debug
-            jniDebuggable true
+            isMinifyEnabled = false
+            initWith(buildTypes.getByName("debug"))
+            isJniDebuggable = true
             externalNativeBuild {
                 ndkBuild {
-                    cFlags "-DDEBUG=1"
+                    cFlags += listOf("-DDEBUG=1")
                 }
             }
         }
     }
 
     sourceSets {
-        main {
-            java.srcDirs = ['src']
-            aidl.srcDirs = ['src']
-            res.srcDirs = ['res']
-            jni.srcDirs = ['cpp']
-            manifest.srcFile 'AndroidManifest.xml'
-        }
-
-        test {
-            java.srcDirs = ['tests/unittests']
-        }
-
-        androidTest {
-            java.srcDirs = ['tests/androidtests']
-            resources.srcDirs = ['tests/androidtests/resources']
+        getByName("main") {
+            java.srcDirs("src")
+            aidl.srcDirs("src")
+            res.srcDirs("res")
+            jni.srcDirs("cpp")
+            manifest.srcFile("AndroidManifest.xml")
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     buildFeatures {
@@ -96,90 +85,89 @@ android {
     }
 
     signingConfigs {
-        platformGoogle {
-            storeFile file(gradle.ext.platformGoogleCertPath)
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+        create("platformGoogle") {
+            storeFile = file(gradle.extra["platformGoogleCertPath"].toString())
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
-        platformAosp {
-            storeFile file(gradle.ext.platformAospCertPath)
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+        create("platformAosp") {
+            storeFile = file(gradle.extra["platformAospCertPath"].toString())
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
-    flavorDimensions "signingkey"
+    flavorDimensions += listOf("signingkey")
     productFlavors {
-        if (file(gradle.ext.platformGoogleCertPath).exists()) {
-            platformGoogle {
-                isDefault true
-                dimension "signingkey"
-                signingConfig signingConfigs.platformGoogle
+        if (file(gradle.extra["platformGoogleCertPath"].toString()).exists()) {
+            create("platformGoogle") {
+                isDefault = true
+                dimension = "signingkey"
+                signingConfig = signingConfigs.getByName("platformGoogle")
             }
         }
-        platformAosp {
-            dimension "signingkey"
-            signingConfig signingConfigs.platformAosp
+        create("platformAosp") {
+            dimension = "signingkey"
+            signingConfig = signingConfigs.getByName("platformAosp")
         }
     }
 
-    lintOptions {
-        abortOnError false
+    lint {
+        abortOnError = false
     }
 }
 
 dependencies {
-    implementation "androidx.annotation:annotation:1.8.2"
-    implementation "androidx.core:core:1.12.0"
-    implementation "androidx.legacy:legacy-support-v4:1.0.0"
-    implementation "androidx.recyclerview:recyclerview:1.3.2"
-    implementation "androidx.lifecycle:lifecycle-livedata:2.6.2"
-    implementation "androidx.lifecycle:lifecycle-viewmodel:2.6.2"
+    implementation("androidx.annotation:annotation:1.8.2")
+    implementation("androidx.core:core:1.12.0")
+    implementation("androidx.legacy:legacy-support-v4:1.0.0")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.lifecycle:lifecycle-livedata:2.6.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel:2.6.2")
 
-    testImplementation "junit:junit:4.13.2"
-    testImplementation "androidx.test.ext:junit:1.1.5"
-    testImplementation "androidx.test.espresso:espresso-core:3.5.1"
-    testImplementation "androidx.test:runner:1.5.1"
-    testImplementation "androidx.test:rules:1.6.1"
-    testImplementation 'com.google.truth:truth:1.4.0'
-    testImplementation 'org.mockito:mockito-core:5.+'
-    testImplementation "org.robolectric:robolectric:4.10"
-    testImplementation project(':car-dashcam-service')
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.test.ext:junit:1.1.5")
+    testImplementation("androidx.test.espresso:espresso-core:3.5.1")
+    testImplementation("androidx.test:runner:1.5.1")
+    testImplementation("androidx.test:rules:1.6.1")
+    testImplementation("com.google.truth:truth:1.4.0")
+    testImplementation("org.mockito:mockito-core:5.+")
+    testImplementation("org.robolectric:robolectric:4.10")
+    testImplementation(project(":car-dashcam-service"))
 
-    androidTestImplementation "junit:junit:4.13.2"
-    androidTestImplementation "androidx.test.ext:junit:1.1.5"
-    androidTestImplementation "androidx.test.espresso:espresso-core:3.5.1"
-    androidTestImplementation "androidx.test:runner:1.5.1"
-    androidTestImplementation "androidx.test:rules:1.6.1"
-    androidTestImplementation 'com.google.truth:truth:1.4.0'
-    androidTestImplementation 'org.mockito:mockito-android:5.+'
-    androidTestImplementation "org.robolectric:robolectric:4.10"
-    androidTestImplementation project(':car-dashcam-service')
+    androidTestImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.1.5")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
+    androidTestImplementation("androidx.test:runner:1.5.1")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    androidTestImplementation("com.google.truth:truth:1.4.0")
+    androidTestImplementation("org.mockito:mockito-android:5.+")
+    androidTestImplementation("org.robolectric:robolectric:4.10")
+    androidTestImplementation(project(":car-dashcam-service"))
 
-    compileOnly files(gradle.ext.lib_system_stubs)
-    compileOnly files(gradle.ext.lib_car_system_stubs)
-    implementation project(':m3u8lib')
+    compileOnly(files(gradle.extra["lib_system_stubs"]))
+    compileOnly(files(gradle.extra["lib_car_system_stubs"]))
+    implementation(project(":m3u8lib"))
 }
 
-task validateXmlConfig {
+tasks.register<DefaultTask>("validateXmlConfig") {
     doLast {
-        def xmlFile = file('src/assets/config.xml')
-        def xsdFile = file('src/assets/config_schema.xsd')
+        val xmlFile = file("src/assets/config.xml")
+        val xsdFile = file("src/assets/config_schema.xsd")
 
-        SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-        Schema schema = factory.newSchema(new StreamSource(xsdFile));
-
-        Validator validator = schema.newValidator();
+        val factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
+        val schema = factory.newSchema(StreamSource(xsdFile))
+        val validator = schema.newValidator()
 
         try {
-            validator.validate(new StreamSource(xmlFile));
-            println "XML is valid against the schema"
-        } catch (SAXException | IOException e) {
-            throw new GradleException("XML validation failed: " + e.getMessage())
+            validator.validate(StreamSource(xmlFile))
+            println("XML is valid against the schema")
+        } catch (e: SAXException) {
+            throw GradleException("XML validation failed: ${e.message}")
         }
     }
 }
 
-preBuild.dependsOn validateXmlConfig
+tasks.getByName("preBuild").dependsOn("validateXmlConfig")
