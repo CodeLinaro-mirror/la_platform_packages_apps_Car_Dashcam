@@ -13,57 +13,52 @@
 // limitations under the License.
 //
 
-apply plugin: 'com.android.library'
-apply plugin: 'aaosApps.buildLogic'
+plugins {
+    id("com.android.library")
+    id("aaosApps.buildLogic")
+}
 
 android {
-    namespace "com.android.car.dashcam.manager"
+    namespace = "com.android.car.dashcam.manager"
 
     defaultConfig {
-        minSdkVersion 34
-        targetSdkVersion 34
-        versionCode 4
-        versionName "0.0.4"
+        minSdk = 34
     }
 
     externalNativeBuild {
         cmake {
-            path file('cpp/CMakeLists.txt')
-            version '3.22.1'
+            path = file("cpp/CMakeLists.txt")
+            version = "3.22.1"
         }
     }
 
     buildTypes {
         release {
-            minifyEnabled true
+            isMinifyEnabled = true
             externalNativeBuild {
                 cmake {
-                    cppFlags "-O3", "-DNDEBUG"
+                    cppFlags += listOf("-O3", "-DNDEBUG")
                 }
             }
         }
-
         debug {
-            minifyEnabled false
-            debuggable true
-            initWith debug
-            jniDebuggable true
+            isMinifyEnabled = false
+            isJniDebuggable = true
             externalNativeBuild {
                 ndkBuild {
-                    cFlags "-DDEBUG=1"
+                    cFlags += listOf("-DDEBUG=1")
                 }
             }
         }
     }
 
-    // Add this block to allow the use of Java 8 features
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    configurations.implementation {
-        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+    configurations.getByName("implementation") {
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk8")
     }
 
     buildFeatures {
@@ -71,55 +66,55 @@ android {
     }
 
     sourceSets {
-        main {
-            java.srcDirs = ['src']
-            aidl.srcDirs = ['src']
-            res.srcDirs = ['res']
-            jni.srcDirs = ['cpp']
-            manifest.srcFile 'AndroidManifest.xml'
+        getByName("main") {
+            java.srcDirs("src")
+            aidl.srcDirs("src")
+            res.srcDirs("res")
+            jni.srcDirs("cpp")
+            manifest.srcFile("AndroidManifest.xml")
         }
     }
 
     signingConfigs {
-        platformGoogle {
-            storeFile file(gradle.ext.platformGoogleCertPath)
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+        create("platformGoogle") {
+            storeFile = file(gradle.extra["platformGoogleCertPath"].toString())
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
-        platformAosp {
-            storeFile file(gradle.ext.platformAospCertPath)
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+        create("platformAosp") {
+            storeFile = file(gradle.extra["platformAospCertPath"].toString())
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
-    flavorDimensions "signingkey"
+    flavorDimensions += listOf("signingkey")
     productFlavors {
-        if (file(gradle.ext.platformGoogleCertPath).exists()) {
-            platformGoogle {
-                isDefault true
-                dimension "signingkey"
-                signingConfig signingConfigs.platformGoogle
+        if (file(gradle.extra["platformGoogleCertPath"].toString()).exists()) {
+            create("platformGoogle") {
+                isDefault = true
+                dimension = "signingkey"
+                signingConfig = signingConfigs.getByName("platformGoogle")
             }
         }
-        platformAosp {
-            dimension "signingkey"
-            signingConfig signingConfigs.platformAosp
+        create("platformAosp") {
+            dimension = "signingkey"
+            signingConfig = signingConfigs.getByName("platformAosp")
         }
     }
 
-    lintOptions {
-        abortOnError false
+    lint {
+        abortOnError = false
     }
 }
 
 dependencies {
-    implementation "androidx.annotation:annotation:1.8.2"
-    implementation "androidx.core:core:1.12.0"
-    implementation "androidx.legacy:legacy-support-v4:1.0.0"
+    implementation("androidx.annotation:annotation:1.8.2")
+    implementation("androidx.core:core:1.12.0")
+    implementation("androidx.legacy:legacy-support-v4:1.0.0")
 
-    compileOnly files(gradle.ext.lib_car_system_stubs)
-    implementation project(':m3u8lib')
+    compileOnly(files(gradle.extra["lib_car_system_stubs"]))
+    implementation(project(":m3u8lib"))
 }
