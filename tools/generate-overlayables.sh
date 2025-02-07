@@ -17,6 +17,10 @@ if [[ -z "$ANDROID_BUILD_TOP" ]]; then
   echo 'ANDROID_BUILD_TOP environment variable is empty; did you forget to run `lunch`?'
   exit 1
 fi
+
+# Move the pycache directly into out/
+export PYTHONPYCACHEPREFIX=$ANDROID_BUILD_TOP/out/aaos-apps-gradle-build/__pycache__
+
 PROJECT_TOP=$ANDROID_BUILD_TOP/packages/apps/Car/Dashcam
 python3 $ANDROID_BUILD_TOP/packages/apps/Car/Dashcam/tools/rro/generate-overlayable.py \
     -n DashcamApp \
