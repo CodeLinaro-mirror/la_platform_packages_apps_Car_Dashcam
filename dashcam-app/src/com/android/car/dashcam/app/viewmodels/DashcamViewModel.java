@@ -50,7 +50,6 @@ import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.recording.RecordingStateListener;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
 import com.android.car.dashcam.recording.playlist.PlaylistMetaData;
-import com.android.car.dashcam.recording.playlist.PlaylistMetaDataElement;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.frame.CameraDescription;
@@ -420,7 +419,7 @@ public class DashcamViewModel extends AndroidViewModel {
         }
     }
 
-    /** fetches and observes removable storage devices */
+    /** fetches and observes removable storage devices, updated by receiver and fetch */
     public LiveData<List<Storage>> observeStorageDevices() {
         List<Storage> storages = fetchStorageDevices();
         mStorageDevices.postValue(storages);
@@ -429,7 +428,9 @@ public class DashcamViewModel extends AndroidViewModel {
 
     /** Fetches removable storage devices. */
     public List<Storage> fetchStorageDevices() {
-        return mStorageRepo.getRemovableStorageDevices(getApplication());
+        List<Storage> storage = mStorageRepo.getRemovableStorageDevices(getApplication());
+        mStorageDevices.postValue(storage);
+        return storage;
     }
 
     public List<IDashcamManager.SharableRecording> getSharableRecordings() {

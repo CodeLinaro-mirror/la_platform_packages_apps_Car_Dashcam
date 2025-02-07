@@ -17,15 +17,13 @@
 package com.android.car.dashcam.app.storage;
 
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Environment;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.StatFs;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
 import android.util.Log;
-
-import androidx.annotation.NonNull;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -34,8 +32,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
@@ -125,30 +121,34 @@ public class StorageRepo implements IStorageRepository {
             return;
         }
 
-        Executor executor = Executors.newSingleThreadExecutor();
+        Intent intent = new Intent(Intent.ACTION_MEDIA_EJECT);
+        Uri uri = Uri.parse("content://com.android.externalstorage/storage/" + volume.getUuid());
+        intent.setData(uri);
 
-        storageManager.registerStorageVolumeCallback(executor,
-                new StorageManager.StorageVolumeCallback() {
-                    @Override
-                    public void onStateChanged(@NonNull StorageVolume updatedVolume) {
-                        Log.d(TAG, "Storage Volume State Changed: " + updatedVolume.getState());
-
-                        if (updatedVolume.getState().equals(Environment.MEDIA_MOUNTED)) {
-                            Log.d(TAG, "Storage Volume mounted, attempting to unmount.");
-                        } else if (updatedVolume.getState().equals(Environment.MEDIA_UNMOUNTED)) {
-                            Log.d(TAG, "Storage Volume Ejected Successfully");
-                            new Handler(Looper.getMainLooper()).post(
-                                    () -> completeCallback.accept(true));
-                        } else {
-                            Log.w(TAG, "Storage Volume Unmount/Eject Failed: "
-                                    + updatedVolume.getState());
-                            new Handler(Looper.getMainLooper()).post(
-                                    () -> completeCallback.accept(false));
-                        }
+        // Add a broadcast receiver to listen for the result of the eject operation.
+        context.registerReceiver(new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String action = intent.getAction();
+                if (Intent.ACTION_MEDIA_EJECT.equals(action)) {
+                    int resultCode = intent.getIntExtra("android.intent.extra.RESULT_CODE", 0);
+                    if (resultCode == android.app.Activity.RESULT_OK) {
+                        Log.d(TAG, "Storage Volume Ejected Successfully");
+                        completeCallback.accept(true);
+                    } else {
+                        Log.w(TAG, "Storage Volume Unmount/Eject Failed: " + resultCode);
+                        completeCallback.accept(false);
                     }
-                });
+                    context.unregisterReceiver(this);
+                }
+            }
+        }, new android.content.IntentFilter(Intent.ACTION_MEDIA_EJECT));
 
-        // TODO: This is system signed method, only use if system app, otherwise use intent.
-        storageManager.unmount(volume.getUuid());
+        try {
+            context.startActivity(intent);
+        } catch (android.content.ActivityNotFoundException e) {
+            Log.w(TAG, "No activity found to handle eject intent: " + e.getMessage());
+            completeCallback.accept(false);
+        }
     }
 }

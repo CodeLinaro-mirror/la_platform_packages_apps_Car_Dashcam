@@ -40,7 +40,7 @@ public class StorageListAdapter extends RecyclerView.Adapter<StorageListAdapter.
     }
 
     private List<Storage> mStorageList;
-    private OnEjectClickListener mEjectListener;
+    private final OnEjectClickListener mEjectListener;
 
     public StorageListAdapter(List<Storage> storageList, OnEjectClickListener ejectListener) {
         mStorageList = storageList;

@@ -16,6 +16,7 @@
 
 package com.android.car.dashcam.utils;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Environment;
 import android.os.storage.StorageManager;
@@ -30,7 +31,6 @@ import java.util.List;
 /** External removable storage utils */
 public class ExternalStorageUtils {
     private static final String TAG = ExternalStorageUtils.class.getSimpleName();
-    private static final String VIDEO_DIRECTORY_NAME = "dashcam";
 
     /**
      * Gets the directory path for saving video files on removable external storage.
@@ -38,67 +38,93 @@ public class ExternalStorageUtils {
      * @param context The application context.
      * @return The File object representing the video directory, or null if not available.
      */
-    public static File getRemovableVideoDirectory(Context context) {
-        File dir = null;
-        if (context.getResources().getBoolean(R.bool.allow_internal_storage)) {
-            Log.e(TAG, "Internal storage allowed.");
-            dir = getPublicInternalVideoDirectory();
+    public static File getRecordingDirectory(Context context, String directoryName) {
+        boolean allowInternal = context.getResources().getBoolean(R.bool.allow_internal_storage);
+
+        File removableDir = getRemovableStorageDirectory(context, directoryName);
+        if (removableDir != null) {
+            return removableDir;
+        } else if (!allowInternal) {
+            return null;
         }
 
-        // Ensure external storage is writable before proceeding
-        if (!isExternalStorageWritable()) {
-            Log.e(TAG, "External storage is not writable.");
-            return dir;
+        File internalDir = getInternalStorageDirectory(directoryName);
+        if (internalDir != null) {
+            Log.i(TAG, "No removable external storage found. Defaulting to internal storage: "
+                            + internalDir.getAbsolutePath());
+            return internalDir;
         }
 
-        StorageManager storageManager = context.getSystemService(StorageManager.class);
-        List<StorageVolume> volumes = storageManager.getStorageVolumes();
-        Log.e(TAG, "volumes count: " + volumes.size());
-        for (StorageVolume volume : volumes) {
-            Log.e(TAG, "volume: " + volume.getDirectory().toString());
-
-            if (isRemovableExternalStorage(volume)
-                    && Environment.MEDIA_MOUNTED.equals(volume.getState())) {
-                File directory = new File(volume.getDirectory(), VIDEO_DIRECTORY_NAME);
-                if (!directory.exists() && !directory.mkdirs()) {
-                    Log.e(TAG, "Failed to create video directory: " + directory.getAbsolutePath());
-                    continue;
-                }
-
-                boolean isReadable = dir.setReadable(true, false);
-
-                if (!isReadable) {
-                    Log.e(TAG, "Dir created but could be make world readable : "
-                            + dir.getAbsolutePath());
-                }
-
-                return directory;
-            }
-        }
-
-        Log.e(TAG, "No suitable removable external storage found. Defaulting to: " + dir);
-        return dir;
+        Log.e(TAG, "No suitable storage found.");
+        return null;
     }
 
-    private static File getPublicInternalVideoDirectory() {
-        File publicInternalDir = Environment.getExternalStoragePublicDirectory(
-                Environment.DIRECTORY_RECORDINGS);
-        File dashcamDirectory = new File(publicInternalDir, VIDEO_DIRECTORY_NAME);
-        if (!dashcamDirectory.exists()) {
-            if (!dashcamDirectory.mkdirs()) {
-                Log.e(TAG, "Failed to create dashcam directory: "
-                        + dashcamDirectory.getAbsolutePath());
-                return null;
-            }
+    private static File getRemovableStorageDirectory(Context context, String directoryName) {
+        StorageManager storageManager = context.getSystemService(StorageManager.class);
 
-            boolean isReadable = dashcamDirectory.setReadable(true, false);
+        List<StorageVolume> volumes = storageManager.getStorageVolumes();
 
-            if (!isReadable) {
-                Log.e(TAG, "Dir created but could be make world readable : "
-                        + dashcamDirectory.getAbsolutePath());
+        for (StorageVolume volume : volumes) {
+            if (isRemovableExternalStorage(volume)
+                    && Environment.MEDIA_MOUNTED.equals(volume.getState())) {
+
+                File publicDir = new File(volume.getDirectory(), Environment.DIRECTORY_RECORDINGS);
+                if (!publicDir.exists()) {
+                    Log.e(TAG, "External storage not available.");
+                    return null;
+                }
+
+
+                File recordingDir = new File(publicDir, directoryName);
+
+                if (!recordingDir.exists() && !recordingDir.mkdirs()) {
+                    Log.e(TAG, "Failed to create recording directory: "
+                            + recordingDir.getAbsolutePath());
+                    return null;
+                }
+
+                // TODO: Remove once we have multi client fully implemented.
+                @SuppressLint("SetWorldReadable")
+                boolean isReadable = recordingDir.setReadable(true, false);
+
+                if (!isReadable) {
+                    Log.i(TAG, "Dir created but could not make world readable : "
+                            + recordingDir.getAbsolutePath());
+                }
+
+                return recordingDir;
             }
         }
-        return dashcamDirectory;
+        return null;
+    }
+
+    private static File getInternalStorageDirectory(String directoryName) {
+        File publicDir = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_RECORDINGS);
+
+        if (!publicDir.exists() && !publicDir.mkdirs()) {
+            Log.e(TAG,
+                    "Failed to create root recordings directory: " + publicDir.getAbsolutePath());
+            return null;
+        }
+
+        File recordingDir = new File(publicDir, directoryName);
+
+        if (!recordingDir.exists() && !recordingDir.mkdirs()) {
+            Log.e(TAG, "Failed to create recording directory: " + recordingDir.getAbsolutePath());
+            return null;
+        }
+
+        // TODO: Remove once we have multi client fully implemented.
+        @SuppressLint("SetWorldReadable")
+        boolean isReadable = recordingDir.setReadable(true, false);
+
+        if (!isReadable) {
+            Log.i(TAG, "Dir created but could not make world readable : "
+                    + recordingDir.getAbsolutePath());
+        }
+
+        return recordingDir;
     }
 
     /**
@@ -116,25 +142,8 @@ public class ExternalStorageUtils {
      *
      * @return True if external storage is writable, false otherwise.
      */
-    private static boolean isExternalStorageWritable() {
+    public static boolean isExternalStorageWritable() {
         String state = Environment.getExternalStorageState();
         return Environment.MEDIA_MOUNTED.equals(state);
-    }
-
-    /** Checks if we have any writable removable external storage. */
-    public static boolean canWriteToExternal(Context context) {
-        if (context.getResources().getBoolean(R.bool.allow_internal_storage)) {
-            return true;
-        } else {
-            StorageManager storageManager = context.getSystemService(StorageManager.class);
-            List<StorageVolume> volumes = storageManager.getStorageVolumes();
-            for (StorageVolume volume : volumes) {
-                if (isRemovableExternalStorage(volume)
-                        && Environment.MEDIA_MOUNTED.equals(volume.getState())) {
-                    return true;
-                }
-            }
-            return false;
-        }
     }
 }
