@@ -19,7 +19,8 @@ package com.android.car.dashcam.app.controllers;
 import static androidx.core.app.ActivityCompat.startActivityForResult;
 
 import static com.android.car.dashcam.app.DashcamActivity.SHARE_REQUEST_CODE;
-import static com.android.car.dashcam.app.player.PlaybackState.PlaybackMode.READY;
+import static com.android.car.dashcam.app.controllers.FooterController.FooterMode.NO_MODE;
+import static com.android.car.dashcam.app.controllers.FooterController.FooterMode.RECORDING_VIEW;
 
 import android.app.Activity;
 import android.content.Context;
@@ -52,9 +53,6 @@ import com.android.car.dashcam.app.player.RecordingPlayer;
 import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingDeleteResultListener;
-import com.android.car.dashcam.recording.playlist.PlaylistMetaData;
-import com.android.car.dashcam.recording.playlist.PlaylistMetaDataElement;
-import com.android.car.dashcam.recording.playlist.SegmentMetaData;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.source.frame.CameraDescription;
 
@@ -71,9 +69,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /** Controller for Recordings UI */
@@ -83,9 +79,12 @@ public class RecordingsController extends Controller implements PlaybackControl 
     public static final int BROWSE = 0;
     public static final int SELECT = 1;
     public static final int PLAYBACK = 2;
+
     @IntDef(value = {BROWSE, SELECT, PLAYBACK})
-    public @interface Mode {}
-    private @Mode int  mMode = BROWSE;
+    public @interface Mode {
+    }
+
+    private @Mode int mMode = BROWSE;
     private final Activity mActivity;
     private RecordingsAdapter mAdapter;
     private final RecyclerView mRecordingsRecyclerView;
@@ -105,6 +104,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
     private final ViewGroup mMainSurfaceViewContainer;
     private Surface mSurface;
     private final ViewGroup mBrowseButtonContainer;
+    private long mLastPlaybackTime = 0L;
 
     public RecordingsController(Activity activity, ViewGroup container,
             CameraPickerController cameraPickerController,
@@ -155,9 +155,6 @@ public class RecordingsController extends Controller implements PlaybackControl 
         });
 
         mDeleteButton.setOnClickListener(v -> handleDeleteClicked());
-
-        mDashcamViewModel.observePlaybackState().observe(mLifecycleOwner,
-                this::handlePlaybackStateUpdate);
     }
 
     @Override
@@ -167,7 +164,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         if (visibility == View.VISIBLE) {
             updateMode(mMode);
             mFooterController.setPlaybackController(this);
-            mFooterController.updateMode(FooterController.FooterMode.RECORDING_VIEW);
+            mFooterController.updateMode(RECORDING_VIEW);
         } else {
             mCameraPickerController.setVisibility(View.GONE);
             mFooterController.setVisibility(View.GONE);
@@ -186,17 +183,53 @@ public class RecordingsController extends Controller implements PlaybackControl 
 
         mAdapter = new RecordingsAdapter(
                 mDashcamViewModel.observeRecordingList().getValue(),
-                mDashcamViewModel.getRecordingsMetadata(),
                 mDashcamViewModel.getTriggers(), (recording) -> {
-                    //Clear last playback state, since we want to start a new recording group.
-                    mDashcamViewModel.updateLastPlaybackState(null);
-                    onRecordingClicked(recording);
-                });
+            mLastPlaybackTime = 0L;
+            onRecordingClicked(recording);
+        });
 
         mRecordingsRecyclerView.setAdapter(mAdapter);
 
         mDashcamViewModel.observeRecordingList().observe(mLifecycleOwner,
                 mAdapter::updateRecordings);
+    }
+
+    private void setupPlaybackTextureView(List<Recording> groupedCameraRecording) {
+        TextureView textureView = (TextureView) LayoutInflater.from(mContent.getContext())
+                .inflate(R.layout.item_texture, mMainSurfaceViewContainer, false);
+        mMainSurfaceViewContainer.addView(textureView);
+
+        textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override
+            public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width,
+                    int height) {
+                mSurface = new Surface(surface);
+                mRecordingPlayer = new RecordingPlayer(mContainer.getContext(), mSurface);
+                mRecordingPlayer.observePlaybackState().observe(mLifecycleOwner,
+                        RecordingsController.this::handlePlaybackStateUpdate);
+                mRecordingPlayer.init(groupedCameraRecording);
+                long startTimestampMs = mRecordingPlayer.getStartTimeStampMs();
+                long endTimestampMs = startTimestampMs + mRecordingPlayer.getTotalDurationMs();
+                play(startTimestampMs, endTimestampMs);
+            }
+
+            @Override
+            public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surface, int width,
+                    int height) {
+
+            }
+
+            @Override
+            public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture surface) {
+                reset();
+                return false;
+            }
+
+            @Override
+            public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
+
+            }
+        });
     }
 
     private void updateMode(@Mode int mode) {
@@ -249,7 +282,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
     private void setUpBrowseHeader() {
         int colorBackgroundRes = R.color.surface_container;
         int iconTint = R.color.on_secondary_container;
-        Drawable backIcon =  ResourcesCompat.getDrawable(mContainer.getResources(),
+        Drawable backIcon = ResourcesCompat.getDrawable(mContainer.getResources(),
                 R.drawable.ic_back_arrow, null);
 
         mHeaderController.setHeaderContent(R.layout.header_browse_mode);
@@ -286,15 +319,16 @@ public class RecordingsController extends Controller implements PlaybackControl 
     public void cleanup() {
         mCameraPickerController.cleanup();
 
-        release();
+        reset();
     }
 
-    private void release() {
+    // Resets states that need to be reset between videos.
+    private void reset() {
+        mSmallPreviewController.cleanup();
+
         if (mSurface != null) {
             mSurface.release();
         }
-
-        mSmallPreviewController.cleanup();
 
         if (mRecordingPlayer != null) {
             mRecordingPlayer.observePlaybackState().removeObservers(mLifecycleOwner);
@@ -452,8 +486,9 @@ public class RecordingsController extends Controller implements PlaybackControl 
     }
 
     private void onRecordingClicked(Recording recording) {
-        //Clean up any previous states
-        release();
+        reset();
+
+        showVideoLoading();
 
         mCurrentPlayingRecording = recording;
         mDashcamViewModel.setPlayingRecording(mCurrentPlayingRecording);
@@ -462,6 +497,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         setupSmallPlaybackViews(recording);
         setupCameraPicker(recording);
         resetFooter();
+
         List<Recording> groupRecordings = getGroupRecordings(recording);
         onSelectRecordingPlayback(groupRecordings, recording.getSensorId());
     }
@@ -536,47 +572,35 @@ public class RecordingsController extends Controller implements PlaybackControl 
     }
 
     /**
-     * Generates the trigger tick marks using the playlist meta data, needs total time, since it
-     *  does it before total is calculated in the footer or player.
+     * Generates the trigger tick marks using the playlist meta data, needs start time, since it
+     * generates ticks before start time is calculated in the footer or player.
      */
-    private void generateTicks(long cameraId, List<Recording> recordings) {
+    private void generateTicks(long cameraId, List<Recording> recordings, long startTimestampMs) {
         List<Long> timestamps = new ArrayList<>();
         List<String> triggerNames = new ArrayList<>();
         List<TriggerDesc> triggers = mDashcamViewModel.getTriggers();
-        Set<PlaylistMetaDataElement> tickElements = new HashSet<>();
-        AtomicLong startTime = new AtomicLong(Long.MAX_VALUE);
+        Map<Long, String> tickElements = new HashMap<>();
 
         recordings.stream()
                 .filter(recording -> recording.getSensorId() == cameraId)
-                .forEach((recording -> {
-                    PlaylistMetaData metadata = mDashcamViewModel.getRecordingsMetadata(recording);
-                    if (metadata != null) {
-                        long localMin = metadata.getSegments()
-                                .stream()
-                                .mapToLong(SegmentMetaData::getSegmentTimestamp)
-                                .min()
-                                .orElse(startTime.get());
-                        startTime.set(Math.min(localMin, startTime.get()));
-                        tickElements.addAll(metadata.getPlaylistMetaDataElements());
-                    }
-                }));
+                .forEach((recording -> tickElements.putAll(recording.getEventMap())));
 
-        if (startTime.get() <= 0) {
+        if (startTimestampMs <= 0) {
             Log.w(TAG, "Could not generate ticks, invalid start time");
             return;
         }
 
-        // With start time, we can get relative tick marks by subtracting start time from tick time
-        for (PlaylistMetaDataElement element : tickElements) {
-            timestamps.add(element.getEventTimestampMs() - startTime.get());
+        for (Map.Entry<Long, String> element : tickElements.entrySet()) {
+            // Make timestamps relative to 0 as an offset not UTC
+            timestamps.add(element.getKey() - startTimestampMs);
 
             // Meta data uses the trigger name/Id not the description so map to description
             String name = triggers.stream()
                     .filter(trigger -> trigger.getTriggerName().equals(
-                            element.getEventName()))
+                            element.getValue()))
                     .map(TriggerDesc::getDescription)
                     .findFirst()
-                    .orElse(element.getEventName());
+                    .orElse(element.getValue());
 
             triggerNames.add(name);
         }
@@ -588,19 +612,11 @@ public class RecordingsController extends Controller implements PlaybackControl 
 
     /** Plays playlist, pass in all recordings with the same groupId */
     public void onSelectRecordingPlayback(List<Recording> groupedRecordings, long sensorId) {
-        // Filter recordings for the selected camera
-        List<Recording> recordingsForGroupAndCamera = groupedRecordings.stream()
+        // Filter recordings for the selected camera. We have a recording group, this can be a
+        // single shot or a long running group with multiple recording objects overlapping.
+        List<Recording> groupedCameraRecording = groupedRecordings.stream()
                 .filter(r -> r.getSensorId() == sensorId)
                 .toList();
-
-        // Gather and sort segments (using the ViewModel's playlist data)
-        List<SegmentMetaData> allSegments = recordingsForGroupAndCamera.stream()
-                .map(recording -> (mDashcamViewModel.getRecordingsMetadata().get(recording)))
-                .filter(Objects::nonNull)
-                .flatMap((metadata) -> metadata.getSegments().stream())
-                .distinct()
-                .sorted(Comparator.comparing(SegmentMetaData::getSegmentTimestamp))
-                .collect(Collectors.toList());
 
         CameraDescription cameraDescription = mDashcamViewModel.getCamera(sensorId);
 
@@ -610,39 +626,21 @@ public class RecordingsController extends Controller implements PlaybackControl 
         mPlaybackTitle.setText(title);
         mPlaybackCameraTitle.setText(cameraDescription.getName());
 
-        TextureView textureView = (TextureView) LayoutInflater.from(mContent.getContext())
-                .inflate(R.layout.item_texture, mMainSurfaceViewContainer, false);
-        mMainSurfaceViewContainer.addView(textureView);
+        setupPlaybackTextureView(groupedCameraRecording);
+    }
 
-        textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-            @Override
-            public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width,
-                    int height) {
-                mSurface = new Surface(surface);
-                mRecordingPlayer =
-                        new RecordingPlayer(mContainer.getContext(), mSurface, allSegments);
-                mRecordingPlayer.initializeAsync().observe(mLifecycleOwner,
-                        mDashcamViewModel::updatePlaybackState);
-                //We wait for the ready signal in handlePlaybackStateUpdate
-            }
+    private void showVideoLoading() {
+        // Hide footer buttons
+        if (mContent.getVisibility() == View.VISIBLE) {
+            mFooterController.updateMode(NO_MODE);
+        }
+    }
 
-            @Override
-            public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surface, int width,
-                    int height) {
-
-            }
-
-            @Override
-            public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture surface) {
-                release();
-                return false;
-            }
-
-            @Override
-            public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
-
-            }
-        });
+    private void hideVideoLoading() {
+        // Allow footer interactions
+        if (mContent.getVisibility() == View.VISIBLE) {
+            mFooterController.updateMode(RECORDING_VIEW);
+        }
     }
 
     private void handleCameraClicked(CameraDescription cameraDescription, String positionName) {
@@ -667,39 +665,26 @@ public class RecordingsController extends Controller implements PlaybackControl 
     }
 
     private void handlePlaybackStateUpdate(PlaybackState playbackState) {
-        // It is ready to play, so let's play
-        if (playbackState.getPlaybackMode() == READY && mRecordingPlayer != null) {
-            play(playbackState);
+        mDashcamViewModel.updatePlaybackState(playbackState);
+
+        if (playbackState.getPlaybackMode() == PLAYBACK) {
+            hideVideoLoading();
         }
     }
 
-    private void play(PlaybackState playbackState) {
+    private void play(long startTimestampMS, long endTimeStampMs) {
         try {
-            generateTicks(mCurrentPlayingRecording.getSensorId(),
-                    getGroupRecordings(mCurrentPlayingRecording));
+            generateTicks(
+                    mCurrentPlayingRecording.getSensorId(),
+                    getGroupRecordings(mCurrentPlayingRecording),
+                    startTimestampMS);
 
-            // Grab last playback state so we can continue from last timestamp
-            PlaybackState lastPlaybackState = mDashcamViewModel.getLastPlayingPlaybackState();
-
-            if (lastPlaybackState == null) {
-                // No last timestamp means we aren't continuing we are starting new.
+            if (mLastPlaybackTime < startTimestampMS || mLastPlaybackTime > endTimeStampMs) {
                 mRecordingPlayer.play();
             } else {
-                long lastRelativeTimestampMs = lastPlaybackState.getCurrentTime();
-                long startTimestampMs = lastPlaybackState.getStartTimeStamp();
-                long lastAbsTimestamp = startTimestampMs + lastRelativeTimestampMs;
-
-                long currStartTime = playbackState.getStartTimeStamp();
-                // If the timestamp is before the start time, we start at 0
-                if (lastAbsTimestamp < currStartTime) {
-                    mRecordingPlayer.play();
-                } else {
-                    // The timestamp of last playback - the start time of this recording will
-                    // be the relative timestamp of the recording.
-                    long currRelativeTimeStamp = lastAbsTimestamp - currStartTime;
-                    mRecordingPlayer.play(currRelativeTimeStamp);
-                }
+                mRecordingPlayer.play(mLastPlaybackTime);
             }
+
         } catch (IllegalStateException e) {
             Log.w(TAG, e);
         }
@@ -708,7 +693,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
     /**
      * Builds the title string for the playback screen.
      *
-     * @param context The context
+     * @param context           The context
      * @param groupedRecordings The list of recordings in the group
      * @return The formatted title string
      */
@@ -730,16 +715,14 @@ public class RecordingsController extends Controller implements PlaybackControl 
         String date = localDateTime.format(DateTimeFormatter.ofPattern("MMMM d yyyy"));
 
         String firstTrigger = groupedRecordings.stream()
-                .filter((r) -> mDashcamViewModel.getRecordingsMetadata().containsKey(r))
-                .flatMap(r -> mDashcamViewModel.getRecordingsMetadata().get(r)
-                        .getPlaylistMetaDataElements().stream()
+                .flatMap(r -> r.getEventMap().values().stream()
                         .map(element -> mDashcamViewModel.getTriggers()
                                 .stream()
                                 .filter(trigger -> trigger.getTriggerName()
-                                        .equals(element.getEventName()))
+                                        .equals(element))
                                 .map(TriggerDesc::getDescription)
                                 .findFirst()
-                                .orElse(element.getEventName())))
+                                .orElse(element)))
                 .distinct().findFirst()
                 .orElse(context.getString(R.string.playback_unknown_trigger));
 
@@ -771,10 +754,10 @@ public class RecordingsController extends Controller implements PlaybackControl 
     }
 
     @Override
-    public void seekTo(long seekPositionMs) {
+    public void seekTo(long seekOffsetMs) {
         if (mRecordingPlayer != null) {
             try {
-                mRecordingPlayer.seekTo(seekPositionMs);
+                mRecordingPlayer.seekTo(seekOffsetMs);
             } catch (IllegalStateException e) {
                 Log.w(TAG, e);
             }
@@ -817,6 +800,13 @@ public class RecordingsController extends Controller implements PlaybackControl 
         startActivityForResult(mActivity, chooserIntent, SHARE_REQUEST_CODE, null);
     }
 
+    /**
+     * A grouped recording is all recordings that overlap. A group can be a single 1 shot
+     * recording or a list of multiple overlapping recordings for a long running manual recording.
+     * Segments are unique and non-overlapping for each camera, so there is no danger of
+     * overlapping segments for a camera, so after getting a group, you can then filter by
+     * camera and sort and have an ordered unique timeline.
+     */
     private List<Recording> getGroupRecordings(Recording recording) {
         return mDashcamViewModel.getRecordingList().stream()
                 .filter(rec -> rec.getGroupId() == recording.getGroupId())

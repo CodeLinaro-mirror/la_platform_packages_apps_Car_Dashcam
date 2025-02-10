@@ -23,13 +23,12 @@ import android.os.Parcelable;
 import androidx.annotation.Nullable;
 
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistWriter;
-import com.android.car.dashcam.recording.playlist.PlaylistMetaDataElement;
 
 import java.io.File;
 import java.io.IOException;
-import java.time.ZonedDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -39,16 +38,22 @@ public final class Recording implements Parcelable {
 
     private long mSessionId;
     private final long mGroupId;
-    /** This is the timestamp of where the recording was started, there is a pre roll which will
-     * start before this, so use this value to know the trigger of a recording but don't use it to
-     * calculate when the first segment of a recording starts, use first segment timestamp */
-    private final long mStartTimestampMs;
+    /**
+     * Start time of first segment in the RecordedSegmentMap, not the first trigger. EventMap
+     * will have the timestamps of triggers.
+     */
+    private long mStartTimestampMs;
     private long mEndTimestampMs;
-    private final List<String> mRecordedSegments;
+    private final Map<String, Long> mRecordedSegmentMap;
     private transient M3u8PlaylistWriter mPlaylistWriter;
     private final RecordingLength mRecordingLength;
     private transient String mClientId;
     private final long mSensorId;
+    /* This file keeps the current state of the recording object. This is done purposely to
+     *  ensure we never lose recording state even in a catastrophic failure. No, it does not make
+     *  more sense to have the playlist file logic outside of the data class, no it will be
+     *  simpler or a better pattern or have less complexity - leave it alone.
+     */
     private String mM3u8File;
     private String mThumbnailUri;
     private final String mResolution;
@@ -56,12 +61,15 @@ public final class Recording implements Parcelable {
     private final String mVideoCodec;
     private final int mVideoBitrate;
     private Location mLocation;
+    // Time stamp to event name of triggers for this recording.
+    private final Map<Long, String> mEventMap;
 
     public Recording(long sensorId, String clientId, @Nullable String thumbnailUri,
             @Nullable String m3u8File, long startTimestampMs, String resolution,
             long segmentLengthMs, RecordingLength recordingLength, String videoCodec,
             int videoBitrate, @Nullable Location location, long sessionId, long groupId,
-            @Nullable List<String> segments, long endTimestampMs) {
+            @Nullable Map<String, Long> segments, @Nullable Map<Long, String> eventMap,
+            long endTimestampMs) {
         this.mSensorId = sensorId;
         this.mClientId = clientId;
         this.mThumbnailUri = thumbnailUri;
@@ -75,8 +83,13 @@ public final class Recording implements Parcelable {
         this.mSessionId = sessionId;
         this.mGroupId = groupId;
         this.mStartTimestampMs = startTimestampMs;
-        this.mRecordedSegments = segments == null ? new ArrayList<>() : segments;
+        this.mRecordedSegmentMap = segments == null ? new HashMap<>() : segments;
+        this.mEventMap = eventMap;
         this.mEndTimestampMs = endTimestampMs;
+
+        if (m3u8File != null) {
+            mPlaylistWriter = new M3u8PlaylistWriter(new File(mM3u8File));
+        }
     }
 
     private Recording(Parcel in) {
@@ -84,8 +97,12 @@ public final class Recording implements Parcelable {
         mGroupId = in.readLong();
         mStartTimestampMs = in.readLong();
         mEndTimestampMs = in.readLong();
-        mRecordedSegments =  new ArrayList<>();
-        in.readStringList(mRecordedSegments);
+        mRecordedSegmentMap = new HashMap<>();
+        Map<String, Long> segmentMap = in.readHashMap(Map.class.getClassLoader(),
+                String.class, Long.class);
+        if (segmentMap != null) {
+            mRecordedSegmentMap.putAll(segmentMap);
+        }
         mRecordingLength = in.readParcelable(RecordingLength.class.getClassLoader(),
                 RecordingLength.class);
         mSensorId = in.readLong();
@@ -96,6 +113,15 @@ public final class Recording implements Parcelable {
         mVideoCodec = in.readString();
         mVideoBitrate = in.readInt();
         mLocation = in.readParcelable(Location.class.getClassLoader(), Location.class);
+        mEventMap = new HashMap<>();
+        Map<Long, String> eventMap = in.readHashMap(Map.class.getClassLoader(),
+                Long.class, String.class);
+        if (eventMap != null) {
+            mEventMap.putAll(eventMap);
+        }
+        if (mM3u8File != null) {
+            mPlaylistWriter = new M3u8PlaylistWriter(new File(mM3u8File));
+        }
     }
 
     public static final Creator<Recording> CREATOR = new Creator<>() {
@@ -121,7 +147,7 @@ public final class Recording implements Parcelable {
         dest.writeLong(mGroupId);
         dest.writeLong(mStartTimestampMs);
         dest.writeLong(mEndTimestampMs);
-        dest.writeStringList(mRecordedSegments);
+        dest.writeMap(mRecordedSegmentMap);
         dest.writeParcelable(mRecordingLength, flags);
         dest.writeLong(mSensorId);
         dest.writeString(mM3u8File);
@@ -131,22 +157,35 @@ public final class Recording implements Parcelable {
         dest.writeString(mVideoCodec);
         dest.writeInt(mVideoBitrate);
         dest.writeParcelable(mLocation, flags);
+        dest.writeMap(mEventMap);
     }
 
     public boolean isActive() {
+        // If no end time, we can assume it's active.
         return getEndTimestampMs() <= 0;
     }
 
-    /** Ends the recording session by setting the end time and cleaning up resources */
+    /**
+     * Ends the recording session by setting the end time and cleaning up resources, writes the
+     * end time to the playlist.
+     */
     public void endSession() {
-        setEndTimestampMs(ZonedDateTime.now().toInstant().toEpochMilli());
-        try {
-            mPlaylistWriter.setDuration(mRecordedSegments.size() * mSegmentLengthMs);
-            mPlaylistWriter.setEndTime(mEndTimestampMs);
-        } catch (IOException e) {
-            //Do nothing.
+        if (mEndTimestampMs > 0) return; // We already have ended, no need to end again.
+
+        // Take last segment, and add the segment duration to it, we do this because it's
+        // possible this is called while last segment is still recording, such as a cancel signal.
+        long lastSegmentTimestampMs = Collections.max(mRecordedSegmentMap.values());
+        mEndTimestampMs = lastSegmentTimestampMs + mSegmentLengthMs;
+
+        if (mPlaylistWriter != null) {
+            try {
+                // If end time or duration needs to be overwritten, remove first.
+                mPlaylistWriter.setEndTime(mEndTimestampMs);
+                mPlaylistWriter.setDuration(mEndTimestampMs - mStartTimestampMs);
+            } finally {
+                mPlaylistWriter.close();
+            }
         }
-        mPlaylistWriter.close();
     }
 
     public void setSessionId(long sessionId) {
@@ -161,37 +200,63 @@ public final class Recording implements Parcelable {
         return mGroupId;
     }
 
-    // Start time when first trigger happened, not inclusive of pre roll
-    public long getStartTimestampMs() {
-        return mStartTimestampMs;
+    /** Writes header */
+    public void setHeader() {
+        if (mPlaylistWriter != null) {
+            mPlaylistWriter.addHeader(this);
+        }
     }
 
-    public void setEndTimestampMs(long endTimestampMs) {
-        mEndTimestampMs = endTimestampMs;
+    public void setStartTimestampMs(long startTimestampMs) {
+        mStartTimestampMs = startTimestampMs;
+    }
+
+    public long getStartTimestampMs() {
+        return mStartTimestampMs;
     }
 
     public long getEndTimestampMs() {
         return mEndTimestampMs;
     }
 
-    public List<String> getRecordedSegments() {
-        return mRecordedSegments;
+    public Map<String, Long> getRecordedSegments() {
+        return Collections.unmodifiableMap(mRecordedSegmentMap);
     }
 
-    /** Adds a file segment to the list of file segments */
-    public void addSegment(File segmentFile) throws IOException {
-        mRecordedSegments.add(segmentFile.toString());
+    /**
+     * Adds a file segment to the list of file segments, we write immediately so failures don't
+     * erase history.
+     */
+    public void addSegment(File segmentFile, long timestampMs) throws IOException {
+        mRecordedSegmentMap.put(segmentFile.toString(), timestampMs);
         if (mPlaylistWriter != null) {
-            mPlaylistWriter.addSegment(segmentFile, this);
+            mPlaylistWriter.addSegment(segmentFile, timestampMs, this);
         }
     }
 
-    /** Adds a file segment to the list of file segments */
+    /**
+     * Adds a file segment to the list of file segments, we write immediately so failures don't
+     * erase history
+     */
     public void removeSegment(File segmentFile) {
-        mRecordedSegments.remove(segmentFile.toString());
+        mRecordedSegmentMap.remove(segmentFile.toString());
         if (mPlaylistWriter != null) {
             mPlaylistWriter.removeSegment(segmentFile, this);
         }
+    }
+
+    /**
+     * Writes meta data element to playlist. We write immediately so failures don't erase
+     * history
+     */
+    public void addEvent(String eventName, long eventTimestampMs)
+            throws IOException {
+        mPlaylistWriter.addPlaylistMetaDataElement(eventName, eventTimestampMs);
+        mEventMap.put(eventTimestampMs, eventName);
+    }
+
+    public Map<Long, String> getEventMap() {
+        return Collections.unmodifiableMap(mEventMap);
     }
 
     public void setPlaylistWriter(M3u8PlaylistWriter m3u8PlaylistWriter) {
@@ -213,6 +278,7 @@ public final class Recording implements Parcelable {
     public void setM3u8File(String filePath) {
         mM3u8File = filePath;
     }
+
     public String getM3u8File() {
         return mM3u8File;
     }
@@ -270,11 +336,5 @@ public final class Recording implements Parcelable {
     @Override
     public int hashCode() {
         return Objects.hash(mSessionId, mGroupId, mSensorId);
-    }
-
-    /** Writes meta data element to playlist */
-    public void addMetaDataElement(PlaylistMetaDataElement playlistMetaDataElement)
-            throws IOException {
-        mPlaylistWriter.addPlaylistMetaDataElement(playlistMetaDataElement);
     }
 }

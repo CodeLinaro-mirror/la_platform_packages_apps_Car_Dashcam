@@ -17,6 +17,7 @@
 package com.android.car.dashcam.app.controllers;
 
 import static com.android.car.dashcam.app.controllers.FooterController.FooterMode.LIVE_MODE;
+import static com.android.car.dashcam.app.controllers.FooterController.FooterMode.NO_MODE;
 import static com.android.car.dashcam.app.controllers.FooterController.FooterMode.RECORDING_VIEW;
 import static com.android.car.dashcam.app.player.PlaybackState.PlaybackMode.PLAYING;
 
@@ -51,10 +52,11 @@ public class FooterController extends Controller {
 
     public static final long COUNT_TICK_TIME_MS = 500L;
 
-    @IntDef(value = {LIVE_MODE, RECORDING_VIEW})
+    @IntDef(value = {LIVE_MODE, RECORDING_VIEW, NO_MODE})
     public @interface FooterMode {
-        int LIVE_MODE = 0;
-        int RECORDING_VIEW = 1;
+        int NO_MODE = 0;
+        int LIVE_MODE = 1;
+        int RECORDING_VIEW = 2;
     }
 
     private @FooterMode int mMode = LIVE_MODE;
@@ -102,6 +104,7 @@ public class FooterController extends Controller {
                 if (fromUser) {
                     mCurrentTimeMs = progress;
                     updateCounter();
+                    mPlaybackController.seekTo(mCurrentTimeMs);
                 }
             }
 
@@ -180,6 +183,15 @@ public class FooterController extends Controller {
             mFooterTotalTimeTextView.setVisibility(View.GONE);
             mPlayPauseButton.setVisibility(View.GONE);
             mSeekbar.setVisibility(View.GONE);
+        } else if (footerMode == NO_MODE) {
+            mCurrentTimeMs = 0L;
+            mTotalTimeMs = 0L;
+            updateCounter();
+            mFooterCurrentTimeTextView.setVisibility(View.VISIBLE);
+            mFooterStateText.setVisibility(View.GONE);
+            mFooterTotalTimeTextView.setVisibility(View.VISIBLE);
+            mPlayPauseButton.setVisibility(View.INVISIBLE);
+            mSeekbar.setVisibility(View.VISIBLE);
         }
     }
 

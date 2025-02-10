@@ -145,7 +145,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="dimen" name="header_nav_button_icon_padding"/>
       <item type="dimen" name="header_nav_button_icon_size"/>
       <item type="dimen" name="header_nav_button_padding"/>
-      <item type="dimen" name="icon_size_extra_size"/>
+      <item type="dimen" name="icon_size_extra_large"/>
       <item type="dimen" name="icon_size_large"/>
       <item type="dimen" name="icon_size_micro"/>
       <item type="dimen" name="icon_size_pico"/>
@@ -330,6 +330,7 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="id" name="divider_line"/>
       <item type="id" name="footer_current_time_text"/>
       <item type="id" name="footer_play_pause"/>
+      <item type="id" name="footer_play_pause_space"/>
       <item type="id" name="footer_seek_bar"/>
       <item type="id" name="footer_state_text"/>
       <item type="id" name="footer_total_time_text"/>

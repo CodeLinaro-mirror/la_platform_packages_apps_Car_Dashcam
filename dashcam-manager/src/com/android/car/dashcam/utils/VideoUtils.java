@@ -28,8 +28,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class VideoUtils {
     private static final String TAG = VideoUtils.class.getName();
@@ -37,7 +37,7 @@ public class VideoUtils {
     private static final int MAX_SAMPLE_SIZE = 4 * 1024 * 1024; // 4MB
 
     /** Combines all the segments in the m3u8 file into a single mp4 file. Blocks thread */
-    public static String combineMp4Segments(Context context, List<String> segmentFilePaths,
+    public static String combineMp4Segments(Context context, Set<String> segmentFilePaths,
             String outputFilePath) {
         try {
 

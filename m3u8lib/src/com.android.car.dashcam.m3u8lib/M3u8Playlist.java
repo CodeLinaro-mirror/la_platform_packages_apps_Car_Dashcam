@@ -95,6 +95,31 @@ public final class M3u8Playlist {
         return null;
     }
 
+    /** Checks if playlist contains element by class */
+    public <T extends Element> boolean containsElement(Class<T> type) {
+        if (type == null) return false;
+        for (Element element : mElements) {
+            if (type.isInstance(element)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Checks if playlist contains element by name. */
+    public boolean containsElementByName(String elementName) {
+        for (Element element : mElements) {
+            // Element.KEY_ELEMENT and Custom.KEY_REQUIRED_ELEMENT_TYPE are same
+            if (element.getAttributes() != null
+                    && element.getAttributes().containsKey(Element.KEY_ELEMENT)
+                    && element.getAttributes().get(Element.KEY_ELEMENT)
+                        .equals(elementName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Returns the all custom elements with the provided elementType in
      * {@link Element#getAttributes()} with key {@link Element#KEY_ELEMENT}.
      * @param elementType

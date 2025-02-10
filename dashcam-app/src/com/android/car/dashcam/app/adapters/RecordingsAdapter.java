@@ -35,8 +35,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.android.car.dashcam.app.R;
 import com.android.car.dashcam.app.controllers.RecordingsController;
 import com.android.car.dashcam.recording.Recording;
-import com.android.car.dashcam.recording.playlist.PlaylistMetaData;
-import com.android.car.dashcam.recording.playlist.SegmentMetaData;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 
 import java.io.FileInputStream;
@@ -61,12 +59,11 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
     private static final String TAG = RecordingsAdapter.class.getSimpleName();
     private final List<TriggerDesc> mTriggers;
-    /** All the recordings  */
+    /** All the recordings */
     private List<Recording> mRecordingsUnfiltered;
     /** One recording per groupId, filtered in updateRecordings */
     private List<Recording> mRecordingsFiltered;
     private final Set<Recording> mSelectedRecordings = new HashSet<>();
-    private final Map<Recording, PlaylistMetaData> mRecordingMetadataMap;
     private final Consumer<Recording> mOnRecordingSelected;
     private @RecordingsController.Mode int mMode = RecordingsController.BROWSE;
     private RecyclerView mRecyclerView;
@@ -74,11 +71,9 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
     // Constructor
     public RecordingsAdapter(List<Recording> recordings,
-            @NonNull Map<Recording, PlaylistMetaData> recordingMetadataMap,
             List<TriggerDesc> triggers,
             Consumer<Recording> onRecordingSelected) {
         updateRecordings(recordings);
-        this.mRecordingMetadataMap = recordingMetadataMap;
         this.mTriggers = triggers;
         this.mOnRecordingSelected = onRecordingSelected;
     }
@@ -180,25 +175,19 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
         return groupRecordings.stream()
                 .filter(Objects::nonNull)
-                .filter(mRecordingMetadataMap::containsKey) // Check if recording exists in the map
-                .map(mRecordingMetadataMap::get)
-                .filter(Objects::nonNull)
-                .map(PlaylistMetaData::getPlaylistMetaDataElements)
-                .filter(Objects::nonNull)
-                .flatMap(List::stream)
+                .flatMap(r -> r.getEventMap().values().stream())
                 .filter(Objects::nonNull)
                 .map(element -> {
-                    String eventName = element.getEventName();
-                    if (eventName == null) {
+                    if (element == null) {
                         return "";
                     }
                     return mTriggers.stream()
                             .filter(trigger -> trigger != null
-                                    && eventName.equals(trigger.getTriggerName()))
+                                    && element.equals(trigger.getTriggerName()))
                             .map(TriggerDesc::getDescription)
                             .filter(Objects::nonNull)
                             .findFirst()
-                            .orElse(eventName);
+                            .orElse(element);
                 })
                 .distinct()
                 .collect(Collectors.toList());
@@ -210,34 +199,18 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
     private void setDateTimeAndDuration(RecordingViewHolder holder, Recording recording) {
 
-        // Find the earliest recording in the group using stream and orElse for fallback
+        // Find the earliest recording in the group
         Recording earliestRecording = getGroupedRecordings(recording).stream()
                 .min(Comparator.comparing(Recording::getStartTimestampMs))
                 .orElse(recording);
 
-        // Find the latest recording in the group using stream and orElse for fallback
+        // Find the latest recording in the group
         Recording latestRecording = getGroupedRecordings(recording).stream()
                 .max(Comparator.comparing(Recording::getEndTimestampMs))
                 .orElse(recording);
 
-        // Get start timestamp from the first segment of the earliest recording
-        long startTimestamp = Optional.ofNullable(mRecordingMetadataMap.get(earliestRecording))
-                .map(PlaylistMetaData::getSegments)
-                .filter(segments -> !segments.isEmpty())
-                .map(segments -> segments.get(0).getSegmentTimestamp())
-                // Fallback to earliest recording's start time
-                .orElse(earliestRecording.getStartTimestampMs());
-
-        // Get end timestamp from the last segment of the latest recording, adding its duration
-        long endTimestamp = Optional.ofNullable(mRecordingMetadataMap.get(latestRecording))
-                .map(PlaylistMetaData::getSegments)
-                .filter(segments -> !segments.isEmpty())
-                .map(segments -> {
-                    SegmentMetaData lastSegment = segments.get(segments.size() - 1);
-                    return lastSegment.getSegmentTimestamp() + lastSegment.getDurationMs();
-                })
-                // Fallback to latest recording's end time
-                .orElse(latestRecording.getEndTimestampMs());
+        long startTimestamp = earliestRecording.getStartTimestampMs();
+        long endTimestamp = latestRecording.getEndTimestampMs();
 
         // Date and Time Formatting
         LocalDateTime startDateTime = LocalDateTime.ofInstant(
@@ -261,6 +234,7 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
                 holder.itemView.getContext().getString(R.string.recording_item_duration_format,
                         duration));
     }
+
     private String formatDuration(long timeMs) {
         long totalSeconds = timeMs / 1000;
         long seconds = totalSeconds % 60;
@@ -279,13 +253,23 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
         synchronized (this) {
             if (newRecordings == null || mRecyclerView == null) return;
 
-            Set<Long> seenGroupIds = new HashSet<>();
-
             this.mRecordingsUnfiltered = newRecordings;
-            this.mRecordingsFiltered = newRecordings.stream()
-                    .filter(recording -> seenGroupIds.add(recording.getGroupId()))
-                    .sorted(Comparator.comparing(Recording::getStartTimestampMs).reversed())
-                    .collect(Collectors.toList());
+            this.mRecordingsFiltered = new ArrayList<>();
+
+            // Group recordings by groupId
+            Map<Long, List<Recording>> groupedRecordings = newRecordings.stream()
+                    .collect(Collectors.groupingBy(Recording::getGroupId));
+
+            for (List<Recording> recordingsInGroup : groupedRecordings.values()) {
+                // Find the recording with the lowest cameraId
+                Optional<Recording> lowestIdRecording = recordingsInGroup.stream()
+                        .min(Comparator.comparingLong(Recording::getSensorId));
+                lowestIdRecording.ifPresent(mRecordingsFiltered::add);
+            }
+
+            // Sort the filtered list by start timestamp (reversed)
+            mRecordingsFiltered.sort(
+                    Comparator.comparing(Recording::getStartTimestampMs).reversed());
         }
 
         if (mRecyclerView != null) {

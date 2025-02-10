@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +46,7 @@ public abstract class Element {
 
     protected Element(ElementType elementType, Map<String, String> attributes) {
         this.mElementType = elementType;
-        this.mAttributes = attributes;
+        this.mAttributes = attributes != null ? attributes : new HashMap<>();
     }
 
     /** Writes the Element to the PrintWriter */

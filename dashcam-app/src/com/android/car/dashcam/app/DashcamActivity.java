@@ -16,8 +16,6 @@
 
 package com.android.car.dashcam.app;
 
-import static android.content.Intent.getIntent;
-
 import static com.android.car.dashcam.app.controllers.NavController.RECORDINGS_VIEW;
 import static com.android.car.dashcam.app.controllers.NavController.LIVE_VIEW;
 import static com.android.car.dashcam.app.controllers.NavController.NO_VIEW;
@@ -52,7 +50,6 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
-import com.android.car.dashcam.DashcamManager;
 import com.android.car.dashcam.IDashcamManager;
 import com.android.car.dashcam.app.controllers.CameraPickerController;
 import com.android.car.dashcam.app.controllers.FooterController;
@@ -322,22 +319,37 @@ public class DashcamActivity extends Hilt_DashcamActivity {
         mSettingsController.cleanup();
     }
 
-    private void handleConnectionState(DashcamManager.ConnectionState connectionState) {
-        if (connectionState.isReady()) {
+    private void handleConnectionState(
+            IDashcamManager.ServiceConnectionState serviceConnectionState) {
+        if (serviceConnectionState.isReady()) {
             setup();
         }
 
-        if (connectionState.hasError()) {
-            showError();
+        if (serviceConnectionState.hasError()) {
+            showError(serviceConnectionState.getErrorCode(),
+                    serviceConnectionState.getErrorMessage());
         }
     }
 
-    private void displayMessage(@StringRes int headerText, @StringRes int bodyText,
+    private void displayMessage(@StringRes int headerText,
+            @StringRes int bodyText,
             @StringRes int buttonText) {
+
+        displayMessage(headerText, null, bodyText, null, buttonText);
+    }
+
+    private void displayMessage(@StringRes int headerText, Object[] headerArgs,
+            @StringRes int bodyText, Object[] bodyArgs,
+            @StringRes int buttonText) {
+
+        String headerString = getString(headerText, headerArgs);
         TextView header = mMessageView.findViewById(R.id.message_text_header);
-        header.setText(headerText);
+        header.setText(headerString);
+
+        String bodyString = getString(bodyText, bodyArgs);
         TextView body = mMessageView.findViewById(R.id.message_text_body);
-        body.setText(bodyText);
+        body.setText(bodyString);
+
         Button button = mMessageView.findViewById(R.id.message_button);
         button.setText(buttonText);
     }
@@ -384,9 +396,10 @@ public class DashcamActivity extends Hilt_DashcamActivity {
                 .setOnClickListener(v -> sendToStorageSettings());
     }
 
-    private void showError() {
+    private void showError(int errorCode, String errorMessage) {
         mNavController.setNavState(NO_VIEW);
-        displayMessage(R.string.error_header_generic, R.string.error_body_generic,
+        displayMessage(R.string.error_header_generic, new Integer[]{errorCode},
+                R.string.error_body_generic, new String[]{errorMessage},
                 R.string.error_button_generic);
         Button button = mMessageView.findViewById(R.id.message_button);
         button.setOnClickListener(v -> restartApp(this));

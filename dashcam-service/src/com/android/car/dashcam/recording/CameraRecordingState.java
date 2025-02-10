@@ -23,35 +23,30 @@ import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.utils.FixedSizeCircularList;
 
 import java.io.File;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 public class CameraRecordingState {
     private final CameraDescription mCameraDescription;
-    private long mPreRollLengthMs;
-    private FixedSizeCircularList<File> mPrerollQueue;
-    private FixedSizeCircularList<File> mCurrentRecordingFiles;
-    private File mCurrentFileRecording;
+    private final FixedSizeCircularList<File> mPrerollQueue;
+    private final FixedSizeCircularList<File> mCurrentRecordingFiles;
     //TODO: Map this to clientId
     private RecordingState mRecordingState;
-    private List<Recording> mActiveRecordings;
+    private final Set<Recording> mActiveRecordings;
     private FrameRecorderSink mRecorderSink;
     private boolean mIsInErrorState;
     private int mRebuildCount;
 
     public CameraRecordingState(CameraDescription camera,
                                 int segments,
-                                long preRollLengthMs,
                                 RecordingState recordingState,
                                 FrameRecorderSink recorderSink) {
         this.mCameraDescription = camera;
-        this.mPreRollLengthMs = preRollLengthMs;
         this.mPrerollQueue =  new FixedSizeCircularList<>(segments);
         this.mCurrentRecordingFiles =
                 new FixedSizeCircularList<>(segments);
-        this.mCurrentFileRecording = null;
         this.mRecordingState = recordingState;
-        this.mActiveRecordings = new ArrayList<>();
+        this.mActiveRecordings = new HashSet<>();
         this.mRecorderSink = recorderSink;
         this.mIsInErrorState = false;
         this.mRebuildCount = 0;
@@ -61,36 +56,13 @@ public class CameraRecordingState {
         return mCameraDescription;
     }
 
-    public long getPreRollLengthMs() {
-        return mPreRollLengthMs;
-    }
-
-    public void setPreRollLengthMs(long mPreRollLength) {
-        this.mPreRollLengthMs = mPreRollLength;
-    }
-
     public FixedSizeCircularList<File> getPrerollQueue() {
         return mPrerollQueue;
     }
 
-    public void setPrerollQueue(FixedSizeCircularList<File> prerollQueue) {
-        this.mPrerollQueue = prerollQueue;
-    }
 
     public FixedSizeCircularList<File> getCurrentRecordingFiles() {
         return mCurrentRecordingFiles;
-    }
-
-    public void setCurrentRecordingFiles(FixedSizeCircularList<File> mCurrentRecordingFiles) {
-        this.mCurrentRecordingFiles = mCurrentRecordingFiles;
-    }
-
-    public File getCurrentFileRecording() {
-        return mCurrentFileRecording;
-    }
-
-    public void setCurrentFileRecording(File currentFileRecording) {
-        this.mCurrentFileRecording = currentFileRecording;
     }
 
     public RecordingState getRecordingState() {
@@ -102,12 +74,8 @@ public class CameraRecordingState {
     }
 
     @NonNull
-    public List<Recording> getActiveRecordings() {
+    public Set<Recording> getActiveRecordings() {
         return mActiveRecordings;
-    }
-
-    public void setActiveRecordings(@NonNull List<Recording> mActiveRecordings) {
-        this.mActiveRecordings = mActiveRecordings;
     }
 
     public FrameRecorderSink getRecorderSink() {
@@ -118,7 +86,7 @@ public class CameraRecordingState {
         this.mRecorderSink = mRecorderSink;
     }
 
-    public boolean isIsInErrorState() {
+    public boolean isInErrorState() {
         return mIsInErrorState;
     }
 

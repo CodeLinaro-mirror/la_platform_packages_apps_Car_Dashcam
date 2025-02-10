@@ -48,8 +48,6 @@ import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingRequestBuilder;
 import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.recording.RecordingStateListener;
-import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
-import com.android.car.dashcam.recording.playlist.PlaylistMetaData;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.frame.CameraDescription;
@@ -82,11 +80,10 @@ public class DashcamViewModel extends AndroidViewModel {
     private final MutableLiveData<RecordingState> mRecordingState = new MutableLiveData<>(
             new RecordingState(-1L, -1L, -1L, null, RecordingState.STATE_READY));
     private final Map<Long, RecordingState> mRecordingStateMap = new HashMap<>();
-    private final Map<Recording, PlaylistMetaData> mRecordingMetadataMap = new HashMap<>();
-    private final MutableLiveData<PlaybackState> mPlaybackState =
-            new MutableLiveData<>(new PlaybackState());
-    private final MutableLiveData<Recording> mPlayingRecordingLiveData = new MutableLiveData<>();
-    private PlaybackState mLastPlayingPlaybackState = null;
+    private final MutableLiveData<PlaybackState> mPlaybackState = new MutableLiveData<>(
+            new PlaybackState());
+    private final MutableLiveData<Recording> mPlayingRecordingLiveData =
+            new MutableLiveData<>();
     private long mStreamSessionId = -1;
     private CameraDescription mSelectedCamera = null;
     private boolean mIsLocalRendering = false;
@@ -132,7 +129,7 @@ public class DashcamViewModel extends AndroidViewModel {
 
     /** Initialize dashcammanager and listen to ready state */
     public void initDashcamManager(
-            Observer<DashcamManager.ConnectionState> connectionStateObserver) {
+            Observer<IDashcamManager.ServiceConnectionState> connectionStateObserver) {
         mDashcamManager.init(connectionStateObserver);
     }
 
@@ -147,7 +144,7 @@ public class DashcamViewModel extends AndroidViewModel {
         this.mStreamSessionId = mDashcamManager.createStreamSessionId();
     }
 
-    /** Returns the current Stream Session Id, -1 indicates no session  */
+    /** Returns the current Stream Session Id, -1 indicates no session */
     public long getSession() {
         return mStreamSessionId;
     }
@@ -164,7 +161,7 @@ public class DashcamViewModel extends AndroidViewModel {
 
     /** Returns a list of supported cameras */
     public List<CameraDescription> getCameras() {
-        return new ArrayList<>(this.mDashcamManager.getSupportedCameras());
+        return this.mDashcamManager.getSupportedCameras();
     }
 
     /** Filters cameras based on which are enabled */
@@ -232,7 +229,7 @@ public class DashcamViewModel extends AndroidViewModel {
         }
     }
 
-    /** Start camera preview with a local renderer*/
+    /** Start camera preview with a local renderer */
     public void startPreviewLocalRenderer(Surface surface, CameraDescription cameraDescription) {
         if (cameraDescription == null) return;
 
@@ -308,15 +305,6 @@ public class DashcamViewModel extends AndroidViewModel {
         return mRecordingState;
     }
 
-    public Map<Recording, PlaylistMetaData> getRecordingsMetadata() {
-        return mRecordingMetadataMap;
-    }
-
-    /** Returns the m3u8 playlist for the passed in recording */
-    public PlaylistMetaData getRecordingsMetadata(Recording recordingMetaData) {
-        return mRecordingMetadataMap.get(recordingMetaData);
-    }
-
     /** returns the recording state for the indicated camera type */
     public RecordingState getRecordingStateForCamera(long cameraType) {
         return mRecordingStateMap.get(cameraType);
@@ -336,36 +324,14 @@ public class DashcamViewModel extends AndroidViewModel {
         return mPlaybackState.getValue();
     }
 
-    /** Returns the last playback state where playing */
-    public PlaybackState getLastPlayingPlaybackState() {
-        return mLastPlayingPlaybackState;
-    }
-
     /** Updates playback state */
     public void updatePlaybackState(PlaybackState playbackState) {
         mPlaybackState.postValue(playbackState);
-
-        // We need to update the last playing state so we can continue if we switch cameras.
-        if (playbackState.getPlaybackMode() == PlaybackState.PlaybackMode.PLAYING) {
-            updateLastPlaybackState(playbackState);
-        }
-    }
-
-    /** Updates the last playback state */
-    public void updateLastPlaybackState(PlaybackState playbackState) {
-        mLastPlayingPlaybackState = playbackState;
     }
 
     /** Fetches and stores a list of recordings saved to disk */
     public void fetchRecordings() {
         List<Recording> recordings = mDashcamManager.getRecordings();
-        if (recordings != null) {
-            for (Recording recording : recordings) {
-                PlaylistMetaData playlistMetaData = M3u8PlaylistReader.extractPlaylistMetadata(
-                        recording.getM3u8File());
-                mRecordingMetadataMap.put(recording, playlistMetaData);
-            }
-        }
         mRecordings.postValue(recordings);
     }
 
@@ -445,11 +411,10 @@ public class DashcamViewModel extends AndroidViewModel {
     /** Generates sharable recordings */
     public void generateSharableRecordings(List<Recording> recordings,
             IDashcamManager.RecordingsReadyCallback recordingsReadyCallback) {
-        mDashcamManager.generateSharableRecordings(recordings,
-                sharableRecordings -> {
-                    setSharableRecordings(sharableRecordings);
-                    recordingsReadyCallback.onRecordingsReady(sharableRecordings);
-                });
+        mDashcamManager.generateSharableRecordings(recordings, sharableRecordings -> {
+            setSharableRecordings(sharableRecordings);
+            recordingsReadyCallback.onRecordingsReady(sharableRecordings);
+        });
     }
 
     /** Attempts to eject drive. Callback returns success boolean */

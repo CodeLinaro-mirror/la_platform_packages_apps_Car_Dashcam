@@ -33,6 +33,15 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <Space
+        android:id="@+id/footer_play_pause_space"
+        android:layout_width="@dimen/footer_button_width"
+        android:layout_height="@dimen/footer_button_height"
+        android:layout_marginEnd="@dimen/footer_button_margin"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <com.android.car.dashcam.app.widgets.RecordingPlayerSeekbar
         android:id="@+id/footer_seek_bar"
         style="@style/PlayerSeekBarTickStyle"
