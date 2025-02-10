@@ -2,13 +2,13 @@
 cmake_minimum_required(VERSION 3.4.1)
 
 # Project name
-project("libdashcam")
+project("dashcam-lib")
 
 # Add all .cpp files in the current directory
 file(GLOB_RECURSE SOURCE_FILES "*.cpp")
 
 # Create the shared library
-add_library(libdashcam SHARED ${SOURCE_FILES})
+add_library(dashcam SHARED ${SOURCE_FILES})
 
 # Include directories
 include_directories("include")
@@ -38,7 +38,7 @@ include_directories(${libyuv_SOURCE_DIR}/include)
 
 # Link the libraries to the target
 target_link_libraries(
-        libdashcam
+        dashcam
         ${log-lib}
         ${android-lib}
         ${mediandk-lib}
@@ -50,11 +50,11 @@ target_link_libraries(
 
 # Set architecture-specific compiler flags (optional)
 if (ANDROID_ABI STREQUAL "armeabi-v7a")
-    target_compile_options(libdashcam PRIVATE -march=armv7-a)
+    target_compile_options(dashcam PRIVATE -march=armv7-a)
 elseif (ANDROID_ABI STREQUAL "arm64-v8a")
-    target_compile_options(libdashcam PRIVATE -march=armv8-a)
+    target_compile_options(dashcam PRIVATE -march=armv8-a)
 elseif (ANDROID_ABI STREQUAL "x86")
-    target_compile_options(libdashcam PRIVATE -march=i686)
+    target_compile_options(dashcam PRIVATE -march=i686)
 elseif (ANDROID_ABI STREQUAL "x86_64")
-    target_compile_options(libdashcam PRIVATE -march=x86-64)
+    target_compile_options(dashcam PRIVATE -march=x86-64)
 endif ()
