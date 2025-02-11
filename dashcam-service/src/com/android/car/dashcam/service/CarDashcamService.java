@@ -292,8 +292,8 @@ public final class CarDashcamService extends Service {
         if (triggerResult >= 0) sInitStateTriggerService = INITED;
         //TODO recover from failed init.
 
-        mCarDashcamServiceApi = new CarDashcamServiceApi1(getBaseContext(), mRecorderModule,
-                mStreamModule, mTriggerModule);
+        mCarDashcamServiceApi = new CarDashcamServiceApi1(mRecorderModule, mStreamModule,
+                mTriggerModule);
     }
 
     private void createNotificationChannel() {
