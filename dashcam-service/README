@@ -7,6 +7,18 @@ mma DashcamService
 NOTE: mma DashcamService may fail after a gradle build as there will be cpp file collisions, run
     ./gradlew clean or manually delete .cxx directory between gradle and soong builds.
 
+##Test(Soong):
+#Build
+mma DashcamServiceTests
+#Install on device
+adb install out/target/product/[target(e.g.seahawk)]/system/priv-app/DashcamService/DashcamService.apk
+#Run on device(Example frameutils)
+adb shell am instrument -w -e class 'com.android.car.dashcam.utils.FrameUtilsTest' com.android.car.dashcam.service.test/androidx.test.runner.AndroidJUnitRunner
+
+##Test(Gradle):
+./gradlew test  // Runs all unit tests
+./gradlew connectedAndroidTest // Runs all instrumentation tests on connected devices
+
 ##Main functions:
 - Facade for Stream, Recording, Trigger modules -> CarDashcamService
 - Default implementations for Stream(service/StreamModule), Recording(service/RecordingModule),
