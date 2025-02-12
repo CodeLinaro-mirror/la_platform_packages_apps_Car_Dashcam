@@ -32,22 +32,15 @@ public class PlaylistMetaData implements Parcelable {
     private final String mThumbnailUri;
     private final long mSessionId;
     private final long mGroupId;
+    /** This is the timestamp of where the recording was started, there is a pre roll which will
+     * start before this, so use this value to know the trigger of a recording but don't use it to
+     * calculate when the first segment of a recording starts */
     private final long mStartTimeStamp;
     private final Location mLocation;
     /**
      * MetaData elements, a event name and timestamp - used for triggers in a timeline.
      */
     private final List<PlaylistMetaDataElement> mPlaylistMetaDataElements;
-
-    public PlaylistMetaData() {
-        this.mSegments = new ArrayList<>();
-        this.mThumbnailUri = null;
-        this.mSessionId = -1L;
-        this.mStartTimeStamp = -1L;
-        this.mLocation = null;
-        this.mGroupId = -1L;
-        this.mPlaylistMetaDataElements = new ArrayList<>();
-    }
 
     public PlaylistMetaData(@NonNull List<SegmentMetaData> segments, String thumbnailUri,
             long startTimeStamp, Location location, long sessionId, long groupId,

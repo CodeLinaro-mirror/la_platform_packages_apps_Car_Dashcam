@@ -16,9 +16,12 @@
 
 package com.android.car.dashcam.app;
 
+import static android.content.Intent.getIntent;
+
 import static com.android.car.dashcam.app.controllers.NavController.RECORDINGS_VIEW;
 import static com.android.car.dashcam.app.controllers.NavController.LIVE_VIEW;
 import static com.android.car.dashcam.app.controllers.NavController.NO_VIEW;
+import static com.android.car.dashcam.app.controllers.NavController.SETTINGS_VIEW;
 
 import android.Manifest;
 import android.app.Activity;
@@ -27,15 +30,18 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -60,9 +66,12 @@ import com.android.car.dashcam.app.controllers.SmallPreviewController;
 import com.android.car.dashcam.app.utils.OobeUtils;
 import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
 
+import com.google.android.material.button.MaterialButton;
+
 import dagger.hilt.android.AndroidEntryPoint;
 
 import java.io.File;
+import java.util.List;
 
 /** Activity for dashcam app */
 @AndroidEntryPoint(AppCompatActivity.class)
@@ -77,8 +86,9 @@ public class DashcamActivity extends Hilt_DashcamActivity {
     private PreviewController mPreviewController;
     private SettingsController mSettingsController;
     private RecordingsController mRecordingsController;
+    private HeaderController mHeaderController;
     private View mMessageView;
-    private boolean mShouldShowNavBar = true;
+    private AlertDialog mDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -122,7 +132,7 @@ public class DashcamActivity extends Hilt_DashcamActivity {
                 mDashcamViewModel, this);
         mNavController = new NavController(findViewById(R.id.nav_bar_view), mDashcamViewModel,
                 this);
-        HeaderController headerController = new HeaderController(findViewById(R.id.header_view),
+        mHeaderController = new HeaderController(findViewById(R.id.header_view),
                 mDashcamViewModel, this);
         SmallPreviewController smallPreviewController = new SmallPreviewController(
                 findViewById(R.id.camera_previews_view), mDashcamViewModel, this);
@@ -130,19 +140,19 @@ public class DashcamActivity extends Hilt_DashcamActivity {
                 findViewById(R.id.camera_picker_view),
                 mDashcamViewModel, this);
         mSettingsController = new SettingsController(findViewById(R.id.settings_view),
-                headerController, mNavController, mDashcamViewModel, this);
+                mHeaderController, mNavController, mDashcamViewModel, this);
         FooterController footerController = new FooterController(findViewById(R.id.footer_view),
                 mDashcamViewModel, this);
         mRecordingsController = new RecordingsController(this, findViewById(R.id.recordings_view),
-                cameraPickerController, headerController, mNavController,
+                cameraPickerController, mHeaderController, mNavController,
                 smallPreviewController, footerController, mDashcamViewModel, this);
         mPreviewController = new PreviewController(findViewById(R.id.preview_view),
-                cameraPickerController, headerController, mNavController,
-                smallPreviewController, footerController, mDashcamViewModel, this);
+                cameraPickerController, mHeaderController, mNavController, smallPreviewController,
+                mDashcamViewModel, this);
 
         mRecordButtonController.setup();
         mNavController.setup();
-        headerController.setup();
+        mHeaderController.setup();
         footerController.setup();
         smallPreviewController.setup();
         cameraPickerController.setup();
@@ -154,76 +164,13 @@ public class DashcamActivity extends Hilt_DashcamActivity {
             switch (navState) {
                 case LIVE_VIEW -> onLiveClicked();
                 case RECORDINGS_VIEW -> onRecordingsClicked();
-                case NavController.SETTINGS_VIEW -> onSettingsClicked();
+                case SETTINGS_VIEW -> onSettingsClicked();
                 default -> onNoneClicked();
             }
         });
 
         handleInsets();
-
-        // Check if dash cam service has storage
-        if (!mDashcamViewModel.hasStorageAvailable()) {
-            showNoStorage();
-        // Check if OOBE
-        } else if (OobeUtils.isFirstRun(this)) {
-            showWelcome();
-        // We have storage, no check if restoring state, or showing live preview
-        } else {
-            if (getIntent().getExtras() != null && getIntent().getExtras() != null) {
-                mNavController.restoreInstanceState(getIntent().getExtras());
-            } else {
-                mNavController.setNavState(LIVE_VIEW);
-            }
-        }
-
-        // Show or hide nav bar. Show or hide spacer
-        mShouldShowNavBar = getResources().getBoolean(R.bool.show_navigation_toolbar);
-        mNavController.setVisibility(mShouldShowNavBar ? View.VISIBLE : View.GONE);
-
-        // If content can go under header we remove the spacer that is the same size as the header.
-        // we could do this by changing the constraint here, but this seems more flexible to
-        // account for any layout changes done with an RRO since we aren't looking at the parent
-        // type and changing the layout params differently for each type.
-        boolean contentUnderHeader = getResources().getBoolean(R.bool.allow_content_under_header);
-        findViewById(R.id.header_view_space)
-                .setVisibility(contentUnderHeader ? View.GONE : View.VISIBLE);
-
-        boolean contentUnderFooter = getResources().getBoolean(R.bool.allow_content_under_footer);
-        findViewById(R.id.footer_view_space)
-                .setVisibility(contentUnderFooter ? View.GONE : View.VISIBLE);
-    }
-
-    private void onNoneClicked() {
-        mRecordButtonController.setVisibility(View.GONE);
-        mPreviewController.setVisibility(View.GONE);
-        mSettingsController.setVisibility(View.GONE);
-        mRecordingsController.setVisibility(View.GONE);
-        mMessageView.setVisibility(View.VISIBLE);
-    }
-
-    private void onLiveClicked() {
-        mMessageView.setVisibility(View.GONE);
-        mSettingsController.setVisibility(View.GONE);
-        mRecordingsController.setVisibility(View.GONE);
-        mRecordButtonController.setVisibility(View.VISIBLE);
-        mPreviewController.setVisibility(View.VISIBLE);
-    }
-
-    private void onRecordingsClicked() {
-        if (!mShouldShowNavBar) mRecordButtonController.setVisibility(View.GONE);
-        mMessageView.setVisibility(View.GONE);
-        mDashcamViewModel.fetchRecordings();
-        mPreviewController.setVisibility(View.GONE);
-        mSettingsController.setVisibility(View.GONE);
-        mRecordingsController.setVisibility(View.VISIBLE);
-    }
-
-    private void onSettingsClicked() {
-        if (!mShouldShowNavBar) mRecordButtonController.setVisibility(View.GONE);
-        mMessageView.setVisibility(View.GONE);
-        mPreviewController.setVisibility(View.GONE);
-        mRecordingsController.setVisibility(View.GONE);
-        mSettingsController.setVisibility(View.VISIBLE);
+        checkStorage();
     }
 
     private void handleInsets() {
@@ -237,6 +184,82 @@ public class DashcamActivity extends Hilt_DashcamActivity {
 
             return WindowInsetsCompat.CONSUMED;
         });
+    }
+
+    private void checkStorage() {
+        boolean isFirstRun = OobeUtils.isFirstRun(this);
+
+        if (!mDashcamViewModel.hasStorageAvailable()) {
+            showNoStorage();
+        } else if (isFirstRun) {
+            showWelcome();
+        } else {
+            // Check if restoring state, or showing live preview
+            if (getIntent().getExtras() != null && getIntent().getExtras() != null) {
+                mNavController.restoreInstanceState(getIntent().getExtras());
+            } else {
+                mNavController.setNavState(LIVE_VIEW);
+            }
+        }
+
+
+        mDashcamViewModel.observeStorageDevices().observe(this, storages -> {
+            // Check if dash cam service has storage
+            if (!mDashcamViewModel.hasStorageAvailable() && !isFirstRun) {
+                showNoStorageDialog();
+            } else {
+                if (mDialog != null) {
+                    mDialog.dismiss();
+                    mDialog = null;
+                }
+            }
+        });
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (mNavController != null) {
+            if (!mNavController.setPreviousNavState()) {
+                super.onBackPressed();
+            }
+        }
+    }
+
+    private void onNoneClicked() {
+        mHeaderController.setVisibility(View.GONE);
+        mRecordButtonController.setVisibility(View.GONE);
+        mPreviewController.setVisibility(View.GONE);
+        mSettingsController.setVisibility(View.GONE);
+        mRecordingsController.setVisibility(View.GONE);
+        mMessageView.setVisibility(View.VISIBLE);
+    }
+
+    private void onLiveClicked() {
+        mMessageView.setVisibility(View.GONE);
+        mSettingsController.setVisibility(View.GONE);
+        mRecordingsController.setVisibility(View.GONE);
+        mHeaderController.setVisibility(View.VISIBLE);
+        mRecordButtonController.setVisibility(View.VISIBLE);
+        mPreviewController.setVisibility(View.VISIBLE);
+    }
+
+    private void onRecordingsClicked() {
+        mRecordButtonController.setVisibility(View.GONE);
+        mMessageView.setVisibility(View.GONE);
+        mDashcamViewModel.fetchRecordings();
+        mPreviewController.setVisibility(View.GONE);
+        mSettingsController.setVisibility(View.GONE);
+        mHeaderController.setVisibility(View.VISIBLE);
+        mRecordingsController.setVisibility(View.VISIBLE);
+    }
+
+    private void onSettingsClicked() {
+        mRecordButtonController.setVisibility(View.GONE);
+        mMessageView.setVisibility(View.GONE);
+        mPreviewController.setVisibility(View.GONE);
+        mRecordingsController.setVisibility(View.GONE);
+        mHeaderController.setVisibility(View.VISIBLE);
+        mSettingsController.setVisibility(View.VISIBLE);
     }
 
     @Override
@@ -269,6 +292,9 @@ public class DashcamActivity extends Hilt_DashcamActivity {
                             Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 }
             }
+        } else {
+            // returning from something else, probably storage
+            checkStorage();
         }
     }
 
@@ -315,20 +341,38 @@ public class DashcamActivity extends Hilt_DashcamActivity {
         button.setOnClickListener(v -> mNavController.setNavState(LIVE_VIEW));
     }
 
+    private void showNoStorageDialog() {
+        View dialogView =
+                LayoutInflater.from(this)
+                        .inflate(R.layout.dialog_layout, null);
+
+        TextView titleTextView = dialogView.findViewById(R.id.dialog_title);
+        TextView messageTextView = dialogView.findViewById(R.id.dialog_message);
+        MaterialButton positiveButton = dialogView.findViewById(R.id.button_positive);
+        MaterialButton negativeButton = dialogView.findViewById(R.id.button_negative);
+        negativeButton.setVisibility(View.GONE);
+
+        titleTextView.setText(R.string.dialog_error_header_storage);
+        messageTextView.setText(R.string.dialog_error_body_storage);
+        positiveButton.setText(R.string.dialog_error_button_storage);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.AlertDialogTheme);
+        builder.setView(dialogView);
+
+        mDialog = builder.create();
+
+        positiveButton.setOnClickListener(v -> sendToStorageSettings());
+
+        mDialog.show();
+    }
+
     private void showNoStorage() {
         mNavController.setNavState(NO_VIEW);
         displayMessage(R.string.error_header_storage, R.string.error_body_storage,
                 R.string.error_button_storage);
-        Button button = mMessageView.findViewById(R.id.message_button);
-        button.setOnClickListener(v -> {
-            Intent intent = new Intent(Settings.ACTION_MEMORY_CARD_SETTINGS);
-            if (intent.resolveActivity(getPackageManager()) != null) {
-                startActivity(intent);
-            } else {
-                intent = new Intent(Settings.ACTION_SETTINGS);
-                startActivity(intent);
-            }
-        });
+
+        mMessageView.findViewById(R.id.message_button)
+                .setOnClickListener(v -> sendToStorageSettings());
     }
 
     private void showError() {
@@ -337,6 +381,22 @@ public class DashcamActivity extends Hilt_DashcamActivity {
                 R.string.error_button_generic);
         Button button = mMessageView.findViewById(R.id.message_button);
         button.setOnClickListener(v -> restartApp(this));
+    }
+
+    private void sendToStorageSettings() {
+        Intent intent = new Intent(Settings.ACTION_MEMORY_CARD_SETTINGS);
+
+        PackageManager packageManager = getPackageManager();
+        List<ResolveInfo> activities = packageManager.queryIntentActivities(intent,
+                PackageManager.MATCH_DEFAULT_ONLY);
+        boolean isIntentSafe = !activities.isEmpty();
+
+        if (isIntentSafe && intent.resolveActivity(getPackageManager()) != null) {
+            startActivity(intent);
+        } else {
+            intent = new Intent(Settings.ACTION_SETTINGS);
+            startActivity(intent);
+        }
     }
 
     private void restartApp(Context context) {

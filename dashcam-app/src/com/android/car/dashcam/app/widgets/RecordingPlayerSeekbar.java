@@ -21,32 +21,33 @@ import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.util.AttributeSet;
+import android.widget.SeekBar;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
 import com.android.car.dashcam.app.R;
 
-import com.google.android.material.slider.Slider;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class RecordingPlayerSlider extends Slider {
+public class RecordingPlayerSeekbar extends androidx.appcompat.widget.AppCompatSeekBar {
 
     private final Paint mTickPaint = new Paint();
     private final Paint mTickSecondaryPaint = new Paint();
     private List<Long> mTickMarks = new ArrayList<>();
     private int mTickShape = 1; // 0 for line, 1 for circle
-    private float mTickRadius = 5; // Default radius for circle
-    private float mTickSecondaryRadius = 3; // Default radius for circle
-    private float mTickSize = 5; // Default size for line
-    private float mTickSecondarySize = 3;
+    private float mTickRadius = 2; // Default radius for circle
+    private float mTickSecondaryRadius = 1; // Default radius for circle
+    private float mTickSize = 3; // Default size for line
+    private float mTickSecondarySize = 1;
     private OnTickProximityListener mOnTickProximityListener;
     private float mProximityThreshold = 0.03f; // Default threshold (3% of slider width)
     private final Set<Integer> mNearTickIndices = new HashSet<>();
+    private OnSeekBarChangeListener mWrappedListener;
 
     /**
      * Callback interface for listening to tick proximity events.
@@ -55,34 +56,34 @@ public class RecordingPlayerSlider extends Slider {
         /**
          * Called when the thumb is within a certain proximity to a tick mark.
          *
-         * @param tickIndex The index of the closest tick mark in the mTickMarks list.
+         * @param tickIndex    The index of the closest tick mark in the mTickMarks list.
          * @param tickPosition The actual position (0.0 to 1.0) of the tick mark.
-         * @param distance The distance from the thumb to the tick mark.
+         * @param distance     The distance from the thumb to the tick mark.
          */
         void onNearTick(int tickIndex, float tickPosition, float distance);
 
         /**
          * Called when the thumb is leaving a tick mark.
          *
-         * @param tickIndex The index of the closest tick mark in the mTickMarks list.
+         * @param tickIndex    The index of the closest tick mark in the mTickMarks list.
          * @param tickPosition The actual position (0.0 to 1.0) of the tick mark.
-         * @param distance The distance from the thumb to the tick mark.
-         * @param totalNear How many are still in der nahe.
+         * @param distance     The distance from the thumb to the tick mark.
+         * @param totalNear    How many are still in der nahe.
          */
         void onLeaveTick(int tickIndex, float tickPosition, float distance, int totalNear);
     }
 
-    public RecordingPlayerSlider(Context context) {
+    public RecordingPlayerSeekbar(Context context) {
         super(context);
         init(null);
     }
 
-    public RecordingPlayerSlider(Context context, AttributeSet attrs) {
+    public RecordingPlayerSeekbar(Context context, AttributeSet attrs) {
         super(context, attrs);
         init(attrs);
     }
 
-    public RecordingPlayerSlider(Context context, AttributeSet attrs, int defStyleAttr) {
+    public RecordingPlayerSeekbar(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         init(attrs);
     }
@@ -232,7 +233,34 @@ public class RecordingPlayerSlider extends Slider {
             mTickSecondaryPaint.setStrokeWidth(mTickSecondarySize);
         }
 
-        addOnChangeListener((slider, value, fromUser) -> checkTickProximity());
+        super.setOnSeekBarChangeListener(new OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                checkTickProximity();
+                if (mWrappedListener != null) {
+                    mWrappedListener.onProgressChanged(seekBar, progress, fromUser);
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+                if (mWrappedListener != null) {
+                    mWrappedListener.onStartTrackingTouch(seekBar);
+                }
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                if (mWrappedListener != null) {
+                    mWrappedListener.onStopTrackingTouch(seekBar);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void setOnSeekBarChangeListener(OnSeekBarChangeListener listener) {
+        this.mWrappedListener = listener;
     }
 
     /** Sets the tick position, between valueFrom and ValueTo */
@@ -243,14 +271,14 @@ public class RecordingPlayerSlider extends Slider {
 
     private void checkTickProximity() {
         if (mOnTickProximityListener != null && mTickMarks != null) {
-            float currentValue = getValue();
+            float currentValue = getProgress();
             float offset;
             if (mTickShape == 0) {
                 offset = mTickSize;
             } else {
                 offset = mTickRadius;
             }
-            float deltaNeeded = mProximityThreshold * getValueTo();
+            float deltaNeeded = mProximityThreshold * getMax();
 
             for (int i = 0; i < mTickMarks.size(); i++) {
                 float tickPosition = mTickMarks.get(i)
@@ -270,10 +298,10 @@ public class RecordingPlayerSlider extends Slider {
             }
 
             // If the thumb was near a tick and is now beyond the last tick
-            if (currentValue >= getValueTo()) {
+            if (currentValue >= getMax()) {
                 mNearTickIndices.forEach(index ->
                         mOnTickProximityListener.onLeaveTick(index, mTickMarks.get(index),
-                                getValue(), mNearTickIndices.size()));
+                                currentValue, mNearTickIndices.size()));
                 mNearTickIndices.clear();
             }
         }
@@ -289,7 +317,7 @@ public class RecordingPlayerSlider extends Slider {
 
             for (Long tick : mTickMarks) {
                 // Calculate the x position of the tick mark
-                float tickPosition = tick / getValueTo();
+                float tickPosition = (float) tick / getMax();
                 float x = xOffset + (width * tickPosition);
 
                 if (mTickShape == 0) { // Line

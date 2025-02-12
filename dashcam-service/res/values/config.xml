@@ -19,9 +19,9 @@
 
     <!-- Recording settings -->
     <bool name="allow_internal_storage">true</bool>
-    <string name="save_location">/storage/emulated/10/Recordings/dashcam</string>
+    <string name="save_location">google_dashcam</string>
     <integer name="segment_length_seconds">5</integer>
-    <integer name="max_storage_mb">500</integer>
+    <integer name="max_storage_mb">15000</integer>
     <integer name="max_age_days">7</integer>
 
     <!-- Service -->

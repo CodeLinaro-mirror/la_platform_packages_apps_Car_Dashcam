@@ -9,21 +9,29 @@
         android:id="@+id/main_preview_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginBottom="@dimen/camera_preview_margin_bottom"
-        android:layout_marginEnd="@dimen/camera_preview_margin_end"
-        android:layout_marginStart="@dimen/camera_preview_margin_start"
-        android:layout_marginTop="@dimen/camera_preview_margin_top"
         app:cardCornerRadius="@dimen/camera_preview_corner_radius"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"/>
 
+    <View
+        android:id="@+id/overlay_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/background_gradient"
+        android:elevation="2dp"
+        app:layout_constraintBottom_toBottomOf="@+id/main_preview_container"
+        app:layout_constraintEnd_toEndOf="@+id/main_preview_container"
+        app:layout_constraintStart_toStartOf="@+id/main_preview_container"
+        app:layout_constraintTop_toTopOf="@+id/main_preview_container" />
+
     <TextView
         android:id="@+id/preview_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="@dimen/content_camera_name_margin"
+        android:layout_marginEnd="@dimen/content_camera_name_margin_large"
+        android:layout_marginBottom="@dimen/content_camera_name_margin"
         android:background="@android:color/transparent"
         android:elevation="3dp"
         android:textAppearance="@style/PreviewTitleStyle"

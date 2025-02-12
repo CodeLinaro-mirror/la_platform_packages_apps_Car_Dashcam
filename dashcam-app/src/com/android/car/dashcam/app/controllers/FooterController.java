@@ -22,30 +22,28 @@ import static com.android.car.dashcam.app.player.PlaybackState.PlaybackMode.PLAY
 
 import android.os.Handler;
 import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.IntDef;
-import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LifecycleOwner;
 
 import com.android.car.dashcam.app.R;
 import com.android.car.dashcam.app.player.PlaybackState;
 import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
-import com.android.car.dashcam.app.widgets.RecordingPlayerSlider;
+import com.android.car.dashcam.app.widgets.RecordingPlayerSeekbar;
 import com.android.car.dashcam.recording.RecordingState;
 
-import com.google.android.material.slider.LabelFormatter;
-import com.google.android.material.slider.Slider;
 import com.google.android.material.snackbar.Snackbar;
 
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
@@ -68,7 +66,7 @@ public class FooterController extends Controller {
     private final ImageButton mPlayPauseButton;
     private PlaybackControl mPlaybackController;
 
-    private final Slider mSlider;
+    private final SeekBar mSeekbar;
     private boolean mIsCounting = false;
     private long mCurrentTimeMs = 0;
     private long mTotalTimeMs = 0;
@@ -86,7 +84,7 @@ public class FooterController extends Controller {
         mPlayPauseButton = mContent.findViewById(R.id.footer_play_pause);
         mFooterCurrentTimeTextView = mContent.findViewById(R.id.footer_current_time_text);
         mFooterTotalTimeTextView = mContent.findViewById(R.id.footer_total_time_text);
-        mSlider = mContent.findViewById(R.id.footer_seek_bar);
+        mSeekbar = mContent.findViewById(R.id.footer_seek_bar);
 
         mPlayPauseButton.setOnClickListener(v -> {
             if (mPlaybackController != null) {
@@ -98,47 +96,35 @@ public class FooterController extends Controller {
             }
         });
 
-        mSlider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+        mSeekbar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
-            public void onStartTrackingTouch(@NonNull Slider slider) {
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser) {
+                    mCurrentTimeMs = progress;
+                    updateCounter();
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
                 mIsSeeking = true;
             }
 
             @Override
-            public void onStopTrackingTouch(@NonNull Slider slider) {
+            public void onStopTrackingTouch(SeekBar seekBar) {
                 if (mPlaybackController != null) {
-                    mCurrentTimeMs = (long) slider.getValue();
+                    mCurrentTimeMs = seekBar.getProgress();
                     mPlaybackController.seekTo(mCurrentTimeMs);
                     mIsSeeking = false;
                     updateCounter();
                 }
             }
         });
-
-        mSlider.addOnChangeListener((slider, value, fromUser) -> {
-            if (fromUser) {
-                mCurrentTimeMs = (long) value;
-                updateCounter();
-            }
-        });
-
-        mSlider.setLabelFormatter(new LabelFormatter() {
-            @NonNull
-            @Override
-            public String getFormattedValue(float value) {
-                long timeMs = (long) value;
-                long minutes = (timeMs / 1000L) / 60;
-                long seconds = (timeMs / 1000L) % 60;
-
-                return String.format(Locale.getDefault(), "%02d:%02d", minutes,
-                        seconds);
-            }
-        });
     }
 
     @Override
     public void setVisibility(int visibility) {
-        mContainer.setVisibility(visibility);
+        mContent.setVisibility(visibility);
     }
 
     @Override
@@ -153,7 +139,7 @@ public class FooterController extends Controller {
         mIsSeeking = false;
         onPlaybackStateChanged(new PlaybackState());
         clearSnackbar();
-        if (mSlider instanceof RecordingPlayerSlider slider) {
+        if (mSeekbar instanceof RecordingPlayerSeekbar slider) {
             slider.clearState();
         }
     }
@@ -185,7 +171,7 @@ public class FooterController extends Controller {
             mFooterStateText.setVisibility(View.GONE);
             mFooterTotalTimeTextView.setVisibility(View.VISIBLE);
             mPlayPauseButton.setVisibility(View.VISIBLE);
-            mSlider.setVisibility(View.VISIBLE);
+            mSeekbar.setVisibility(View.VISIBLE);
         } else if (footerMode == LIVE_MODE) {
             mCurrentTimeMs = 0L;
             updateCounter();
@@ -193,7 +179,7 @@ public class FooterController extends Controller {
             mFooterStateText.setVisibility(View.VISIBLE);
             mFooterTotalTimeTextView.setVisibility(View.GONE);
             mPlayPauseButton.setVisibility(View.GONE);
-            mSlider.setVisibility(View.GONE);
+            mSeekbar.setVisibility(View.GONE);
         }
     }
 
@@ -202,15 +188,15 @@ public class FooterController extends Controller {
      * timestamps.
      */
     public void setTriggerTicks(List<Long> timestampMsList, List<String> triggerNames) {
-        if (mSlider != null && mSlider instanceof RecordingPlayerSlider slider) {
+        if (mSeekbar != null && mSeekbar instanceof RecordingPlayerSeekbar slider) {
             slider.setTickPositions(timestampMsList);
         }
 
         Long startTimeStamp =
                 mDashcamViewModel.getPlaybackState().getStartTimeStamp();
 
-        if (mSlider instanceof RecordingPlayerSlider slider) {
-            slider.setOnTickProximityListener(new RecordingPlayerSlider.OnTickProximityListener() {
+        if (mSeekbar instanceof RecordingPlayerSeekbar slider) {
+            slider.setOnTickProximityListener(new RecordingPlayerSeekbar.OnTickProximityListener() {
                 @Override
                 public void onNearTick(int tickIndex, float tickPosition, float distance) {
                     showSnackbar(triggerNames.get(tickIndex),
@@ -229,45 +215,46 @@ public class FooterController extends Controller {
     }
 
     private void showSnackbar(String triggerName, long timeStampMs) {
-        View rootView = mContent.getRootView();
-        if (rootView != null) {
-            LocalDateTime startDateTime = LocalDateTime.ofInstant(
-                    Instant.ofEpochMilli(timeStampMs),
-                    ZoneId.systemDefault());
+        String message = mContent.getContext()
+                .getString(R.string.snackbar_trigger_string, triggerName);
 
-            // e.g., October 23
-            String date = startDateTime.format(DateTimeFormatter.ofPattern("MMMM d"));
-            // e.g., 9:46 AM
-            String startTime = startDateTime.format(DateTimeFormatter.ofPattern("h:mm a"));
-            String message = mContent.getContext()
-                    .getString(R.string.snackbar_trigger_string, triggerName, date, startTime);
+        if (mSnackBar != null && mIsSnackbarShowing) {
+            mSnackBar.setText(message);
+            return;
+        }
 
-            if (mSnackBar != null && mIsSnackbarShowing) {
-                mSnackBar.setText(message);
-                return;
+        mSnackBar = Snackbar.make(mContent, message, Snackbar.LENGTH_INDEFINITE)
+                .setText(message)
+                .setTextColor(mContent.getResources().getColor(R.color.inverse_surface, null))
+                .setAnchorView(R.id.footer_seek_bar)
+                .setBackgroundTint(ContextCompat.getColor(mContent.getContext(),
+                        R.color.surface_container));
+
+        TextView textView = mSnackBar.getView().findViewById(
+                com.google.android.material.R.id.snackbar_text);
+        textView.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        textView.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) textView.getLayoutParams();
+        params.width = LinearLayout.LayoutParams.MATCH_PARENT;
+        textView.setLayoutParams(params);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                mContent.getResources().getDimensionPixelSize(R.dimen.text_header_small));
+
+        mSnackBar.addCallback(new Snackbar.Callback() {
+            @Override
+            public void onShown(Snackbar sb) {
+                super.onShown(sb);
+                mIsSnackbarShowing = true;
             }
 
-            mSnackBar = Snackbar.make(mContent, message, Snackbar.LENGTH_INDEFINITE);
-            mSnackBar.addCallback(new Snackbar.Callback() {
-                @Override
-                public void onShown(Snackbar sb) {
-                    super.onShown(sb);
-                    mIsSnackbarShowing = true;
-                }
+            @Override
+            public void onDismissed(Snackbar transientBottomBar, int event) {
+                super.onDismissed(transientBottomBar, event);
+                mIsSnackbarShowing = false;
+            }
+        });
 
-                @Override
-                public void onDismissed(Snackbar transientBottomBar, int event) {
-                    super.onDismissed(transientBottomBar, event);
-                    mIsSnackbarShowing = false;
-                }
-            });
-            mSnackBar.setText(message);
-            mSnackBar.setTextColor(mContent.getResources().getColor(R.color.text_primary, null));
-            mSnackBar.setAnchorView(mContent);
-            mSnackBar.getView().findViewById(com.google.android.material.R.id.snackbar_text)
-                    .setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
-            mSnackBar.show();
-        }
+        mSnackBar.show();
     }
 
     private void hideSnackbar() {
@@ -384,9 +371,9 @@ public class FooterController extends Controller {
 
         // Update the SeekBar progress
         if (mTotalTimeMs > 0 && !mIsSeeking) {
-            mSlider.setValueFrom(0);
-            mSlider.setValueTo(mTotalTimeMs);
-            mSlider.setValue(Math.min(mCurrentTimeMs, mTotalTimeMs));
+            mSeekbar.setMin(0);
+            mSeekbar.setMax(Math.toIntExact(mTotalTimeMs));
+            mSeekbar.setProgress(Math.toIntExact(Math.min(mCurrentTimeMs, mTotalTimeMs)));
         }
     }
 }

@@ -29,6 +29,7 @@ import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.RemoteException;
+import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -55,6 +56,7 @@ import com.android.car.dashcam.utils.SensorUtils;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -122,7 +124,7 @@ public class RecordingOrchestrator {
         pruneOrphanedMP4Files();
 
         //Check if we have external to write to.
-        boolean hasExternal = ExternalStorageUtils.canWriteToExternal(mContext);
+        boolean hasExternal = ExternalStorageUtils.isExternalStorageWritable();
 
         if (!hasExternal) {
             RecordingState initialState = createInitialRecordingState(null);
@@ -506,72 +508,17 @@ public class RecordingOrchestrator {
                 .findAny()
                 .orElse(null);
 
-        RecordingRequest activeRequest;
+        RecordingRequest activeRequest = request;
 
         long newReqTimestamp = request.getTimeStamp();
 
         // Active recording means we have a recording for same camera same client.
         if (activeRecording != null) {
             activeRequest = mRecordingToRequestsMap.get(activeRecording);
-            Objects.requireNonNull(activeRequest);
-            activeRequest.setTimeStamp(System.currentTimeMillis());
-
-            // We need to update the length.
-            if (activeRequest.getRecordingLength().getLengthType() != RecordingLength.INDEFINITE
-                    && request.getRecordingLength().getLengthType() != RecordingLength.INDEFINITE) {
-                long activeRecordingEndTime = activeRequest.getRecordingLength().getLengthMs()
-                        + activeRequest.getTimeStamp();
-                long newRequestEndTime = request.getRecordingLength().getLengthMs()
-                        + newReqTimestamp;
-                if (newRequestEndTime > activeRecordingEndTime) {
-                    long diffToAdd = newRequestEndTime - activeRecordingEndTime;
-                    long newLength = request.getRecordingLength().getLengthMs() + diffToAdd;
-                    activeRequest.getRecordingLength().setLengthMs(newLength);
-                }
-            } else {
-                // We are indefinite.
-                activeRequest.getRecordingLength().setLengthType(RecordingLength.INDEFINITE);
-            }
-        // We do not have an ongoing recording the same camera and client, so we make a new one.
+            calculateNewRecordingTime(activeRequest, request);
         } else {
-            //Create initial recording and use passed in request.
-            activeRecording = createInitialRecording(request, camera, clientId, newReqTimestamp);
-            activeRequest = request;
-
-            int minSizePreRoll = cameraRecordingState.getPrerollQueue().capacity();
-
-            //Get pre roll from pre roll queue
-            FixedSizeCircularList<File> prerollQueue = new FixedSizeCircularList<>(minSizePreRoll);
-            prerollQueue.addAll(cameraRecordingState.getPrerollQueue().stream().toList());
-
-            // We need minSizePreRoll, if pre roll is less than that, it means we either have an
-            // active recording or we just started back from an active recording, or we just
-            // started RecordingOrchestrator. To make up a minSizePreRoll from a pre roll less
-            // than minSizePreRoll we can grab some from current files in the recording, this
-            // works because the current files will stop when pre roll picks back up, as seen in
-            // onNewSegment. So as long as pre roll is not at capacity we should be able to
-            // finish minSizePreRoll from the active recording current files.
-            if (prerollQueue.size() < minSizePreRoll) {
-                int diff = minSizePreRoll - prerollQueue.size();
-                List<File> additionalFiles = cameraRecordingState.getCurrentRecordingFiles()
-                        .stream()
-                        .limit(diff)
-                        .toList();
-                prerollQueue.addAll(additionalFiles);
-            }
-
-            //Add pre roll to current recording group files
-            cameraRecordingState.getCurrentRecordingFiles().addAll(prerollQueue.stream().toList());
-
-            // Create playlist, add preroll, add to recording, create thumbnail add to recording.
-            buildThumbnailAndPlaylist(cameraRecordingState, activeRecording,
-                    prerollQueue.stream().toList());
-
-            // If we are in a new recording, we need to add to active recordings.
-            cameraRecordingState.getActiveRecordings().add(activeRecording);
-
-            //Clear the pre roll, so we don't delete any of the renamed files.
-            cameraRecordingState.getPrerollQueue().clear();
+            // We do not have an ongoing recording the same camera and client, so we make a new one.
+            activeRecording = buildNewRecording(cameraRecordingState, request, clientId);
         }
 
         // Update the state - eventually the state will be mapped to client
@@ -602,6 +549,73 @@ public class RecordingOrchestrator {
 
         // Return either the previous session if same trigger, or the new session if new recording.
         return activeRequest.getSessionId();
+    }
+
+    private void calculateNewRecordingTime(RecordingRequest activeRequest,
+            RecordingRequest newRequest) {
+        long newReqTimestamp = newRequest.getTimeStamp();
+
+        // We need to update the length.
+        if (activeRequest.getRecordingLength().getLengthType() != RecordingLength.INDEFINITE
+                && newRequest.getRecordingLength().getLengthType() != RecordingLength.INDEFINITE) {
+            long activeRecordingEndTime = activeRequest.getRecordingLength().getLengthMs()
+                    + activeRequest.getTimeStamp();
+            long newRequestEndTime = newRequest.getRecordingLength().getLengthMs()
+                    + newReqTimestamp;
+            if (newRequestEndTime > activeRecordingEndTime) {
+                long diffToAdd = newRequestEndTime - activeRecordingEndTime;
+                long newLength = newRequest.getRecordingLength().getLengthMs() + diffToAdd;
+                activeRequest.getRecordingLength().setLengthMs(newLength);
+            }
+        } else {
+            // We are indefinite.
+            activeRequest.getRecordingLength().setLengthType(RecordingLength.INDEFINITE);
+        }
+    }
+
+    private Recording buildNewRecording(CameraRecordingState cameraRecordingState,
+            RecordingRequest request, String clientId) {
+
+        Recording recording = createInitialRecording(request,
+                cameraRecordingState.getCameraDescription(), clientId,
+                request.getTimeStamp());
+
+        int minSizePreRoll = cameraRecordingState.getPrerollQueue().capacity();
+
+        //Get pre roll from pre roll queue
+        FixedSizeCircularList<File> prerollQueue = new FixedSizeCircularList<>(minSizePreRoll);
+        prerollQueue.addAll(cameraRecordingState.getPrerollQueue().stream().toList());
+
+        // We need minSizePreRoll, if pre roll is less than that, it means we either have an
+        // active recording or we just started back from an active recording, or we just
+        // started RecordingOrchestrator. To make up a minSizePreRoll from a pre roll less
+        // than minSizePreRoll we can grab some from current files in the recording, this
+        // works because the current files will stop when pre roll picks back up, as seen in
+        // onNewSegment. So as long as pre roll is not at capacity we should be able to
+        // finish minSizePreRoll from the active recording current files.
+        if (prerollQueue.size() < minSizePreRoll) {
+            int diff = minSizePreRoll - prerollQueue.size();
+            List<File> additionalFiles = cameraRecordingState.getCurrentRecordingFiles()
+                    .stream()
+                    .limit(diff)
+                    .toList();
+            prerollQueue.addAll(additionalFiles);
+        }
+
+        //Add pre roll to current recording group files
+        cameraRecordingState.getCurrentRecordingFiles().addAll(prerollQueue.stream().toList());
+
+        // Create playlist, add preroll, add to recording, create thumbnail add to recording.
+        buildThumbnailAndPlaylist(cameraRecordingState, recording,
+                prerollQueue.stream().toList());
+
+        // If we are in a new recording, we need to add to active recordings.
+        cameraRecordingState.getActiveRecordings().add(recording);
+
+        //Clear the pre roll, so we don't delete any of the renamed files.
+        cameraRecordingState.getPrerollQueue().clear();
+
+        return recording;
     }
 
     private void buildThumbnailAndPlaylist(CameraRecordingState cameraRecordingState,
@@ -780,7 +794,7 @@ public class RecordingOrchestrator {
     public boolean deleteRecording(Recording recording) {
         synchronized (this) {
             if (recording == null) {
-                Log.e(TAG, "Invalid recording metadata for deletion.");
+                Log.w(TAG, "Invalid recording metadata for deletion.");
                 return false;
             }
 
@@ -849,8 +863,8 @@ public class RecordingOrchestrator {
                     RecordingState.STATE_DELETE);
 
             notifyRecordingState(state, recording.getClientId(), RecordingState.STATE_DELETE);
-
         }
+
         return true;
     }
 
@@ -879,7 +893,6 @@ public class RecordingOrchestrator {
     }
 
     private long deleteOldestRecordings(long currentStorageUsageBytes) {
-        Log.e(TAG, "deleteOldestRecordings called");
         List<Recording> recordings = new ArrayList<>(getAllRecordings());
 
         // Sort recordings by start time in ascending order (oldest first)
@@ -889,17 +902,13 @@ public class RecordingOrchestrator {
             long delSize = calculateRecordingSize(recording);
 
             if (deleteRecording(recording)) {
-                Log.e(TAG, "deleteOldestRecordings " + recording + " deleted");
-
                 // Update current storage usage
                 currentStorageUsageBytes -= delSize;
                 if (currentStorageUsageBytes < mMaxStorageUsageBytes) {
                     break; // Stop deleting if the limit is no longer exceeded
                 }
             } else {
-                // We have serious issue, will probably fill up storage and crash :(
-                Log.e(TAG, "deleteOldestRecordings file delete failed, aborting ");
-                throw new RuntimeException("Failed to delete recording, aborting.");
+                Log.e(TAG, "deleteOldestRecordings file delete failed");
             }
         }
 
@@ -951,6 +960,16 @@ public class RecordingOrchestrator {
 
     /** Deletes files older than age threshold and then oldest files until at or under max size */
     private void pruneRecordings() {
+        Instant now = Instant.now();
+        long currentTime = now.toEpochMilli();
+
+        //Close out recordings that were never closed.
+        List<Recording> recordings = new ArrayList<>(getAllRecordings());
+        recordings.forEach(recording -> {
+            if(recording.isActive()) recording.setEndTimestampMs(currentTime);
+        });
+
+
         File storageDirectory = getExternalFileLocation();
 
         if (storageDirectory == null
@@ -964,8 +983,6 @@ public class RecordingOrchestrator {
         if (files == null || files.length == 0) {
             return; // No files to clean up
         }
-
-        long currentTime = System.currentTimeMillis();
 
         long totalSize = calculateStorageUsage();
 
@@ -1198,16 +1215,17 @@ public class RecordingOrchestrator {
     private File getExternalFileLocation() {
         // Attempt to use OEM specified location.
         String OEMLocation = mContext.getResources().getString(R.string.save_location);
-        File externalStorage = FileUtils.mkdir(OEMLocation);
 
-        // Default to writable external storage in dashcam dir.
-        if (externalStorage == null) {
-            Log.d(TAG, "OEM: " + OEMLocation + " : failed, trying default");
-            externalStorage = ExternalStorageUtils.getRemovableVideoDirectory(mContext);
+        if (TextUtils.isEmpty(OEMLocation)) {
+            OEMLocation = "dashcam";
         }
 
+        File externalStorage = ExternalStorageUtils.getRecordingDirectory(mContext,
+                OEMLocation);
+
         if (externalStorage == null || !externalStorage.exists()) {
-            Log.e(TAG, "Cannot save to default location, no recordings possible!");
+            Log.e(TAG, "External storage not available, no recordings possible!");
+            return null;
         }
 
         return externalStorage;

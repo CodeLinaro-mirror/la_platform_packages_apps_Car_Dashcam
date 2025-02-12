@@ -74,7 +74,7 @@ public class FileUtils {
         boolean isReadable = file.setReadable(true, false);
 
         if (!isReadable) {
-            Log.e(TAG, "File created but could be make world readable : "
+            Log.w(TAG, "File created but could be make world readable : "
                     + file.getAbsolutePath());
         }
         return file;
@@ -99,16 +99,17 @@ public class FileUtils {
      */
     public static File mkdir(String location) {
         if (location == null) {
-            Log.e(TAG, "Location was null");
+            Log.w(TAG, "Location was null");
             return null;
         }
+
         File file = new File(location);
         if (!file.exists() && !file.mkdirs()) {
             if (!Environment.isExternalStorageManager()) {
-                Log.e(TAG, "Failed mkdir, no write permission : " + file.getAbsolutePath());
+                Log.w(TAG, "Failed mkdir, no write permission : " + file.getAbsolutePath());
                 return null;
             } else {
-                Log.e(TAG, "Failed mkdir, but write permissions given : "
+                Log.w(TAG, "Failed mkdir, but write permissions given : "
                         + file.getAbsolutePath());
             }
             return null;
@@ -116,7 +117,7 @@ public class FileUtils {
         boolean isReadable = file.setReadable(true, false);
 
         if (!isReadable) {
-            Log.e(TAG, "File created but could be make world readable : "
+            Log.w(TAG, "File created but could be make world readable : "
                     + file.getAbsolutePath());
         }
         return file;

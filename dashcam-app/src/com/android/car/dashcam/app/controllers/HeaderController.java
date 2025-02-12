@@ -16,12 +16,17 @@
 
 package com.android.car.dashcam.app.controllers;
 
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.annotation.ColorRes;
 import androidx.annotation.LayoutRes;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LifecycleOwner;
 
 import com.android.car.dashcam.app.R;
@@ -58,7 +63,7 @@ public class HeaderController extends Controller {
 
     @Override
     public void setVisibility(int visibility) {
-        mContainer.setVisibility(visibility);
+        mContent.setVisibility(visibility);
     }
 
     @Override
@@ -78,7 +83,11 @@ public class HeaderController extends Controller {
     }
 
     /** Sets Icon and Text for the nav button */
-    public void setStartHeaderNavIconAndText(Drawable icon, String text) {
+    @SuppressLint("ResourceType")
+    public void setStartHeaderNavIconAndText(@ColorRes int backgroundTint, Drawable icon,
+            @ColorRes int iconTint, String text, @ColorRes int textTint) {
+        Context context = mStartHeaderButton.getContext();
+
         if (icon == null && text == null) {
             mStartHeaderButton.setVisibility(View.INVISIBLE);
         } else {
@@ -86,11 +95,28 @@ public class HeaderController extends Controller {
         }
 
         if (text == null) {
-            mStartHeaderButton.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+            mStartHeaderButton.setIconPadding(0);
+        } else {
+            int padding = context.getResources().getDimensionPixelSize(
+                    R.dimen.header_nav_button_padding);
+            mStartHeaderButton.setIconPadding(padding);
         }
 
         mStartHeaderButton.setIcon(icon);
         mStartHeaderButton.setText(text);
+
+        if (backgroundTint > 0) {
+            mStartHeaderButton.setBackgroundTintList(
+                    ColorStateList.valueOf(ContextCompat.getColor(context, backgroundTint)));
+        }
+        if (iconTint > 0) {
+            mStartHeaderButton.setIconTint(
+                    ColorStateList.valueOf(ContextCompat.getColor(context, iconTint)));
+        }
+        if (textTint > 0) {
+            mStartHeaderButton.setTextColor(
+                    ContextCompat.getColor(context, textTint));
+        }
     }
 
     public void setEndHeaderNavButtonCallback(HeaderNavButtonCallback headerNavButtonCallback) {
@@ -98,7 +124,11 @@ public class HeaderController extends Controller {
     }
 
     /** Sets Icon and Text for the nav button */
-    public void setEndHeaderNavIconAndText(Drawable icon, String text) {
+    @SuppressLint("ResourceType")
+    public void setEndHeaderNavIconAndText(@ColorRes int backgroundTint, Drawable icon,
+            @ColorRes int iconTint, String text, @ColorRes int textTint) {
+        Context context = mEndHeaderButton.getContext();
+
         if (icon == null && text == null) {
             mEndHeaderButton.setVisibility(View.INVISIBLE);
         } else {
@@ -106,11 +136,25 @@ public class HeaderController extends Controller {
         }
 
         if (text == null) {
-            mEndHeaderButton.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+            mEndHeaderButton.setIconPadding(0);
+        } else {
+            int padding = context.getResources().getDimensionPixelSize(
+                    R.dimen.header_nav_button_padding);
+            mEndHeaderButton.setIconPadding(padding);
         }
 
         mEndHeaderButton.setIcon(icon);
         mEndHeaderButton.setText(text);
+
+        if (backgroundTint > 0) {
+            mEndHeaderButton.setBackgroundTintList(
+                    ColorStateList.valueOf(ContextCompat.getColor(context, backgroundTint)));
+        }
+        if (iconTint > 0) {
+            mEndHeaderButton.setIconTint(
+                    ColorStateList.valueOf(ContextCompat.getColor(context, iconTint)));
+        }
+        if (textTint > 0) mEndHeaderButton.setTextColor(ContextCompat.getColor(context, textTint));
     }
 
     /** Sets the content of the header */

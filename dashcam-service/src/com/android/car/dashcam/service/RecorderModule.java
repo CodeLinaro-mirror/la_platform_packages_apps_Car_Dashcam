@@ -196,11 +196,8 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     @Override
     public List<Recording> getRecordings() {
         checkPermission();
-
-        List<Recording> recordings = mRecordingOrchestrator.getAllRecordings();
-
         String clientId = getClientPackage();
-
+        List<Recording> recordings = mRecordingOrchestrator.getAllRecordings();
         List<Recording> filterRecordings = recordings.stream()
                 .filter(it -> isValidClientId(it.getClientId(), clientId))
                 .toList();
@@ -216,27 +213,31 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     private void grantUriPermissionsForRecording(Recording recording) {
         List<String> segmentFilePaths = recording.getRecordedSegments();
 
-        // Grant permissions for each segment file
-        for (String segmentFilePath : segmentFilePaths) {
-            grantUriPermissionForFile(segmentFilePath);
-        }
+        try {
+            // Grant permissions for each segment file
+            for (String segmentFilePath : segmentFilePaths) {
+                grantUriPermissionForFile(segmentFilePath);
+            }
 
-        // Grant permission for the m3u8 playlist file
-        grantUriPermissionForFile(recording.getM3u8File());
+            // Grant permission for the m3u8 playlist file
+            grantUriPermissionForFile(recording.getM3u8File());
 
-        // Grant permission for the thumbnail file
-        if (recording.getThumbnailUri() != null) {
-            grantUriPermissionForFile(recording.getThumbnailUri());
+            // Grant permission for the thumbnail file
+            if (recording.getThumbnailUri() != null) {
+                grantUriPermissionForFile(recording.getThumbnailUri());
+            }
+        } catch (IllegalArgumentException e) {
+            Log.v(TAG, "Failed to grant URI permissions: " + e.getMessage());
         }
     }
 
     @SuppressLint("SetWorldReadable")
-    private void grantUriPermissionForFile(String filePath) {
+    private void grantUriPermissionForFile(String filePath) throws IllegalArgumentException {
         int callingUid = Binder.getCallingUid();
         String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
-
         File file = new File(filePath);
 
+        // TODO: Remove once we have multi client fully implemented.
         boolean wasSetWorldReadable = file.setReadable(true, false);
 
         if (!wasSetWorldReadable) {
@@ -246,7 +247,6 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
         Uri contentUri = FileProvider.getUriForFile(mContext,
                 "com.android.car.dashcam.service.fileprovider",
                 file);
-
         mContext.grantUriPermission(callingPackage, contentUri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION);
     }

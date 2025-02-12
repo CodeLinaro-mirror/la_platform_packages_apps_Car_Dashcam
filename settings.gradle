@@ -1,1 +1,0 @@
-include ':dashcam-app', ':dashcam-manager', ':dashcam-service', ':m3u8lib'

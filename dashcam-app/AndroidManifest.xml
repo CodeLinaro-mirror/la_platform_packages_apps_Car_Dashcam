@@ -39,6 +39,16 @@
     <uses-permission android:name="android.car.permission.USE_DASHCAM_STREAM" />
     <uses-permission android:name="android.car.permission.USE_DASHCAM_TRIGGERS" />
 
+    <queries>
+        <intent>
+            <action android:name="android.settings.ACTION_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.ACTION_MEMORY_CARD_SETTINGS" />
+        </intent>
+        <package android:name="com.android.settings" />
+    </queries>
+
     <application
         android:name=".DashcamApplication"
         android:label="@string/dashcam_label"

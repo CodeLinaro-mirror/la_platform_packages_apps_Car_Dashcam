@@ -53,7 +53,7 @@ public class RecordButtonController extends Controller {
 
     @Override
     public void setVisibility(int visibility) {
-        mContainer.setVisibility(visibility);
+        mContent.setVisibility(visibility);
     }
 
     @Override
@@ -78,13 +78,26 @@ public class RecordButtonController extends Controller {
 
         mDashcamViewModel.observeRecordingState().observe(mLifecycleOwner, rs -> {
             if (rs == null) return;
+            updateRecordingState();
+
             recordingButton.setIcon(getCurrentDrawableResForRecordingState());
             recordingButton.setBackgroundColor(getBackgroundColorForRecordingState());
             setTintForRecordingState(recordingButton, getTextColorResForRecordingState());
             recordingButton.setText(getStringResForRecordingState());
             recordingButton.setTextColor(ContextCompat.getColor(mContent.getContext(),
                     getTextColorResForRecordingState()));
+
         });
+    }
+
+    private void updateRecordingState() {
+        List<RecordingState> states = mDashcamViewModel.getRecordingStates();
+        boolean currentlyRecording = mIsRecording;
+        mIsRecording = states.stream().anyMatch(
+                s -> s.getState() == RecordingState.STATE_RECORDING);
+        if (currentlyRecording && !mIsRecording) {
+            showToast(R.id.footer_view, R.string.toast_recording_complete);
+        }
     }
 
     private void startRecording() {
@@ -99,18 +112,11 @@ public class RecordButtonController extends Controller {
                         .boxed()
                         .collect(Collectors.toList()),
                 new RecordingLength(RecordingLength.INDEFINITE, -1L));
-
-        if (mSessionIds != null
-                && !mSessionIds.isEmpty()
-                && mSessionIds.stream().anyMatch((it) -> it >= 0)) {
-            mIsRecording = true;
-        }
     }
 
     private void stopRecording() {
         mSessionIds.forEach(mDashcamViewModel::stopRecording);
         mSessionIds.clear();
-        mIsRecording = false;
     }
 
     private int getBackgroundColorForRecordingState() {
@@ -123,7 +129,7 @@ public class RecordButtonController extends Controller {
                 s -> s.getState() == RecordingState.STATE_UNAVAILABLE)) {
             colorRes = R.color.recording_status_unavailable;
         } else if (states.stream().anyMatch(s -> s.getState() == RecordingState.STATE_RECORDING)) {
-            colorRes = R.color.recording_status_recording;
+            colorRes = R.color.dashcam_black;
         }
 
         return mContainer.getResources().getColor(colorRes, null);
@@ -156,6 +162,12 @@ public class RecordButtonController extends Controller {
     }
 
     private int getStringResForRecordingState() {
+        // If text size is 0sp, we show blank string, this is only real workaround without having
+        // to use a config boolean for showing text. Using a config boolean adds an extra step to
+        // RRO development when just setting text size to 0sp could work.
+        MaterialButton recordingButton = mContainer.findViewById(R.id.button_record);
+        if (recordingButton.getTextSize() < 1f) return R.string.button_state_recording_blank;
+
         List<RecordingState> states = mDashcamViewModel.getRecordingStates();
 
         int stringRes = R.string.button_state_recording_ready;
@@ -175,15 +187,15 @@ public class RecordButtonController extends Controller {
     private @ColorRes int getTextColorResForRecordingState() {
         List<RecordingState> states = mDashcamViewModel.getRecordingStates();
 
-        int colorRes = R.color.on_primary;
+        int colorRes = R.color.dashcam_red;
 
         if (states.stream().anyMatch(s -> s.getState() == RecordingState.STATE_ERROR)) {
-            colorRes = R.color.on_primary;
+            colorRes = R.color.text_secondary;
         } else if (states.stream().anyMatch(
                 s -> s.getState() == RecordingState.STATE_UNAVAILABLE)) {
             colorRes = R.color.on_primary;
         } else if (states.stream().anyMatch(s -> s.getState() == RecordingState.STATE_RECORDING)) {
-            colorRes = R.color.text_primary;
+            colorRes = R.color.dashcam_red;
         }
 
         return colorRes;

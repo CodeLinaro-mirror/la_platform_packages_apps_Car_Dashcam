@@ -39,7 +39,9 @@ public final class Recording implements Parcelable {
 
     private long mSessionId;
     private final long mGroupId;
-    // Start time when first trigger happened, not inclusive of pre roll
+    /** This is the timestamp of where the recording was started, there is a pre roll which will
+     * start before this, so use this value to know the trigger of a recording but don't use it to
+     * calculate when the first segment of a recording starts, use first segment timestamp */
     private final long mStartTimestampMs;
     private long mEndTimestampMs;
     private final List<String> mRecordedSegments;

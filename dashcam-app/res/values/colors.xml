@@ -17,6 +17,7 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- palette -->
     <color name="surface_container">#1C2024</color>
+    <color name="surface_container_translucent">#7B1C2024</color>
     <color name="primary_color">#91CEF5</color>
     <color name="on_primary">#00344B</color>
     <color name="secondary_primary">#0B57D0</color>
@@ -25,61 +26,63 @@
     <color name="on_secondary_container">#D2E5F4</color>
     <color name="on_surface_variant">#C1C7CE</color>
     <color name="lowlight_color">#313539</color>
-    <color name="icon_color">#DFE3E7</color>
+    <color name="inverse_surface">#DFE3E7</color>
+    <color name="surface_container_high">#262B2E</color>
+    <color name="surface_container_high_translucent">#80262B2E</color>
 
-    <color name="black">#000000</color>
-    <color name="white">#EEF1F6</color>
-    <color name="light_grey">#A5ACB2</color>
-    <color name="grey">#41484D</color>
-    <color name="red">#FF4242</color>
+    <color name="dashcam_black">#0A0F12</color>
+    <color name="dashcam_white">#EEF1F6</color>
+    <color name="dashcam_light_grey">#A5ACB2</color>
+    <color name="dashcam_grey">#41484D</color>
+    <color name="dashcam_red">#FF4242</color>
 
-    <color name="divider_color">@color/grey</color>
+    <color name="divider_color">@color/dashcam_grey</color>
     <color name="ripple_color">@color/secondary_container</color>
 
-    <color name="text_primary">@color/white</color>
-    <color name="text_secondary">@color/light_grey</color>
+    <color name="text_primary">@color/dashcam_white</color>
+    <color name="text_secondary">@color/dashcam_light_grey</color>
 
     <!-- components -->
     <color name="button_normal_color">@color/secondary_container</color>
     <color name="button_selected_color">@color/primary_color</color>
     <color name="button_disabled_color">@color/surface_container</color>
-    <color name="selected_red">@color/red</color>
+    <color name="selected_red">@color/dashcam_red</color>
 
     <!-- items -->
     <color name="nav_bar_background">@color/surface_container</color>
     <color name="nav_item_background_active">@color/secondary_container</color>
     <color name="nav_item_background_inactive">@color/surface_container</color>
     <color name="nav_item_icon_active">@color/on_secondary_container</color>
-    <color name="nav_item_icon_inactive">@color/icon_color</color>
+    <color name="nav_item_icon_inactive">@color/inverse_surface</color>
     <color name="nav_text_active">@color/on_secondary_container</color>
-    <color name="nav_text_inactive">@color/icon_color</color>
+    <color name="nav_text_inactive">@color/inverse_surface</color>
 
-    <color name="recording_status_error">@color/surface_container</color>
-    <color name="recording_status_ready">@color/primary_color</color>
+    <color name="recording_status_error">@color/secondary_container</color>
+    <color name="recording_status_ready">@color/dashcam_white</color>
     <color name="recording_status_recording">@color/selected_red</color>
-    <color name="recording_status_unavailable">@color/light_grey</color>
+    <color name="recording_status_unavailable">@color/dashcam_light_grey</color>
 
     <color name="checkbox_checked_color">@color/secondary_primary</color>
     <color name="checkbox_unchecked_color">@color/surface_container</color>
     <color name="checkbox_outline_color">@color/text_primary</color>
 
     <color name="camera_picked">@color/button_selected_color</color>
-    <color name="camera_not_picked">@color/white</color>
-    <color name="camera_picked_unavailable">@color/recording_status_unavailable</color>
+    <color name="camera_not_picked">@color/dashcam_white</color>
+    <color name="camera_picked_unavailable">@color/dashcam_grey</color>
     <color name="camera_picked_error">@color/recording_status_error</color>
     <color name="camera_picker_background">@color/surface_container</color>
 
-    <color name="seekbar_background">@color/secondary_container</color>
+    <color name="seekbar_background">@color/surface_container</color>
     <color name="seekbar_highlight">@color/primary_color</color>
     <color name="seekbar_thumb">@color/primary_color</color>
-    <color name="seekbar_separator">@color/surface_container</color>
+    <color name="seekbar_separator">@android:color/transparent</color>
 
     <color name="switch_thumb_on">@color/on_secondary_container</color>
     <color name="switch_thumb_off">@color/on_primary</color>
     <color name="switch_track_on">@color/primary_color</color>
-    <color name="switch_track_off">@color/light_grey</color>
+    <color name="switch_track_off">@color/dashcam_light_grey</color>
 
-    <color name="default_tick_color">@color/primary_color</color>
-    <color name="default_tick_secondary_color">@color/secondary_container</color>
+    <color name="default_tick_color">@color/seekbar_highlight</color>
+    <color name="default_tick_secondary_color">@color/seekbar_background</color>
 </resources>
 
