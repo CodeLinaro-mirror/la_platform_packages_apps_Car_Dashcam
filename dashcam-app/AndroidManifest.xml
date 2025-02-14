@@ -52,7 +52,7 @@
     <application
         android:name=".DashcamApplication"
         android:label="@string/dashcam_label"
-        android:icon="@drawable/ic_camera">
+        android:icon="@drawable/ic_icon">
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -104,7 +104,7 @@
 
     <application
         android:label="@string/dashcam_label"
-        android:icon="@drawable/ic_camera"
+        android:icon="@drawable/ic_icon"
         android:hardwareAccelerated="true"
         android:directBootAware="true"
         android:requestLegacyExternalStorage="true">
