@@ -152,7 +152,7 @@ public final class CarDashcamService extends Service {
 
         Notification notification = new NotificationCompat
                 .Builder(getBaseContext(), NOTIFICATION_CHANNEL_ID_LOW)
-                .setSmallIcon(R.drawable.ic_camera)
+                .setSmallIcon(R.drawable.ic_icon)
                 .setContentTitle(
                         getResources().getString(R.string.notification_start_service_title))
                 .setContentText(getResources().getString(R.string.notification_start_service_text))
@@ -352,7 +352,7 @@ public final class CarDashcamService extends Service {
 
         Notification notification = new NotificationCompat
                 .Builder(getBaseContext(), channelId)
-                .setSmallIcon(R.drawable.ic_camera)
+                .setSmallIcon(R.drawable.ic_icon)
                 .setContentTitle(newTitle)
                 .setContentText(newText)
                 .setTicker(newTitle)
