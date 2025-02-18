@@ -121,13 +121,14 @@ public class DashcamActivity extends Hilt_DashcamActivity {
                     STORAGE_PERMISSIONS_CODE);
         }
 
+        mMessageView = findViewById(R.id.message_view);
+
         mDashcamViewModel = new ViewModelProvider(this).get(DashcamViewModel.class);
         mDashcamViewModel.initDashcamManager(this::handleConnectionState);
-
-        mMessageView = findViewById(R.id.message_view);
     }
 
     private void setup() {
+
         mRecordButtonController = new RecordButtonController(findViewById(R.id.record_button_view),
                 mDashcamViewModel, this);
         mNavController = new NavController(findViewById(R.id.nav_bar_view), mDashcamViewModel,
@@ -231,11 +232,15 @@ public class DashcamActivity extends Hilt_DashcamActivity {
         mPreviewController.setVisibility(View.GONE);
         mSettingsController.setVisibility(View.GONE);
         mRecordingsController.setVisibility(View.GONE);
-        mMessageView.setVisibility(View.VISIBLE);
+        if (mMessageView != null) {
+            mMessageView.setVisibility(View.VISIBLE);
+        }
     }
 
     private void onLiveClicked() {
-        mMessageView.setVisibility(View.GONE);
+        if (mMessageView != null) {
+            mMessageView.setVisibility(View.GONE);
+        }
         mSettingsController.setVisibility(View.GONE);
         mRecordingsController.setVisibility(View.GONE);
         mHeaderController.setVisibility(View.VISIBLE);
@@ -244,8 +249,10 @@ public class DashcamActivity extends Hilt_DashcamActivity {
     }
 
     private void onRecordingsClicked() {
+        if (mMessageView != null) {
+            mMessageView.setVisibility(View.GONE);
+        }
         mRecordButtonController.setVisibility(View.GONE);
-        mMessageView.setVisibility(View.GONE);
         mDashcamViewModel.fetchRecordings();
         mPreviewController.setVisibility(View.GONE);
         mSettingsController.setVisibility(View.GONE);
@@ -254,8 +261,10 @@ public class DashcamActivity extends Hilt_DashcamActivity {
     }
 
     private void onSettingsClicked() {
+        if (mMessageView != null) {
+            mMessageView.setVisibility(View.GONE);
+        }
         mRecordButtonController.setVisibility(View.GONE);
-        mMessageView.setVisibility(View.GONE);
         mPreviewController.setVisibility(View.GONE);
         mRecordingsController.setVisibility(View.GONE);
         mHeaderController.setVisibility(View.VISIBLE);
