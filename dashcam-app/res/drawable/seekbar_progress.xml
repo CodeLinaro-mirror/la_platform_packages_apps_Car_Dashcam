@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@android:id/background"
+        android:height="@dimen/seekbar_track_height"
+        android:gravity="center_vertical">
+        <shape>
+            <corners android:radius="@dimen/seekbar_radius" />
+            <size android:height="@dimen/seekbar_track_height" />
+            <solid android:color="@color/seekbar_background" />
+        </shape>
+    </item>
+
+    <item
+        android:id="@android:id/progress"
+        android:height="@dimen/seekbar_track_progress_height"
+        android:gravity="center_vertical">
+        <clip>
+            <shape>
+                <corners android:radius="@dimen/radius_rounded" />
+                <size android:height="@dimen/seekbar_track_progress_height" />
+                <solid android:color="@color/seekbar_highlight" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>

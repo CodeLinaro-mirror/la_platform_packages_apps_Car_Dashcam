@@ -1,0 +1,349 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Dashcam" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/surface_container</item>
+        <item name="colorContainer">@color/surface_container</item>
+        <item name="colorOnContainer">@color/primary_color</item>
+        <item name="colorSurface">@color/surface_container</item>
+        <item name="colorOnSurface">@color/dashcam_white</item>
+        <item name="colorOutline">@color/on_secondary_container</item>
+
+        <item name="colorPrimary">@color/primary_color</item>
+        <item name="colorOnPrimary">@color/surface_container</item>
+
+        <item name="colorSecondary">@color/secondary_container</item>
+        <item name="colorOnSecondary">@color/dashcam_white</item>
+
+        <item name="colorError">@color/dashcam_red</item>
+        <item name="colorOnError">@color/surface_container</item>
+
+        <item name="colorControlHighlight">@color/ripple_color</item>
+        <item name="colorControlNormal">@color/lowlight_color</item>
+        <item name="colorControlActivated">@color/primary_color</item>
+
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+
+        <item name="cardBackgroundColor">@color/surface_container</item>
+        <item name="cardCornerRadius">@dimen/activity_corner_radius</item>
+
+        <item name="alertDialogTheme">@style/AlertDialogTheme</item>
+        <item name="buttonStyle">@style/ButtonStyleDark</item>
+        <item name="switchStyle">@style/SettingsSwitchStyle</item>
+        <item name="checkboxStyle">@style/CheckboxStyle</item>
+        <item name="snackbarStyle">@style/SnackBarStyle</item>
+    </style>
+
+    <style name="AlertDialogTheme" parent="Theme.Material3.Dark.Dialog.Alert">
+        <item name="materialThemeOverlay">@style/AlertDialogOverlay</item>
+        <item name="fontFamily">@font/google_sans_flex</item>
+        <item name="buttonBarButtonStyle">@style/ButtonStyleDark</item>
+    </style>
+
+    <style name="AlertDialogOverlay">
+        <item name="colorSurface">@color/surface_container</item>
+        <item name="colorOnSurface">@color/primary_color</item>
+
+        <item name="colorSecondary">@color/secondary_container</item>
+        <item name="colorOnSecondary">@color/on_secondary_container</item>
+
+        <item name="colorPrimary">@color/primary_color</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+
+        <item name="android:textColor">@color/on_primary</item>
+    </style>
+
+    <style name="ButtonStyleLight" parent="Widget.MaterialComponents.Button">
+        <item name="materialThemeOverlay">@style/ButtonStyleLightOverlay</item>
+        <item name="shapeAppearance">@style/ButtonShape</item>
+
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="android:textAppearance">@style/ButtonTextStyleLight</item>
+    </style>
+
+    <style name="ButtonStyleLightOverlay">
+        <item name="backgroundTint">@color/primary_color</item>
+        <item name="colorPrimary">@color/primary_color</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+    </style>
+
+    <style name="ButtonTextStyleLight" parent="TextAppearance.AppCompat">
+        <item name="fontFamily">@font/google_sans_flex</item>
+        <item name="android:textSize">@dimen/text_button</item>
+        <item name="android:textColor">@color/on_primary</item>
+    </style>
+
+    <style name="ButtonStyleDark" parent="Widget.MaterialComponents.Button">
+        <item name="materialThemeOverlay">@style/ButtonStyleDarkOverlay</item>
+        <item name="shapeAppearance">@style/ButtonShape</item>
+
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="android:textAppearance">@style/ButtonTextStyleDark</item>
+    </style>
+
+    <style name="ButtonStyleDarkOverlay">
+        <item name="colorPrimary">@color/secondary_container</item>
+        <item name="colorOnPrimary">@color/on_secondary_container</item>
+    </style>
+
+    <style name="ButtonTextStyleDark" parent="TextAppearance.AppCompat">
+        <item name="fontFamily">@font/google_sans_flex</item>
+        <item name="android:textSize">@dimen/text_button</item>
+        <item name="android:textColor">@color/text_primary</item>
+    </style>
+
+    <style name="ButtonStyleDarkTranslucent" parent="Widget.MaterialComponents.Button">
+        <item name="materialThemeOverlay">@style/ButtonStyleDarkOverlayTranslucent</item>
+        <item name="shapeAppearance">@style/ButtonShape</item>
+
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="android:textAppearance">@style/ButtonTextStyleDark</item>
+    </style>
+
+    <style name="ButtonStyleDarkOverlayTranslucent">
+        <item name="colorPrimary">@color/surface_container_high</item>
+        <item name="colorOnPrimary">@color/text_primary</item>
+    </style>
+
+    <style name="ButtonStyleRedTranslucent" parent="Widget.MaterialComponents.Button">
+        <item name="materialThemeOverlay">@style/ButtonStyleRedOverlayTranslucent</item>
+        <item name="shapeAppearance">@style/ButtonShape</item>
+
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="android:textAppearance">@style/ButtonTextStyleDark</item>
+    </style>
+
+    <style name="ButtonStyleRedOverlayTranslucent">
+        <item name="colorPrimary">@color/surface_container_high</item>
+        <item name="colorOnPrimary">@color/dashcam_red</item>
+    </style>
+
+    <style name="ButtonTextStyleRed" parent="TextAppearance.AppCompat">
+        <item name="fontFamily">@font/google_sans_flex</item>
+        <item name="android:textSize">@dimen/text_button</item>
+        <item name="android:textColor">@color/dashcam_red</item>
+    </style>
+
+    <style name="ButtonStyleTextButton" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="materialThemeOverlay">@style/ButtonStyleTextOverlay</item>
+        <item name="shapeAppearance">@style/ButtonShape</item>
+
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="android:textAppearance">@style/ButtonTextStyleTextButton</item>
+    </style>
+
+    <style name="ButtonStyleTextOverlay">
+        <item name="colorPrimary">@color/primary_color</item>
+        <item name="colorOnPrimary">@color/primary_color</item>
+        <item name="colorOnSurface">@color/primary_color</item>
+    </style>
+
+    <style name="ButtonTextStyleTextButton" parent="TextAppearance.AppCompat">
+        <item name="fontFamily">@font/google_sans_flex</item>
+        <item name="android:textSize">@dimen/text_button</item>
+        <item name="android:textColor">@color/primary_color</item>
+    </style>
+
+    <style name="ButtonShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/button_corner_radius</item>
+    </style>
+
+    <style name="CheckboxStyle">
+        <item name="android:background">@drawable/checkbox_selector</item>
+    </style>
+
+    <style name="PlayerSeekBarTickStyle">
+        <item name="tickShape">circle</item>
+        <item name="tickRadius">3dp</item>
+        <item name="tickSecondaryRadius">2dp</item>
+        <item name="tickSize">4dp</item>
+        <item name="tickSecondarySize">2dp</item>
+        <item name="sliderTickColor">@color/seekbar_highlight</item>
+        <item name="sliderTickSecondaryColor">@color/seekbar_background</item>
+    </style>
+
+    <style name="CircularShape">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="RoundedSquare">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/radius_oval</item>
+    </style>
+
+    <style name="SnackBarStyle" parent="Widget.MaterialComponents.Snackbar">
+        <item name="android:backgroundTint">@color/surface_container</item>
+        <item name="android:textColor">@color/inverse_surface</item>
+        <item name="android:textSize">@dimen/text_header_small</item>
+        <item name="android:textAlignment">center</item>
+        <item name="android:gravity">center</item>
+        <item name="elevation">8dp</item>
+        <item name="cornerRadius">@dimen/radius_rounded</item>
+    </style>
+
+    <style name="SettingsSwitchStyle" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="trackTint">@color/switch_track_color_selector</item>
+        <item name="trackDecorationTint">@color/switch_track_color_selector</item>
+        <item name="thumbTint">@color/switch_thumb_color_selector</item>
+        <item name="thumbIconTint">@color/switch_thumb_color_selector</item>
+    </style>
+
+    <style name="HeaderTextStyle" parent="TextAppearance.AppCompat.Headline">
+        <item name="android:textSize">@dimen/text_header_small</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="MessageStyleHeader" parent="TextAppearance.AppCompat.Headline">
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/google_sans_flex</item>
+        <item name="android:textSize">@dimen/text_message_header</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="MessageStyle" parent="TextAppearance.AppCompat.Medium">
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/google_sans_flex</item>
+        <item name="android:textSize">@dimen/text_message</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="NavItemTextStyle" parent="TextAppearance.AppCompat">
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/google_sans_flex</item>
+        <item name="android:textSize">@dimen/text_nav</item>
+        <item name="android:textColor">@color/nav_text_active</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="DialogTextHeader" parent="TextAppearance.AppCompat.Headline">
+        <item name="android:textSize">@dimen/text_dialog_header</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="DialogTextBody" parent="TextAppearance.AppCompat.Medium">
+        <item name="android:textSize">@dimen/text_dialog_body</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="HeaderNavStyle" parent="TextAppearance.AppCompat.Headline">
+        <item name="android:textSize">@dimen/text_header_large</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="PreviewTitleStyle" parent="TextAppearance.AppCompat.Headline">
+        <item name="android:textSize">@dimen/text_header_large</item>
+        <item name="android:textColor">@color/on_secondary_container</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="PreviewTimeStyle" parent="TextAppearance.AppCompat.Medium">
+        <item name="android:textSize">@dimen/text_subheader</item>
+        <item name="android:textColor">@color/dashcam_red</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="SmallVideoLabelText" parent="TextAppearance.AppCompat.Medium">
+        <item name="android:textSize">@dimen/text_subheader</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="RecordingItemTitleStyle" parent="TextAppearance.AppCompat.Medium">
+        <item name="android:textSize">@dimen/text_header_large</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="RecordingItemDetailsStyle" parent="TextAppearance.AppCompat.Small">'
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="RecordingPlaybackTitleStyle" parent="TextAppearance.AppCompat.Headline">
+        <item name="android:textSize">@dimen/text_header_large</item>
+        <item name="android:textColor">@color/on_secondary_container</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="RecordButtonTextStyle" parent="TextAppearance.AppCompat">
+        <item name="android:textSize">@dimen/text_rec_button</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/google_sans_flex</item>
+        <item name="android:textColor">@color/on_primary</item>
+    </style>
+
+    <style name="FooterCameraNameStyle" parent="TextAppearance.AppCompat.Headline">
+        <item name="android:textSize">@dimen/text_header_large</item>
+        <item name="android:textColor">@color/on_secondary_container</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="FooterTextStyle" parent="TextAppearance.AppCompat.Medium">
+        <item name="android:textSize">@dimen/text_footer</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="FooterTimeStyle" parent="TextAppearance.AppCompat.Medium">
+        <item name="android:textSize">@dimen/text_footer</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="FooterTimeStyleDark" parent="TextAppearance.AppCompat.Medium.Inverse">
+        <item name="android:textSize">@dimen/text_footer</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="SettingsSubHeaderTextStyle" parent="TextAppearance.AppCompat.Subhead">
+        <item name="android:textSize">@dimen/text_subheader</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="SettingsSwitchTextStyle" parent="TextAppearance.AppCompat.Medium">
+        <item name="android:textSize">@dimen/text_switch_header</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="SettingsSwitchTextDescStyle" parent="TextAppearance.AppCompat.Small">
+        <item name="android:textSize">@dimen/text_switch_body</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+
+    <style name="SettingsStorageHeaderStyle" parent="TextAppearance.AppCompat.Subhead">
+        <item name="android:textSize">@dimen/text_storage_header</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="SettingsStorageTextStyle" parent="TextAppearance.AppCompat.Medium">
+        <item name="android:textSize">@dimen/text_storage_body</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+
+    <style name="SettingsStorageDisableStyle" parent="TextAppearance.AppCompat.Medium">
+        <item name="android:textSize">@dimen/text_storage_body</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+    </style>
+</resources>

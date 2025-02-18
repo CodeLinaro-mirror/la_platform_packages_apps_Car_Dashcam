@@ -1,0 +1,102 @@
+/*
+ * Copyright 2024 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.car.dashcam.app.adapters;
+
+import android.annotation.SuppressLint;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.android.car.dashcam.app.R;
+import com.android.car.dashcam.app.storage.Storage;
+
+import com.google.android.material.button.MaterialButton;
+
+import java.util.List;
+
+public class StorageListAdapter extends RecyclerView.Adapter<StorageListAdapter.StorageViewHolder> {
+
+    public interface OnEjectClickListener {
+        /** Callback when eject clicked */
+        void onEjectClicked(Storage storage);
+    }
+
+    private List<Storage> mStorageList;
+    private final OnEjectClickListener mEjectListener;
+
+    public StorageListAdapter(List<Storage> storageList, OnEjectClickListener ejectListener) {
+        mStorageList = storageList;
+        this.mEjectListener = ejectListener;
+    }
+
+    @NonNull
+    @Override
+    public StorageViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View itemView = LayoutInflater.from(parent.getContext()).inflate(
+                R.layout.item_storage, parent, false);
+        return new StorageViewHolder(itemView);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull StorageViewHolder holder, int position) {
+        Storage storage = mStorageList.get(position);
+        holder.mStorageName.setText(storage.getName());
+        holder.mStorageSpace.setText(
+                holder.itemView.getContext().getString(R.string.settings_storage_space,
+                        storage.getUsedSpace(), storage.getTotalSpace()));
+        holder.mLastUsed.setText(
+                holder.itemView.getContext().getString(R.string.settings_storage_last_used,
+                        storage.getLastUsed()));
+
+        holder.mEjectButton.setOnClickListener(v -> {
+            if (mEjectListener != null) {
+                mEjectListener.onEjectClicked(storage);
+            }
+        });
+    }
+
+    @Override
+    public int getItemCount() {
+        return mStorageList.size();
+    }
+
+    /** Sets storage devices */
+    @SuppressLint("NotifyDataSetChanged")
+    public void setStorageDevices(List<Storage> storageDevices) {
+        mStorageList = storageDevices;
+        notifyDataSetChanged();
+    }
+
+    public static class StorageViewHolder extends RecyclerView.ViewHolder {
+        public TextView mStorageName;
+        public TextView mStorageSpace;
+        public TextView mLastUsed;
+        public MaterialButton mEjectButton;
+
+        public StorageViewHolder(View itemView) {
+            super(itemView);
+            mStorageName = itemView.findViewById(R.id.storage_name);
+            mStorageSpace = itemView.findViewById(R.id.storage_space);
+            mLastUsed = itemView.findViewById(R.id.last_used);
+            mEjectButton = itemView.findViewById(R.id.storage_eject_button);
+        }
+    }
+}

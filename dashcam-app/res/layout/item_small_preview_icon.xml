@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/item_small_preview_layout"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/small_camera_preview_margin_bottom"
+    android:layout_marginTop="@dimen/small_camera_preview_margin_top"
+    android:background="@color/secondary_container"
+    app:cardCornerRadius="@dimen/small_camera_preview_corner_radius">
+
+    <LinearLayout
+        android:id="@+id/small_preview_container"
+        android:layout_width="@dimen/small_camera_preview_icon_item_width"
+        android:layout_height="@dimen/small_camera_preview_icon_item_height"
+        android:layout_gravity="start|center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/small_preview_icon"
+            android:layout_width="@dimen/small_preview_icon_size"
+            android:layout_height="@dimen/small_preview_icon_size"
+            android:layout_margin="@dimen/small_camera_preview_label_margin"
+            android:layout_weight="1"
+            android:src="@drawable/ic_camera"/>
+
+        <TextView
+            android:id="@+id/small_preview_label"
+            style="@style/SmallVideoLabelText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="@dimen/small_camera_preview_label_margin"
+            android:layout_weight="1" />
+    </LinearLayout>
+</androidx.cardview.widget.CardView>

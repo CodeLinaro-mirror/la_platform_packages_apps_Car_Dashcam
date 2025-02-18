@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:background="@drawable/activity_background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+
+    <FrameLayout
+        android:id="@+id/content_container"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginStart="@dimen/content_margin_start"
+        android:layout_marginEnd="@dimen/content_margin_start"
+        android:layout_marginBottom="@dimen/content_margin_bottom"
+        android:layout_marginTop="@dimen/content_margin_top"
+        app:layout_constraintBottom_toTopOf="@id/footer_view_space"
+        app:layout_constraintEnd_toStartOf="@id/camera_previews_view"
+        app:layout_constraintStart_toEndOf="@id/nav_bar_view"
+        app:layout_constraintTop_toBottomOf="@id/header_view_space"
+        app:layout_constraintHeight_default="spread"
+        app:layout_constraintWidth_default="spread">
+
+        <include
+            android:id="@+id/message_view"
+            layout="@layout/content_message"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <FrameLayout
+            android:id="@+id/preview_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <FrameLayout
+            android:id="@+id/recordings_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <FrameLayout
+            android:id="@+id/settings_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/header_view"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/header_height"
+        android:elevation="1dp"
+        android:layout_marginTop="@dimen/content_margin_top"
+        android:layout_marginStart="@dimen/content_margin_start_large"
+        android:layout_marginEnd="@dimen/content_margin_end_large"
+        app:layout_constraintStart_toEndOf="@id/nav_bar_view"
+        app:layout_constraintEnd_toStartOf="@id/camera_previews_view"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <Space
+        android:id="@+id/header_view_space"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/header_height"
+        android:layout_marginTop="@dimen/content_margin_top"
+        android:layout_marginStart="@dimen/content_margin_start_large"
+        android:layout_marginEnd="@dimen/content_margin_end_large"
+        android:visibility="gone"
+        app:layout_constraintEnd_toStartOf="@id/camera_previews_view"
+        app:layout_constraintHorizontal_chainStyle="spread_inside"
+        app:layout_constraintStart_toEndOf="@id/nav_bar_view"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <FrameLayout
+        android:id="@+id/nav_bar_view"
+        android:layout_width="@dimen/nav_bar_width"
+        android:layout_height="match_parent"
+        android:elevation="3dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_chainStyle="spread_inside"
+        android:visibility="gone"/>
+
+    <FrameLayout
+        android:id="@+id/camera_previews_view"
+        android:layout_width="@dimen/side_content_width"
+        android:layout_height="0dp"
+        android:elevation="3dp"
+        android:layout_marginStart="@dimen/content_margin_interstitial"
+        android:layout_marginEnd="@dimen/content_margin_end_large"
+        android:layout_marginTop="@dimen/content_margin_top"
+        android:layout_marginBottom="@dimen/content_margin_bottom"
+        app:layout_constraintBottom_toTopOf="@id/camera_picker_view"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        android:visibility="gone"/>
+
+    <FrameLayout
+        android:id="@+id/camera_picker_view"
+        android:layout_width="@dimen/side_content_width"
+        android:layout_height="0dp"
+        android:elevation="3dp"
+        android:layout_marginStart="@dimen/content_margin_interstitial"
+        android:layout_marginEnd="@dimen/content_margin_end_large"
+        android:layout_marginBottom="@dimen/content_margin_bottom"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:visibility="gone"/>
+
+    <FrameLayout
+        android:id="@+id/record_button_view"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/button_record_container_height"
+        android:elevation="3dp"
+        android:layout_margin="@dimen/content_margin_end_large"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <FrameLayout
+        android:id="@+id/footer_view"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/footer_height"
+        android:layout_marginBottom="@dimen/content_margin_bottom_large"
+        android:layout_marginStart="@dimen/content_margin_start_large"
+        android:layout_marginEnd="@dimen/content_margin_end_large"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/camera_previews_view"
+        app:layout_constraintStart_toEndOf="@id/nav_bar_view" />
+
+    <Space
+        android:id="@+id/footer_view_space"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/footer_height"
+        android:layout_marginBottom="@dimen/content_margin_bottom_large"
+        android:layout_marginStart="@dimen/content_margin_start_large"
+        android:layout_marginEnd="@dimen/content_margin_end_large"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/camera_previews_view"
+        app:layout_constraintStart_toEndOf="@id/nav_bar_view"
+        android:visibility="gone"/>
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,53 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Copyright (C) 2025 The Android Open Source Project
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+  http://www.apache.org/licenses/LICENSE-2.0
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.-->
+<!--
+THIS FILE WAS AUTO GENERATED, DO NOT EDIT MANUALLY.
+REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
+-->
+<resources>
+  <overlayable name="DashcamApp">
+    <policy type="system|product|signature">
+      <item type="bool" name="allow_internal_storage"/>
+      <item type="bool" name="boot_startup_enabled"/>
+      <item type="bool" name="camera2_enabled"/>
+      <item type="bool" name="evs_enabled"/>
+      <item type="bool" name="native_recorder"/>
+      <item type="bool" name="native_renderer"/>
+      <item type="bool" name="notifications_on"/>
+      <item type="bool" name="sensor_manager_enabled"/>
+      <item type="bool" name="vhal_enabled"/>
+      <item type="integer" name="max_age_days"/>
+      <item type="integer" name="max_storage_mb"/>
+      <item type="integer" name="segment_length_seconds"/>
+      <item type="string" name="app_name"/>
+      <item type="string" name="config_file"/>
+      <item type="string" name="dashcam_label"/>
+      <item type="string" name="default_app_component"/>
+      <item type="string" name="notification_default_title"/>
+      <item type="string" name="notification_error_text"/>
+      <item type="string" name="notification_error_title"/>
+      <item type="string" name="notification_ready_text"/>
+      <item type="string" name="notification_recording_complete_text"/>
+      <item type="string" name="notification_recording_complete_title"/>
+      <item type="string" name="notification_recording_started_text"/>
+      <item type="string" name="notification_recording_started_title"/>
+      <item type="string" name="notification_start_service_text"/>
+      <item type="string" name="notification_start_service_title"/>
+      <item type="string" name="recording_module"/>
+      <item type="string" name="save_location"/>
+      <item type="string" name="streaming_module"/>
+      <item type="string" name="trigger_module"/>
+      <item type="xml" name="automotive_app_desc"/>
+      <item type="xml" name="file_paths"/>
+    </policy>
+  </overlayable>
+</resources>

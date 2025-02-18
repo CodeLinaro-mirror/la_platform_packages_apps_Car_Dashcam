@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="show_preview_thumbnails">true</bool>
+    <bool name="show_recording_thumbnails">true</bool>
+    <bool name="show_record_button_text">false</bool>
+</resources>

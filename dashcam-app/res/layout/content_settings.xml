@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <Space
+        android:id="@+id/header_space"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/header_height" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fadeScrollbars="false"
+        android:scrollbarSize="@dimen/scrollbar_width"
+        android:scrollbarStyle="outsideInset"
+        android:scrollbarThumbVertical="@drawable/scrollbar_thumb"
+        android:scrollbarTrackVertical="@drawable/scrollbar_track"
+        android:scrollbars="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="start">
+
+            <LinearLayout
+                android:id="@+id/automatic_detection_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/settings_text_margin_bottom"
+                android:background="@drawable/rounded_secondary_background"
+                android:foreground="?attr/selectableItemBackground"
+                android:orientation="horizontal"
+                android:paddingBottom="@dimen/settings_text_padding_bottom"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="0dp"
+                android:paddingTop="@dimen/settings_text_padding_top">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical|start"
+                    android:layout_marginStart="@dimen/switch_item_margin_start"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/automatic_detection_label"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        style="@style/SettingsSwitchTextStyle"
+                        android:text="@string/settings_switch_automatic_detection_label" />
+
+                    <TextView
+                        android:id="@+id/automatic_detection_summary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_switch_automatic_detection_desc"
+                        style="@style/SettingsSwitchTextDescStyle" />
+                </LinearLayout>
+
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/automatic_detection_switch"
+                    style="@style/SettingsSwitchStyle"
+                    android:layout_width="@dimen/switch_width"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginEnd="@dimen/switch_item_margin_end"
+                    android:thumb="@drawable/switch_thumb_selector"
+                    app:track="@drawable/switch_track_selector" />
+            </LinearLayout>
+
+
+            <TextView
+                style="@style/SettingsSubHeaderTextStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/settings_text_margin_bottom"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="@dimen/settings_padding_start"
+                android:text="@string/settings_active_cameras_label" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/camera_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/settings_text_margin_bottom"
+                android:nestedScrollingEnabled="false"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="@dimen/settings_padding_start"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+            <TextView
+                android:id="@+id/settings_manage_footage_textview"
+                style="@style/SettingsSubHeaderTextStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="@dimen/settings_padding_start"
+                android:text="@string/settings_manage_footage_label" />
+
+            <TextView
+                android:id="@+id/settings_manage_footage_desc_textview"
+                style="@style/SettingsSwitchTextDescStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/settings_text_margin_bottom"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="@dimen/settings_padding_start"
+                android:text="@string/settings_manage_footage_desc" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/storage_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false"
+                android:paddingEnd="@dimen/settings_padding_end"
+                android:paddingStart="@dimen/settings_padding_start"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

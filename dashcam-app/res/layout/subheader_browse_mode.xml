@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/recording_browse_button_container"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/recording_header_button_height"
+    android:layout_marginBottom="@dimen/content_margin_interstitial"
+    android:layout_marginEnd="@dimen/content_margin_end"
+    android:layout_marginStart="@dimen/content_margin_start"
+    android:layout_marginTop="@dimen/content_margin_top"
+    android:orientation="horizontal">
+
+<com.google.android.material.button.MaterialButton
+    android:id="@+id/button_select"
+    style="@style/ButtonStyleLight"
+    android:layout_width="wrap_content"
+    android:layout_height="@dimen/recording_header_button_height"
+    android:layout_gravity="center_vertical"
+    android:layout_weight=".25"
+    android:gravity="center"
+    android:text="@string/button_recording_select_button_label" />
+
+<Space
+    android:layout_width="@dimen/recording_header_button_spacer"
+    android:layout_height="wrap_content" />
+
+<com.google.android.material.button.MaterialButton
+    android:id="@+id/button_select_all"
+    style="@style/ButtonStyleDark"
+    android:layout_width="wrap_content"
+    android:layout_height="@dimen/recording_header_button_height"
+    android:layout_gravity="center_vertical"
+    android:layout_weight=".25"
+    android:gravity="center"
+    android:text="@string/button_recording_select_all_button_label"
+    android:visibility="invisible" />
+
+<Space
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1" />
+
+<com.google.android.material.button.MaterialButton
+    android:id="@+id/button_export"
+    style="@style/ButtonStyleDark"
+    android:layout_width="wrap_content"
+    android:layout_height="@dimen/recording_header_button_height"
+    android:layout_gravity="center_vertical"
+    android:layout_weight=".25"
+    android:gravity="center"
+    android:text="@string/button_recording_export_label"
+    android:visibility="invisible" />
+
+<Space
+    android:layout_width="@dimen/recording_header_button_spacer"
+    android:layout_height="wrap_content" />
+
+<com.google.android.material.button.MaterialButton
+    android:id="@+id/button_delete"
+    style="@style/ButtonStyleDark"
+    android:layout_width="wrap_content"
+    android:layout_height="@dimen/recording_header_button_height"
+    android:layout_gravity="center_vertical"
+    android:layout_weight=".25"
+    android:gravity="center"
+    android:text="@string/button_recording_delete_button_label"
+    android:visibility="invisible" />
+</LinearLayout>

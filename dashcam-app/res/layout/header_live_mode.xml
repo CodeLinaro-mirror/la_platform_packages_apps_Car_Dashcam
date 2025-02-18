@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="center"
+    app:cardBackgroundColor="@android:color/transparent"
+    app:cardCornerRadius="@dimen/radius_square"
+    app:cardElevation="0dp">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/live_mode_header_time"
+        style="@style/ButtonStyleRedTranslucent"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginEnd="5dp"
+        android:layout_marginStart="5dp"
+        android:textAppearance="@style/PreviewTimeStyle"
+        android:visibility="gone"
+        app:icon="@drawable/ic_dot"
+        app:iconGravity="start"
+        app:iconSize="@dimen/icon_size_micro" />
+
+</androidx.cardview.widget.CardView>

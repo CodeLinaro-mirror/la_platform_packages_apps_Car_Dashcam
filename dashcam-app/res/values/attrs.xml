@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="RecordingPlayerSlider">
+        <attr name="tickColor" format="color" />
+        <attr name="sliderTickColor" format="color" />
+        <attr name="sliderTickSecondaryColor" format="color" />
+        <attr name="tickShape" format="enum">
+            <enum name="line" value="0" />
+            <enum name="circle" value="1" />
+        </attr>
+        <attr name="tickRadius" format="dimension" />
+        <attr name="tickSecondaryRadius" format="dimension" />
+        <attr name="tickSize" format="dimension" />
+        <attr name="tickSecondarySize" format="dimension" />
+    </declare-styleable>
+
+    <attr name="recordingPlayerSliderTickStyle" format="reference"/>
+</resources>
