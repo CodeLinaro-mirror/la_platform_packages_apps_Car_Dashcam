@@ -59,7 +59,7 @@ public class EVSSensorFrameSource extends SensorFrameSource {
                     }
                     List<ISensorFrameCallback> callbacksToRemove =
                             Collections.synchronizedList(new ArrayList<>());
-                    for (ISensorFrameCallback callback: mSensorFrameCallbacks) {
+                    for (ISensorFrameCallback callback : mSensorFrameCallbacks) {
                         try {
                             callback.onStreamEvent(event);
                         } catch (RemoteException e) {
@@ -67,21 +67,20 @@ public class EVSSensorFrameSource extends SensorFrameSource {
                             callbacksToRemove.add(callback);
                         }
                     }
-                    mSensorFrameCallbacks.removeAll(callbacksToRemove);
+                    callbacksToRemove.forEach(mSensorFrameCallbacks::remove);
 
                     mLock.unlock();
                 }
 
                 @Override
                 public void onNewFrame(@NonNull CarEvsBufferDescriptor buffer) {
-                    //Receiver of the frame must return to be closed.
                     mLock.lock();
 
                     ArrayList<ISensorFrameCallback> callbacksToRemove = new ArrayList<>();
 
                     //Clients to this callback should not unregister in response to a frame, we
                     // will get concurrent modification exceptions.
-                    for (ISensorFrameCallback callback: mSensorFrameCallbacks) {
+                    for (ISensorFrameCallback callback : mSensorFrameCallbacks) {
                         try {
                             callback.onNewFrame(SensorFrameDescriptor.fromEvsBuffDesc(buffer));
                         } catch (RemoteException e) {
@@ -90,7 +89,7 @@ public class EVSSensorFrameSource extends SensorFrameSource {
                         }
                     }
 
-                    mSensorFrameCallbacks.removeAll(callbacksToRemove);
+                    callbacksToRemove.forEach(mSensorFrameCallbacks::remove);
                     mLock.unlock();
 
                     //We made copies of all frames - so we can clean up the EVS now.
@@ -105,8 +104,13 @@ public class EVSSensorFrameSource extends SensorFrameSource {
     }
 
     @Override
+    public boolean isRunning() {
+        return mStatus > IDLE;
+    }
+
+    @Override
     public void start() {
-        if (this.mStatus == PLAYING) {
+        if (this.mStatus == ACTIVE) {
             return;
         }
 
@@ -115,12 +119,12 @@ public class EVSSensorFrameSource extends SensorFrameSource {
 
         Log.w(TAG, "EVSSensorFrameSource -> status: " + status);
 
-        this.mStatus = status == 0 ? PLAYING : ERROR;
+        this.mStatus = status == 0 ? ACTIVE : ERROR;
     }
 
     @Override
     public void stop() {
-        if (this.mStatus != PLAYING) {
+        if (this.mStatus != ACTIVE) {
             return;
         }
 
@@ -152,11 +156,6 @@ public class EVSSensorFrameSource extends SensorFrameSource {
     }
 
     @Override
-    public void releaseFrame(SensorFrameDescriptor frame) {
-        frame.close();
-    }
-
-    @Override
     public int[] getResolution() {
         return new int[]{1920, 1080};
     }
@@ -165,14 +164,6 @@ public class EVSSensorFrameSource extends SensorFrameSource {
         if (frame == null) return;
         try {
             this.mCarEvsManager.returnFrameBuffer(frame);
-        } catch (Exception e) {
-            Log.e(TAG, "EVSSensorFrameSource -> releaseFrame exception!", e);
-        }
-    }
-
-    private void releaseFrameEVS(SensorFrameDescriptor frame) {
-        try {
-            this.mCarEvsManager.returnFrameBuffer(frame.toEvsBuffDesc());
         } catch (Exception e) {
             Log.e(TAG, "EVSSensorFrameSource -> releaseFrame exception!", e);
         }

@@ -114,7 +114,7 @@ public class EVSSensorFrameGroup implements SensorGroup {
     }
 
     private void evsDied() {
-        Log.wtf(TAG, "evsDied!!!");
+        Log.w(TAG, "evsDied");
     }
 
     @Override

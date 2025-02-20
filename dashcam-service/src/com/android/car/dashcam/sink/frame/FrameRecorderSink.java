@@ -34,9 +34,8 @@ public class FrameRecorderSink extends FrameSink {
     private IFrameRecorder mFrameRecorder;
     SensorFrameCallback mSensorFrameCallback;
 
-    public FrameRecorderSink(SensorFrameSource sensorFrameSource,
-            FrameReleaseCallback frameReleaseCallback, File videoFile) {
-        super(sensorFrameSource, frameReleaseCallback);
+    public FrameRecorderSink(SensorFrameSource sensorFrameSource, File videoFile) {
+        super(sensorFrameSource);
         this.mFrameRecorder = new FrameRecorder(videoFile);
 
         mSensorFrameCallback = new SensorFrameCallback() {
@@ -85,12 +84,12 @@ public class FrameRecorderSink extends FrameSink {
 
     @Override
     public boolean isRunning() {
-        return mSensorFrameSource.mStatus == SensorFrameSource.PLAYING
-                && mFrameRecorder.isRunning();
+        return mSensorFrameSource.isRunning() && mFrameRecorder.isRunning();
     }
 
     @Override
     public void start() {
+        mSensorFrameSource.removeFrameCallback(mSensorFrameCallback);
         mSensorFrameSource.addFrameCallback(mSensorFrameCallback);
 
         mFrameRecorder.start();

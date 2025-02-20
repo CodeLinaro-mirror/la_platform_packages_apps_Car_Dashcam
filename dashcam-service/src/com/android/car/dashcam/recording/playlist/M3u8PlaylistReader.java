@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -74,9 +75,9 @@ public class M3u8PlaylistReader {
             }
 
             Custom cameraElement = playlist.getCustomElement("EXT-X-CAMERA-TYPE");
-            int cameraType = 0;
+            long cameraType = 0;
             if (cameraElement != null) {
-                cameraType = Integer.parseInt(
+                cameraType = Long.parseLong(
                         cameraElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE));
             }
 
@@ -170,13 +171,13 @@ public class M3u8PlaylistReader {
                     startTime, resolution, duration, recordingLength, encodingString,
                     bitrate, location, sessionId, groupId, segmentMap, eventMap, endTime);
 
-        } catch (IOException | IllegalArgumentException e) {
+        } catch (IOException | IllegalArgumentException | DateTimeParseException e) {
             Log.e(TAG, "Error reading RecordingMetaData", e);
             return null;
         }
     }
 
-    private static long timeStringToTimeStamp(String timeString) {
+    private static long timeStringToTimeStamp(String timeString) throws DateTimeParseException {
         if (timeString == null || timeString.isEmpty()) return 0;
         return LocalDateTime.parse(timeString, FORMATTER).atZone(
                 ZoneId.systemDefault()).toInstant().toEpochMilli();

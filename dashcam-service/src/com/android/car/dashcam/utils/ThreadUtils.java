@@ -24,10 +24,14 @@ import androidx.annotation.Nullable;
 
 import java.util.concurrent.Executor;
 
-/** Utils for threads */
+/**
+ * Utils for threads
+ */
 public class ThreadUtils {
 
-    /** Returns main thread executor */
+    /**
+     * Returns main thread executor
+     */
     @NonNull
     public static Executor getMainThreadExecutor() {
         return new Executor() {
@@ -40,7 +44,9 @@ public class ThreadUtils {
         };
     }
 
-    /** Returns an Executor using the passed in handler. */
+    /**
+     * Returns an Executor using the passed in handler.
+     */
     @NonNull
     public static Executor getHandlerExecutor(Handler handler) {
         return handler::post;

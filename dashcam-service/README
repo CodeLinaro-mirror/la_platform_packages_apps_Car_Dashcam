@@ -24,6 +24,28 @@ adb shell am instrument -w -e class 'com.android.car.dashcam.utils.FrameUtilsTes
 - Default implementations for Stream(service/StreamModule), Recording(service/RecordingModule),
 and Trigger(service/TriggerModule). Most of module is default implementations.
 
+## Cameras
+
+EVS and Camera2 are supported
+
+#EVS
+- Grant Dashcam permission "android.car.permission.USE_CAR_EVS_CAMERA"
+- Ensure config/xml evs_enabled is set to true.
+- EVS is expected to hand RGBA format frames.
+
+#Camera2
+- Grant Dashcam permission `android.permission.CAMERA`
+- Grant Dashcam permission `android.permission.SYSTEM_CAMERA`
+- etc/sysconfig
+<config>
+    <camera-privacy-allowlisted-app package="com.android.car.dashcam" />
+</config>
+- Ensure config/xml camera2_enabled is set to true.
+- Add <meta-data android:name="privacy_policy" android:value= privacy policy URL/> to manifest
+- Add <bool name="config_show_camera_required_apps_toggle">false</bool> to config
+- Dashcam expects nv12 or RGBA format support. If this is not supported, color converter code
+  needs to be extended.
+
 #Stream:
 StreamModule -> Module that exposes frame sources to CarDashcamManager by implementing
     IStreamModule.java

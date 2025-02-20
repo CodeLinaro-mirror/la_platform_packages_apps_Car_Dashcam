@@ -19,7 +19,7 @@
 
     <!-- Recording settings -->
     <bool name="allow_internal_storage">true</bool>
-    <string name="save_location">google_dashcam</string>
+    <string name="save_location">dashcam</string>
     <integer name="segment_length_seconds">5</integer>
     <integer name="max_storage_mb">15000</integer>
     <integer name="max_age_days">7</integer>
@@ -30,7 +30,7 @@
 
     <!-- Sources -->
     <bool name="evs_enabled">true</bool>
-    <bool name="camera2_enabled">false</bool>
+    <bool name="camera2_enabled">true</bool>
     <bool name="vhal_enabled">true</bool>
     <bool name="sensor_manager_enabled">true</bool>
 

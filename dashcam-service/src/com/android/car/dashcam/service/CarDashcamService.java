@@ -30,10 +30,9 @@ import android.car.Car;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.hardware.camera2.CameraManager;
+import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
 
@@ -41,7 +40,6 @@ import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
-import com.android.car.dashcam.recording.IRecordingStateListener;
 import com.android.car.dashcam.recording.RecordingOrchestrator;
 import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.recording.RecordingStateListener;
@@ -74,10 +72,6 @@ public final class CarDashcamService extends Service {
     private static final String NOTIFICATION_CHANNEL_NAME = "Dashcam";
     public static final String CATEGORY_CAR_WARNING = "car_warning";
     public static final String CATEGORY_CAR_INFORMATION = "car_information";
-    private String mClientAppPackage;
-    private IRecorderModule mRecorderModule;
-    private IStreamModule mStreamModule;
-    private ITriggerModule mTriggerModule;
     List<SensorGroup> mFrameSensorGroups;
     List<SensorGroup> mDataSensorGroups;
 
@@ -120,8 +114,6 @@ public final class CarDashcamService extends Service {
 
     @Override
     public IBinder onBind(Intent intent) {
-        Log.d(TAG, "onBind called with action: " + intent.getAction());
-
         /*
          * We will return null binding when we are initializing.
          * Client will need to reconnect after unbindService to clear cached null bind and
@@ -136,7 +128,7 @@ public final class CarDashcamService extends Service {
             return null;
         }
 
-        return (IBinder) mCarDashcamServiceApi;
+        return mCarDashcamServiceApi;
     }
 
     @Override
@@ -150,16 +142,17 @@ public final class CarDashcamService extends Service {
             return;
         }
 
-        Notification notification = new NotificationCompat
-                .Builder(getBaseContext(), NOTIFICATION_CHANNEL_ID_LOW)
-                .setSmallIcon(R.drawable.ic_icon)
-                .setContentTitle(
-                        getResources().getString(R.string.notification_start_service_title))
-                .setContentText(getResources().getString(R.string.notification_start_service_text))
-                .build();
+        Notification notification = new NotificationCompat.Builder(getBaseContext(),
+                NOTIFICATION_CHANNEL_ID_LOW).setSmallIcon(R.drawable.ic_icon).setContentTitle(
+                getResources().getString(R.string.notification_start_service_title)).setContentText(
+                getResources().getString(R.string.notification_start_service_text)).build();
 
-        startForeground(mNotificationId++, notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(mNotificationId++, notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+        } else {
+            startForeground(mNotificationId, notification);
+        }
 
         sIsForeground = true;
     }
@@ -180,14 +173,17 @@ public final class CarDashcamService extends Service {
         if (this.getResources().getBoolean(R.bool.evs_enabled)) {
             mFrameSensorGroups.add(new EVSSensorFrameGroup(car));
         }
+
         if (this.getResources().getBoolean(R.bool.camera2_enabled)) {
             mFrameSensorGroups.add(
                     new Camera2SensorFrameGroup(this.getSystemService(CameraManager.class)));
         }
+
         mDataSensorGroups = new ArrayList<>();
         if (this.getResources().getBoolean(R.bool.vhal_enabled)) {
             mDataSensorGroups.add(new VHALSensorDataGroup(mCar));
         }
+
         if (this.getResources().getBoolean(R.bool.sensor_manager_enabled)) {
             mDataSensorGroups.add(new SensorManagerDataGroup(this));
         }
@@ -226,9 +222,8 @@ public final class CarDashcamService extends Service {
         Log.d(TAG, "initModules");
         if (isInit() || isIniting()) return;
 
-        mClientAppPackage =
-                Objects.requireNonNull(ComponentName.unflattenFromString(
-                        getResources().getString(R.string.default_app_component))).getPackageName();
+        String mClientAppPackage = Objects.requireNonNull(ComponentName.unflattenFromString(
+                getResources().getString(R.string.default_app_component))).getPackageName();
 
         Log.d(TAG, "initSources");
         initSources(mCar);
@@ -237,7 +232,7 @@ public final class CarDashcamService extends Service {
         sInitStateStreamService = INITING;
         Log.d(TAG, "init Stream module");
 
-        mStreamModule = instantiateModule(streamComponentName);
+        IStreamModule mStreamModule = instantiateModule(streamComponentName);
         if (mStreamModule == null) {
             Log.e(TAG, "Stream module failed to instantiate, using default");
             sInitStateStreamService = ERROR;
@@ -251,7 +246,7 @@ public final class CarDashcamService extends Service {
         sInitStateRecorderService = INITING;
         Log.d(TAG, "init recording module");
 
-        mRecorderModule = instantiateModule(recordingComponentName);
+        IRecorderModule mRecorderModule = instantiateModule(recordingComponentName);
         if (mRecorderModule == null) {
             Log.e(TAG, "Recording module failed to instantiate, using default");
             mRecorderModule = new RecorderModule();
@@ -260,19 +255,17 @@ public final class CarDashcamService extends Service {
                 mFrameSensorGroups, mStreamModule);
         recordingOrchestrator.init();
 
-        int recordingResult = mRecorderModule.init(this, recordingOrchestrator,
-                mClientAppPackage);
-        mRecorderModule.addRecordingStateListener(
-                (IRecordingStateListener) new RecordingStateListener() {
-                    @Override
-                    public void onStateUpdate(RecordingState state) {
-                        if (state.equals(mCurrentRecordingState)) {
-                            return;
-                        }
-                        mCurrentRecordingState = state;
-                        updateNotification(state);
-                    }
-                });
+        int recordingResult = mRecorderModule.init(this, recordingOrchestrator, mClientAppPackage);
+        mRecorderModule.addRecordingStateListener(new RecordingStateListener() {
+            @Override
+            public void onStateUpdate(RecordingState state) {
+                if (state.equals(mCurrentRecordingState)) {
+                    return;
+                }
+                mCurrentRecordingState = state;
+                updateNotification(state);
+            }
+        });
 
         if (recordingResult >= 0) sInitStateRecorderService = INITED;
         //TODO recover from failed init.
@@ -281,7 +274,7 @@ public final class CarDashcamService extends Service {
         sInitStateTriggerService = INITING;
         Log.d(TAG, "init trigger module");
 
-        mTriggerModule = instantiateModule(triggerComponentName);
+        ITriggerModule mTriggerModule = instantiateModule(triggerComponentName);
         if (mTriggerModule == null) {
             Log.e(TAG, "Trigger module failed to instantiate, using default");
             mTriggerModule = new TriggerModule();
@@ -292,7 +285,7 @@ public final class CarDashcamService extends Service {
         if (triggerResult >= 0) sInitStateTriggerService = INITED;
         //TODO recover from failed init.
 
-        mCarDashcamServiceApi = new CarDashcamServiceApi1(mRecorderModule, mStreamModule,
+        mCarDashcamServiceApi = new CarDashcamServiceApi1(this, mRecorderModule, mStreamModule,
                 mTriggerModule);
     }
 
@@ -312,8 +305,7 @@ public final class CarDashcamService extends Service {
         mNotificationManager.createNotificationChannel(channel);
 
         //Low importance channel for status.
-        channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID_LOW, name,
-                importanceMin);
+        channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID_LOW, name, importanceMin);
         channel.setDescription(description);
         mNotificationManager.createNotificationChannel(channel);
     }
@@ -350,18 +342,13 @@ public final class CarDashcamService extends Service {
 
         PendingIntent pendingIntent = createPendingIntent(this);
 
-        Notification notification = new NotificationCompat
-                .Builder(getBaseContext(), channelId)
-                .setSmallIcon(R.drawable.ic_icon)
-                .setContentTitle(newTitle)
-                .setContentText(newText)
-                .setTicker(newTitle)
-                .setOngoing(state.getState() == RecordingState.STATE_RECORDING)
-                .setAutoCancel(state.getState() != RecordingState.STATE_RECORDING)
-                .setContentInfo(NOTIFICATION_CHANNEL_NAME)
-                .setCategory(category)
-                .setContentIntent(pendingIntent)
-                .build();
+        Notification notification = new NotificationCompat.Builder(getBaseContext(),
+                channelId).setSmallIcon(R.drawable.ic_icon).setContentTitle(
+                newTitle).setContentText(newText).setTicker(newTitle).setOngoing(
+                state.getState() == RecordingState.STATE_RECORDING).setAutoCancel(
+                state.getState() != RecordingState.STATE_RECORDING).setContentInfo(
+                NOTIFICATION_CHANNEL_NAME).setCategory(category).setContentIntent(
+                pendingIntent).build();
 
         //Remove all previous notifications - we only hit this method if new status.
         mNotificationManager.cancelAll();
@@ -389,14 +376,6 @@ public final class CarDashcamService extends Service {
         if (mCar != null) {
             mCar.disconnect();
         }
-    }
-
-    private boolean isValidServiceComponentName(Context context, String componentName) {
-        PackageManager packageManager = context.getPackageManager();
-        Intent intent = new Intent();
-        intent.setComponent(ComponentName.unflattenFromString(componentName));
-        List<ResolveInfo> resolveInfo = packageManager.queryIntentServices(intent, 0);
-        return !resolveInfo.isEmpty();
     }
 
     private boolean isValidComponentName(@Nullable ComponentName componentName) {
@@ -428,9 +407,8 @@ public final class CarDashcamService extends Service {
             Class<T> clazz = (Class<T>) Class.forName(componentName.getClassName());
             Constructor<T> constructor = clazz.getConstructor();
             return constructor.newInstance();
-        } catch (ClassNotFoundException
-                 | NoSuchMethodException | InstantiationException
-                 | IllegalAccessException | InvocationTargetException e) {
+        } catch (ClassNotFoundException | NoSuchMethodException | InstantiationException |
+                 IllegalAccessException | InvocationTargetException e) {
             Log.e(TAG, "instantiateModule failed default constructor");
             return null;
         }

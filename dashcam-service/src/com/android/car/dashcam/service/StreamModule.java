@@ -33,7 +33,6 @@ import com.android.car.dashcam.source.Snapshot;
 import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.ISensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.source.frame.SensorFrameSource;
 
 import java.util.ArrayList;
@@ -101,6 +100,9 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         for (long id : ids) {
             SensorGroup group = getSourceGroup(id, mSensorFrameGroups);
             SensorFrameSource source = (SensorFrameSource) getSource(id, mSensorFrameGroups);
+
+            if (source == null) continue;
+
             String name = group.getSensorName(id);
             String sourceName = group.getSensorGroupName();
             int[] resolution = source.getResolution();
@@ -146,11 +148,11 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
 
         if (source == null) {
-            Log.e(TAG, "previewCameraSurface failed, unsupported camera type: " + cameraId);
+            Log.w(TAG, "previewCameraSurface failed, unsupported camera type: " + cameraId);
+            return;
         }
 
-        FrameRendererSink player = new FrameRendererSink(outputSurface.getSurface(), source,
-                buffer -> returnFrameBuffer(cameraId, buffer));
+        FrameRendererSink player = new FrameRendererSink(outputSurface.getSurface(), source);
         Set<FrameSink> sinks = mSessionSinks.computeIfAbsent(sessionId, k -> new HashSet<>());
 
         if (!sinks.add(player)) {
@@ -227,12 +229,6 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     @Override
-    public void returnFrameBuffer(long cameraId, SensorFrameDescriptor buffer) {
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
-        source.releaseFrame(buffer);
-    }
-
-    @Override
     public void startStream(long cameraId, long sessionId) {
         checkSessionAndPermission(sessionId);
 
@@ -279,7 +275,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     /**
-     *  Helper class to hold snapshot session data
+     * Helper class to hold snapshot session data
      */
     static class SnapshotSessionData {
         public static final int ONE_SHOT_SESSION_ID = 0;
@@ -319,7 +315,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     /**
      * Registers a callback to receive periodic snapshots from a camera.
      *
-     * @param request Snapshot request.
+     * @param request  Snapshot request.
      * @param listener The callback to receive the snapshots.
      * @return snapshotSessionId
      */

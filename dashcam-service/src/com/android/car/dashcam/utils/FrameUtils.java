@@ -35,114 +35,49 @@ public class FrameUtils {
 
     private static final String TAG = "dash-FrameUtils";
     private static final Random sRandom = new Random();
-    private static final int BYTES_PER_PIXEL = 4;
+    private static final int BYTES_PER_PIXEL_RGBA_8888 = 4;
 
     static {
         System.loadLibrary("dashcam"); // Load your native library
     }
 
-    private static native void renderHardwareBufferToSurface(HardwareBuffer hardwareBuffer,
+    private static native void renderRGBAHardwareBufferToSurfaceNative(
+            HardwareBuffer hardwareBuffer,
             Surface surface);
-
-    private static void byteBufferToHardwareBuffer(HardwareBuffer hardwareBuffer,
-            ByteBuffer byteBuffer, int width, int height) {
-        byteBufferToHardwareBufferNative(hardwareBuffer, byteBuffer, width, height);
-    }
 
     private static native void hardwareBufferToHardwareBufferNative(HardwareBuffer srcBuffer,
             HardwareBuffer dstBuffer);
 
     private static native void hardwareBufferToBytebufferNative(HardwareBuffer hardwareBuffer,
-            ByteBuffer byteBuffer);
+            ByteBuffer byteBuffer, int codecStride);
 
-    private static native void byteBufferToHardwareBufferNative(HardwareBuffer hardwareBuffer,
-            ByteBuffer byteBuffer, int width, int height);
+    private static native void convertYUVToRGBANative(HardwareBuffer srcBuffer, int imageFormat,
+            int srcHeight, HardwareBuffer rgbaBuffer, int rgbaWidth, int rgbaHeight);
 
-    private static native void convertRgbToYuvNative(ByteBuffer rgbBuffer, int width, int height,
-            ByteBuffer yuvBuffer, int yuvWidht, int yuvHeight);
-
-    private static native void convertImageToRGBANative(
-            HardwareBuffer srcBuffer, int imageFormat, int srcWidth, int srcHeight,
-            HardwareBuffer rgbaBuffer, int rgbaWidth, int rgbaHeight);
-
-    private static native void convertHardwareBufferToYuvNative(
-            HardwareBuffer hardwareBuffer,
-            int srcWidth,
-            int srcHeight,
-            ByteBuffer yuvBuffer,
-            int destWidth,
-            int destHeight,
-            int destStride);
+    private static native void convertRGBAToYuvNative(HardwareBuffer hardwareBuffer,
+            ByteBuffer yuvBuffer, int destWidth, int destHeight, int destStride);
 
 
-        /**
-         * Utility for writing a HardwareBuffer to a Surface buffer. Makes a copy of the buffer.
-         * Accounts for scaling.
-         *
-         * @param hardwareBuffer Hardware buffer of source
-         * @param surface        with buffer to be copied into.
-         */
+    /**
+     * Utility for writing a HardwareBuffer to a Surface buffer. Makes a copy of the buffer.
+     * Accounts for scaling. Expects ImageFormat.RGBA_8888.
+     *
+     * @param hardwareBuffer Hardware buffer of source
+     * @param surface        with buffer to be copied into.
+     */
     public static void bufferToSurface(HardwareBuffer hardwareBuffer, Surface surface) {
-        renderHardwareBufferToSurface(hardwareBuffer, surface);
+        renderRGBAHardwareBufferToSurfaceNative(hardwareBuffer, surface);
     }
 
-    /**
-     * Creates a randomly colored RGBA_8888 {@link ByteBuffer}.
-     *
-     * @param width  of ByteBuffer
-     * @param height of ByteBuffer
-     * @return ByteBuffer with random colors in each pixel.
-     */
-    public static ByteBuffer createRandomRgbaBuffer(int width, int height) {
-        int bufferSize = width * height * BYTES_PER_PIXEL;
-        ByteBuffer buffer = ByteBuffer.allocateDirect(bufferSize);
-
-        for (int i = 0; i < bufferSize; i += 4) {
-            buffer.put(i, (byte) sRandom.nextInt(256)); // Red (0-255)
-            buffer.put(i + 1, (byte) sRandom.nextInt(256)); // Green
-            buffer.put(i + 2, (byte) sRandom.nextInt(256)); // Blue
-            buffer.put(i + 3, (byte) 255); // Alpha (fully opaque)
-        }
-
-        buffer.rewind(); // Reset position for reading/use
-        return buffer;
-    }
 
     /**
-     * Creates an RBGA_8888 {@link ByteBuffer} and fills with the supplied color.
-     *
-     * @param width  of ByteBuffer
-     * @param height of ByteBuffer
-     * @param red    value of pixel color
-     * @param green  value of pixel color
-     * @param blue   of pixel color
-     * @param alpha  of pixel color
-     * @return ByteBuffer filled with specified color.
-     */
-    public static ByteBuffer createRgbaBuffer(int width, int height, int red, int green, int blue,
-            int alpha) {
-        int bufferSize = width * height * BYTES_PER_PIXEL;
-        ByteBuffer buffer = ByteBuffer.allocateDirect(bufferSize);
-
-        for (int i = 0; i < bufferSize; i += BYTES_PER_PIXEL) {
-            buffer.put(i, (byte) red);
-            buffer.put(i + 1, (byte) green);
-            buffer.put(i + 2, (byte) blue);
-            buffer.put(i + 3, (byte) alpha);
-        }
-
-        buffer.rewind();
-        return buffer;
-    }
-
-    /**
-     * Creates a new RGBA_8888 {@link HardwareBuffer} the same size as supplied HardwareBuffer,
+     * Creates a new {@link HardwareBuffer} the same size as supplied HardwareBuffer,
      * copies supplied HardwareBuffer into new HardwareBuffer and returns the new HardwareBuffer.
      *
      * @param bufferToCopy HardwareBuffer to copy into new HardwareBuffer
      * @return Copy of supplied HardwareBuffer.
      */
-    public static HardwareBuffer createHardwareBufferFromHardwareBufferBuffer(
+    public static HardwareBuffer createHardwareBufferFromHardwareBuffer(
             HardwareBuffer bufferToCopy) {
         try {
             if (bufferToCopy == null) {
@@ -152,6 +87,7 @@ public class FrameUtils {
 
             int width = bufferToCopy.getWidth();
             int height = bufferToCopy.getHeight();
+            int format = bufferToCopy.getFormat();
 
             if (width <= 0 || height <= 0) {
                 Log.e(TAG,
@@ -159,14 +95,8 @@ public class FrameUtils {
                 return null;
             }
 
-            HardwareBuffer destBuffer = HardwareBuffer.create(width, height,
-                    HardwareBuffer.RGBA_8888, 1,
+            HardwareBuffer destBuffer = HardwareBuffer.create(width, height, format, 1,
                     HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_CPU_WRITE_OFTEN);
-
-            if (destBuffer == null) {
-                Log.e(TAG, "Failed to created HardwareBuffer");
-                return null;
-            }
 
             copyHardwareBufferToHardwareBuffer(bufferToCopy, destBuffer);
 
@@ -180,19 +110,41 @@ public class FrameUtils {
     }
 
     /**
-     * Creates a new RGBA_8888 {@link ByteBuffer} the same size as supplied HardwareBuffer, copies
+     * Creates a new {@link ByteBuffer} the same size as supplied HardwareBuffer, copies
      * supplied HardwareBuffer into new ByteBuffer and returns the ByteBuffer.
      *
      * @param bufferToCopy HardwareBuffer to copy into new HardwareBuffer
      * @return ByteBuffer filled with data from supplied HardwareBuffer.
      */
-    public static ByteBuffer createByteBufferFromHardwareBuffer(HardwareBuffer bufferToCopy) {
+    public static ByteBuffer createRGBAByteBufferFromRGBxHardwareBuffer(
+            HardwareBuffer bufferToCopy) {
         try {
             int width = bufferToCopy.getWidth();
             int height = bufferToCopy.getHeight();
-            int size = width * height * BYTES_PER_PIXEL; // Assuming RGBA_8888, format 1
+            int format = bufferToCopy.getFormat();
+            int bpp;
+            int size;
+            int stride;
+
+            switch (format) {
+                case HardwareBuffer.RGBA_8888:
+                    bpp = 4;
+                    break;
+                case HardwareBuffer.RGB_565:
+                    bpp = 2;
+                    break;
+                case HardwareBuffer.RGB_888:
+                    bpp = 3;
+                    break;
+                default:
+                    Log.e(TAG, "Unsupported format for ByteBuffer creation: " + format);
+                    return null;
+            }
+            stride = bpp * width;
+            size = stride * height;
             ByteBuffer byteBuffer = ByteBuffer.allocateDirect(size);
-            copyHardwareBufferToByteBuffer(bufferToCopy, byteBuffer);
+            copyHardwareBufferToByteBuffer(bufferToCopy, byteBuffer, stride);
+            byteBuffer.rewind();
             return byteBuffer;
         } catch (RuntimeException e) {
             Log.e(TAG, "Error converting HardwareBuffer to ByteBuffer: " + e.getMessage());
@@ -200,103 +152,57 @@ public class FrameUtils {
         }
     }
 
-    /**
-     * Creates a new RGBA_8888 {@link HardwareBuffer} with the specified size, copies supplied
-     * ByteBuffer into new HardwareBuffer and returns the HardwareBuffer.
-     *
-     * @param byteBuffer HardwareBuffer to copy into returned new HardwareBuffer
-     * @return ByteBuffer filled with data from supplied HardwareBuffer.
-     */
-    public static HardwareBuffer createHardwareBufferFromByteBuffer(ByteBuffer byteBuffer,
-            int width, int height) {
-        try {
-            if (width <= 0 || height <= 0) {
-                Log.e(TAG, "Invalid image dimensions (width: " + width + ", height: "
-                        + height + ")");
-                return null;
-            }
-
-            if (byteBuffer == null) {
-                Log.e(TAG, "Null byteBuffer");
-                return null;
-            }
-
-            HardwareBuffer hardwareBuffer = HardwareBuffer.create(width, height,
-                    HardwareBuffer.RGBA_8888, 1,
-                    HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_CPU_WRITE_OFTEN);
-
-            if (hardwareBuffer == null) {
-                Log.e(TAG, "Failed to created HardwareBuffer");
-                return null;
-            }
-
-            byteBufferToHardwareBuffer(hardwareBuffer, byteBuffer, width, height);
-
-            return hardwareBuffer;
-
-        } catch (RuntimeException e) {
-            Log.e(TAG, "Error creating HardwareBuffer from ByteBuffer: " + e.getMessage());
-        }
-
-        return null;
-    }
-
-    /** Copies src hardware buffer to the dest hardware buffer MUST be same color space */
+    /** Copies src hardware buffer to the dest hardware buffer expects RGBA_8888 or YUV NV12 */
     public static void copyHardwareBufferToHardwareBuffer(HardwareBuffer srcBuffer,
             HardwareBuffer dstBuffer) {
         hardwareBufferToHardwareBufferNative(srcBuffer, dstBuffer);
     }
 
-    /** Copies src hardware buffer to the dest byte buffer MUST be same color space*/
+    /** Copies src hardware buffer to the dest byte buffer expects RGBA_8888 or YUV NV12 */
     public static void copyHardwareBufferToByteBuffer(HardwareBuffer hardwareBuffer,
-            ByteBuffer byteBuffer) {
-        hardwareBufferToBytebufferNative(hardwareBuffer, byteBuffer);
+            ByteBuffer byteBuffer, int destStride) {
+        hardwareBufferToBytebufferNative(hardwareBuffer, byteBuffer, destStride);
     }
 
     /**
      * Converts an RGB HardwareBuffer to a YUV ByteBuffer using native code.
      *
-     * @param rgbBuffer    The input ByteBuffer containing RGB data.
-     * @param width        The width of the image in pixels.
-     * @param height       The height of the image in pixels.
-     * @param yuvBuffer    The output ByteBuffer to store the converted YUV data.
+     * @param rgbBuffer The input ByteBuffer containing RGB data.
+     * @param yuvBuffer The output ByteBuffer to store the converted YUV data.
      */
-    public static void convertRgbToYuv(HardwareBuffer rgbBuffer, int width, int height,
-            ByteBuffer yuvBuffer, int yuvWidth, int yuvHeight, int yuvStride) {
-        convertHardwareBufferToYuvNative(rgbBuffer, width, height, yuvBuffer, yuvWidth, yuvHeight,
-                yuvStride);
+    public static void convertRgbToYuv(HardwareBuffer rgbBuffer, ByteBuffer yuvBuffer, int yuvWidth,
+            int yuvHeight, int yuvStride) {
+        if (rgbBuffer == null
+                || yuvBuffer == null
+                || yuvHeight <= 0
+                || yuvWidth <= 0
+                || yuvStride <= 0) {
+            Log.e(TAG, "Invalid arguments for convertRgbToYuv");
+            return;
+        }
+        convertRGBAToYuvNative(rgbBuffer, yuvBuffer, yuvWidth,
+                yuvHeight, yuvStride);
     }
 
     /**
-     * Converts an RGB ByteBuffer to a YUV ByteBuffer using native code.
+     * Converts a buffer from the specified format to RGBA format using lib YUV.
      *
-     * @param rgbBuffer    The input ByteBuffer containing RGB data.
-     * @param width        The width of the image in pixels.
-     * @param height       The height of the image in pixels.
-     * @param yuvBuffer    The output ByteBuffer to store the converted YUV data.
-     */
-    public static void convertRgbToYuv(ByteBuffer rgbBuffer, int width, int height,
-            ByteBuffer yuvBuffer, int yuvWidth, int yuvHeight) {
-        convertRgbToYuvNative(rgbBuffer, width, height, yuvBuffer, yuvWidth, yuvHeight);
-    }
-
-
-    /**
-     * Converts an image from the specified format to RGBA format using native code.
-     *
-     * @param srcBuffer The source HardwareBuffer containing the image data.
+     * @param srcBuffer   The source HardwareBuffer containing the image data.
      * @param imageFormat The format of the source image (e.g., ImageFormat.YUV_420_888).
-     * @param srcWidth The width of the source image in pixels.
-     * @param srcHeight The height of the source image in pixels.
-     * @param rgbaBuffer The destination HardwareBuffer to store the converted RGBA data.
-     * @param rgbaWidth The width of the destination RGBA image in pixels.
-     * @param rgbaHeight The height of the destination RGBA image in pixels.
+     * @param rgbaBuffer  The destination HardwareBuffer to store the converted RGBA data.
      */
-    public static void convertImageToRGBA(
-            HardwareBuffer srcBuffer, int imageFormat, int srcWidth, int srcHeight,
-            HardwareBuffer rgbaBuffer, int rgbaWidth, int rgbaHeight) {
-        convertImageToRGBANative(srcBuffer, imageFormat, srcWidth, srcHeight,
-                rgbaBuffer, rgbaWidth, rgbaHeight);
+    public static void convertYUVToRGBA(HardwareBuffer srcBuffer, int imageFormat,
+            HardwareBuffer rgbaBuffer) {
+        if (srcBuffer == null || rgbaBuffer == null) {
+            Log.e(TAG, "convertYUVToRGBA: Null buffer provided.");
+            return;
+        }
+        if (srcBuffer.isClosed() || rgbaBuffer.isClosed()) {
+            Log.e(TAG, "convertYUVToRGBA: Buffer already closed.");
+            return;
+        }
+        convertYUVToRGBANative(srcBuffer, imageFormat, srcBuffer.getHeight(),
+                rgbaBuffer, rgbaBuffer.getWidth(), rgbaBuffer.getHeight());
     }
 
     /**

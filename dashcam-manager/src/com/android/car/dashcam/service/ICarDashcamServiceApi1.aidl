@@ -172,14 +172,6 @@ interface ICarDashcamServiceApi1 {
             in ISensorFrameCallback callback);
 
     /**
-     * Returns a frame buffer to the stream.
-     *
-     * @param cameraId The camera Id.
-     * @param buffer     The frame buffer to return.
-     */
-    oneway void returnFrameBuffer(long cameraId, in SensorFrameDescriptor buffer);
-
-    /**
      * Stops the stream for the given camera and session.
      *
      * @param cameraId The camera Id.

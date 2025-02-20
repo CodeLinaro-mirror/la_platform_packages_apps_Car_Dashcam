@@ -124,7 +124,8 @@ public class DashcamViewModel extends AndroidViewModel {
             } else if (mSelectedCamera.equals(setting.first)) {
                 // Our selected camera was disabled so we pick any other camera.
                 if (!setting.second) {
-                    mSelectedCamera = getEnabledCameras().stream().findAny().orElse(null);
+                    CameraDescription firstCamera = getEnabledCameras().get(0);
+                    mSelectedCamera = getEnabledCameras().stream().findAny().orElse(firstCamera);
                 }
             }
         }));
@@ -168,7 +169,7 @@ public class DashcamViewModel extends AndroidViewModel {
     }
 
     /** Filters cameras based on which are enabled */
-    public List<CameraDescription> getEnabledCameras() {
+    public @NonNull List<CameraDescription> getEnabledCameras() {
         List<CameraDescription> enabledCameras = new ArrayList<>();
         List<CameraDescription> cameras = this.mDashcamManager.getSupportedCameras();
         if (cameras == null) return enabledCameras;

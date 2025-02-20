@@ -31,9 +31,8 @@ public class FrameRendererSink extends FrameSink {
     IFrameRenderer mFrameRenderer;
     SensorFrameCallback mSensorFrameCallback;
 
-    public FrameRendererSink(@NonNull Surface surface, SensorFrameSource sensorFrameSource,
-            FrameReleaseCallback frameReleaseCallback) {
-        super(sensorFrameSource, frameReleaseCallback);
+    public FrameRendererSink(@NonNull Surface surface, SensorFrameSource sensorFrameSource) {
+        super(sensorFrameSource);
 
         if (!surface.isValid()) {
             throw new IllegalArgumentException("Surface is null");
@@ -56,7 +55,7 @@ public class FrameRendererSink extends FrameSink {
     @Override
     public void start() {
         mFrameRenderer.resumeRendering();
-
+        mSensorFrameSource.removeFrameCallback(mSensorFrameCallback);
         mSensorFrameSource.addFrameCallback(mSensorFrameCallback);
         mSensorFrameSource.start();
     }
@@ -74,7 +73,7 @@ public class FrameRendererSink extends FrameSink {
 
     @Override
     public boolean isRunning() {
-        return mFrameRenderer.isRunning();
+        return mFrameRenderer.isRunning() && mSensorFrameSource.isRunning();
     }
 
     @Override

@@ -5,7 +5,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *      http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -19,7 +19,6 @@ package com.android.car.dashcam.sink.frame;
 import android.graphics.Bitmap;
 import android.hardware.HardwareBuffer;
 import android.media.MediaCodec;
-import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.os.Bundle;
@@ -42,7 +41,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * Records frames to a file.
  * Use onNewFrame to pass in new frames.
  */
-public class FrameRecorder implements IFrameRecorder {
+public class FrameRecorder  extends ThumbnailCapturer implements IFrameRecorder {
 
     private static final String TAG = FrameRecorder.class.getSimpleName();
     private final File mVideoFile;
@@ -54,47 +53,62 @@ public class FrameRecorder implements IFrameRecorder {
     private MediaMuxer mMuxer;
     private MediaCodec mCodec;
     private MediaFormat mVideoFormat;
-    private int mTrackIndex;
-    private ThumbnailCallback mThumbnailCallback;
-    private boolean mShouldCaptureThumbnail = false;
+    private int mTrackIndex = -1;
     private final FrameBufferPool mFrameBufferPool;
     private int mFrameId = 0;
-    private boolean mSignalEndOfStream = false;
+    private boolean mStopping = false;
+    private boolean mMuxerStarted = false;
+    private boolean mEosSent = false; // Flag to track if EOS has been sent
 
     MediaCodec.Callback mCodecCallback = new MediaCodec.Callback() {
         @Override
         public void onInputBufferAvailable(@NonNull MediaCodec codec, int index) {
+            if (mStopping) {
+                if (!mEosSent) {
+                    try {
+                        codec.queueInputBuffer(index, 0, 0, 0,
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                        mEosSent = true; // Mark EOS as sent
+                    } catch (IllegalStateException e) {
+                        Log.e(TAG, "Error sending EOS to encoder input", e);
+                    }
+                } else {
+                    Log.d(TAG, "EOS already sent, ignoring input buffer request");
+                }
+                return;
+            }
+
             mLock.lock();
-
             try {
-                ByteBuffer inputBuffer = codec.getInputBuffer(index);
-
-                if (!mShouldRecord.get() && mFrameBufferPool.isEmpty()) {
-                    //Empty buffer tells codec and muxer we are done.
+                if (!mShouldRecord.get() || mStopping) {
                     codec.queueInputBuffer(index, 0, 0, 0, 0);
                     return;
                 }
 
+                ByteBuffer inputBuffer = codec.getInputBuffer(index);
                 if (inputBuffer == null) {
                     Log.e(TAG, "onInputBufferAvailable: inputBuffer is null");
                     return;
                 }
 
                 SensorFrameDescriptor frameData = mFrameBufferPool.getBufferBlocking(100);
-
                 if (frameData == null) {
-                    Log.i(TAG, "null frame");
+                    Log.w(TAG, "No frame available from pool, dropping frame");
                     codec.queueInputBuffer(index, 0, 0, 0, 0);
                     return;
                 }
 
                 HardwareBuffer hardwareBuffer = frameData.getHardwareBuffer();
 
-                FrameUtils.convertRgbToYuv(hardwareBuffer, hardwareBuffer.getWidth(),
-                        hardwareBuffer.getHeight(), inputBuffer,
-                        codec.getInputFormat().getInteger(MediaFormat.KEY_WIDTH),
-                        codec.getInputFormat().getInteger(MediaFormat.KEY_HEIGHT),
-                        codec.getInputFormat().getInteger(MediaFormat.KEY_STRIDE));
+                if (hardwareBuffer.getFormat() == HardwareBuffer.RGBA_8888) {
+                    FrameUtils.convertRgbToYuv(hardwareBuffer, inputBuffer,
+                            codec.getInputFormat().getInteger(MediaFormat.KEY_WIDTH),
+                            codec.getInputFormat().getInteger(MediaFormat.KEY_HEIGHT),
+                            codec.getInputFormat().getInteger(MediaFormat.KEY_STRIDE));
+                } else {
+                    FrameUtils.copyHardwareBufferToByteBuffer(hardwareBuffer, inputBuffer,
+                            codec.getInputFormat().getInteger(MediaFormat.KEY_STRIDE));
+                }
 
                 long presentationTimeUs = getPresentationTimeUs(frameData);
                 codec.queueInputBuffer(index, 0, inputBuffer.limit(), presentationTimeUs, 0);
@@ -111,23 +125,40 @@ public class FrameRecorder implements IFrameRecorder {
         public void onOutputBufferAvailable(@NonNull MediaCodec codec, int index,
                 @NonNull MediaCodec.BufferInfo info) {
             try {
-
-                if (mSignalEndOfStream) {
-                    mSignalEndOfStream = false;
-                    MediaCodec.BufferInfo eosBufferInfo = new MediaCodec.BufferInfo();
-                    eosBufferInfo.set(0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-                    mMuxer.writeSampleData(mTrackIndex, ByteBuffer.allocate(0), eosBufferInfo);
-                    mCodec.stop();
-                    mMuxer.stop();
-                    return;
-                }
-
                 ByteBuffer outputBuffer = codec.getOutputBuffer(index);
                 if (outputBuffer != null) {
-                    mMuxer.writeSampleData(mTrackIndex, outputBuffer, info);
+                    if (mMuxerStarted) {
+                        mMuxer.writeSampleData(mTrackIndex, outputBuffer, info);
+                    } else if ((info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                        Log.i(TAG, "Ignoring BUFFER_FLAG_CODEC_CONFIG");
+                        info.size = 0;
+                    }
                 }
 
                 mCodec.releaseOutputBuffer(index, false);
+
+                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                    Log.i(TAG, "Received EOS from encoder output. Releasing resources.");
+                    if (mCodec != null) {
+                        mCodec.stop();
+                        mCodec.release();
+                        mCodec = null;
+                    }
+                    if (mMuxer != null) {
+                        try {
+                            mMuxer.stop();
+                        } catch (IllegalStateException e) {
+                            Log.e(TAG, "Muxer stop failed", e);
+                        }
+                        mMuxer.release();
+                        mMuxer = null;
+                    }
+                    mMuxerStarted = false;
+                    mStopping = false;
+                    mEosSent = false;
+                    mTrackIndex = -1;
+                    mHandlerThread.quitSafely();
+                }
             } catch (IllegalStateException e) {
                 Log.e(TAG, "Error onOutputBufferAvailable: ", e);
             }
@@ -141,18 +172,29 @@ public class FrameRecorder implements IFrameRecorder {
         @Override
         public void onOutputFormatChanged(@NonNull MediaCodec codec, @NonNull MediaFormat format) {
             try {
-                MediaMuxer prevMuxer = mMuxer;
-
-                if (prevMuxer != null) {
-                    prevMuxer.stop();
-                    prevMuxer.release();
+                if (mMuxer != null) {
+                    if (mMuxerStarted) {
+                        Log.w(TAG,
+                                "Output format changed after muxer started. Stopping old muxer.");
+                        try {
+                            mMuxer.stop();
+                        } catch (IllegalStateException e) {
+                            Log.e(TAG, "Muxer stop failed", e);
+                        }
+                        mMuxer.release();
+                    }
+                    mMuxer = null;
+                    mMuxerStarted = false;
+                    mTrackIndex = -1;
                 }
 
                 mMuxer = new MediaMuxer(mVideoFile.getAbsolutePath(),
                         MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
                 mVideoFormat = format;
                 mTrackIndex = mMuxer.addTrack(format);
+                Log.i(TAG, "Starting MediaMuxer");
                 mMuxer.start();
+                mMuxerStarted = true;
 
             } catch (Exception e) {
                 Log.e(TAG, "Error handling output format change", e);
@@ -171,24 +213,15 @@ public class FrameRecorder implements IFrameRecorder {
         mHandlerThread.start();
         mHandler = new Handler(mHandlerThread.getLooper());
 
-        mFrameBufferPool = new FrameBufferPool(5, SensorFrameDescriptor::close);
+        mFrameBufferPool = new FrameBufferPool(3);
     }
 
     private void setupCodec() {
-
         try {
-            mVideoFormat = VideoEncoderUtils.getMediaFormat(MediaFormat.MIMETYPE_VIDEO_AVC, mWidth,
-                    mHeight, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar, BIT_RATE,
-                    I_FRAME_S, FRAME_RATE);
+            mVideoFormat = VideoEncoderUtils.getMediaFormat(CODEC, mWidth, mHeight, COLOR_SPACE,
+                    BIT_RATE, I_FRAME_S, FRAME_RATE);
 
-            mMuxer = new MediaMuxer(mVideoFile.getAbsolutePath(),
-                    MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-
-            mTrackIndex = mMuxer.addTrack(mVideoFormat);
-            mMuxer.start();
-
-            String codecName = VideoEncoderUtils.getPreferredCodec(MediaFormat.MIMETYPE_VIDEO_AVC,
-                    mVideoFormat);
+            String codecName = VideoEncoderUtils.getPreferredCodec(CODEC, mVideoFormat);
 
             mCodec = MediaCodec.createByCodecName(codecName);
             mCodec.setCallback(mCodecCallback, mHandler);
@@ -200,7 +233,8 @@ public class FrameRecorder implements IFrameRecorder {
             mCodec.configure(mVideoFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
             mCodec.start();
         } catch (Exception e) {
-            Log.e(TAG, "constructor failed: " + e.getMessage());
+            Log.e(TAG, "setupCodec failed: " + e.getMessage());
+            cleanup(); // Clean up if setup fails
         }
     }
 
@@ -211,29 +245,33 @@ public class FrameRecorder implements IFrameRecorder {
             return;
         }
 
-        if (mShouldRecord.get()) {
+        if (mShouldRecord.get() && !mStopping) {
             if (mCodec == null) {
                 mHeight = buffer.getHardwareBuffer().getHeight();
                 mWidth = buffer.getHardwareBuffer().getWidth();
                 setupCodec();
+                if (mCodec == null) return; // Setup failed
             }
 
-            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBufferBuffer(
+            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBuffer(
                     buffer.getHardwareBuffer());
 
             if (copiedHwBuffer != null) {
                 //Adding will remove the oldest if full.
                 mFrameBufferPool.addBuffer(new SensorFrameDescriptor(mFrameId++, copiedHwBuffer,
-                        buffer.getTimestampMs()));
+                        buffer.getFormat(), buffer.getTimestampMs()));
             } else {
                 Log.e(TAG, "Failed to copy bb into hwb");
             }
         }
 
         if (mShouldCaptureThumbnail) {
-            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBufferBuffer(
+            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBuffer(
                     buffer.getHardwareBuffer());
-            captureThumbnailFromBuffer(copiedHwBuffer);
+            if (copiedHwBuffer != null) {
+                captureThumbnailFromBuffer(copiedHwBuffer);
+                copiedHwBuffer.close();
+            }
             mShouldCaptureThumbnail = false;
         }
     }
@@ -243,66 +281,46 @@ public class FrameRecorder implements IFrameRecorder {
         return (frameTimestampMs * 1000) + 1000;
     }
 
-    private void captureThumbnailFromBuffer(HardwareBuffer buffer) {
-        try (buffer) {
-            ByteBuffer byteBuffer = FrameUtils.createByteBufferFromHardwareBuffer(buffer);
-            Bitmap bitmap = Bitmap.createBitmap(buffer.getWidth(),
-                    buffer.getHeight(), Bitmap.Config.ARGB_8888);
-            bitmap.copyPixelsFromBuffer(byteBuffer);
-            if (mThumbnailCallback != null) {
-                mThumbnailCallback.onThumbnailCaptured(bitmap);
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error creating thumbnail: " + e.getMessage());
-            if (mThumbnailCallback != null) {
-                mThumbnailCallback.onThumbnailCaptured(null);
-            }
-        }
-    }
-
     @Override
     public void start() {
         mShouldRecord.set(true);
+        mStopping = false;
+        mEosSent = false;
     }
 
     @Override
     public void stop() {
+        if (!mShouldRecord.get() && !mStopping) {
+            Log.i(TAG, "Already stopped.");
+            return;
+        }
+        Log.i(TAG, "Stopping FrameRecorder");
         mShouldRecord.set(false);
-        mSignalEndOfStream = true;
+        mStopping = true;
+        // The EOS will be sent on the next onInputBufferAvailable callback
     }
 
     @Override
     public void resume() {
-        mShouldRecord.set(true);
         start();
     }
 
     @Override
     public void cleanup() {
+        stop(); // Initiate a graceful stop
         try {
-            mShouldRecord.set(false);
-
-            if (mCodec != null) {
-                mCodec.release();
-                mCodec = null;
-            }
-
-            if (mMuxer != null) {
-                mMuxer.release();
-                mMuxer = null;
-            }
-
-            mFrameBufferPool.cleanup();
-
-            mHandlerThread.quitSafely();
-        } catch (IllegalStateException e) {
-            Log.e(TAG, "Failed cleanup ", e);
+            mHandlerThread.join(1000); // Wait for the handler thread to finish
+        } catch (InterruptedException e) {
+            Log.e(TAG, "Interrupted while waiting for FrameRecorderThread to join", e);
+            Thread.currentThread().interrupt();
         }
+        mFrameBufferPool.cleanup();
+        // mCodec and mMuxer are released in onOutputBufferAvailable
     }
 
     @Override
     public boolean isRunning() {
-        return mShouldRecord.get() && mCodec != null;
+        return mShouldRecord.get() && mCodec != null && !mStopping;
     }
 
     @Override

@@ -184,8 +184,6 @@ public interface IDashcamManager {
 
     /**
      * Adds a {@link SensorFrameCallback} for the indicated camera type.
-     * Frames received must be returned in
-     * {@link IDashcamManager#returnFrameBuffer(int, SensorFrameDescriptor)}.
      *
      * @param cameraType     The camera to set the callback on.
      * @param sessionId      The session ID.
@@ -232,17 +230,6 @@ public interface IDashcamManager {
      * @return {@link ServiceError}
      */
     int stopVideoStream(long cameraType, long sessionId);
-
-    /**
-     * Returns a frame buffer to the source, which was received from {@link SensorFrameCallback}.
-     *
-     * @param cameraType                 The camera type the buffer belongs to.
-     * @param carDashcamBufferDescriptor The `SensorFrameDescriptor` representing the buffer to be
-     *                                   returned.
-     * @return {@link ServiceError}
-     */
-    int returnFrameBuffer(long cameraType, SensorFrameDescriptor carDashcamBufferDescriptor);
-
 
     /**
      * Unregisters a previously registered snapshot callback.

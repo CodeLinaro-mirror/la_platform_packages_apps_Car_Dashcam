@@ -73,6 +73,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Orchestrates recordings - Preroll, Recording Requests, snapshots.
@@ -127,13 +128,13 @@ public class RecordingOrchestrator {
         pruneOrphanedMP4Files();
 
         //Check if we have external to write to.
-        boolean hasExternal = ExternalStorageUtils.isExternalStorageWritable();
+        boolean storageWritable = ExternalStorageUtils.isStorageWritable(mContext);
 
-        if (!hasExternal) {
+        if (!storageWritable) {
             RecordingState initialState = createInitialRecordingState(null);
             notifyRecordingState(initialState, GLOBAL_CLIENT, STATE_ERROR_NO_STORAGE);
 
-            Log.e(TAG, "No external storage available, can't record!!!");
+            Log.e(TAG, "No storage available, can't record!!!");
             return;
         }
 
@@ -232,9 +233,7 @@ public class RecordingOrchestrator {
             return null;
         }
 
-        FrameRecorderSink sensorSink = new FrameRecorderSink(sensorSource,
-                buffer -> mStreamService.returnFrameBuffer(
-                        camera.getSensorId(), buffer), initialFile);
+        FrameRecorderSink sensorSink = new FrameRecorderSink(sensorSource, initialFile);
         sensorSink.start();
 
         return sensorSink;
@@ -288,6 +287,12 @@ public class RecordingOrchestrator {
                     return false;
                 }
 
+                // Stop current bad sink.
+                if (cameraRecordingState.getRecorderSink() != null) {
+                    cameraRecordingState.getRecorderSink().stop();
+                }
+
+                // Start new sink.
                 FrameRecorderSink sink = getSink(camera, file);
                 cameraRecordingState.setRecorderSink(sink);
             }
@@ -591,7 +596,10 @@ public class RecordingOrchestrator {
 
         //Get pre roll from pre roll queue
         FixedSizeCircularList<File> prerollQueue = new FixedSizeCircularList<>(minSizePreRoll);
-        prerollQueue.addAll(cameraRecordingState.getPrerollQueue().stream().toList());
+        prerollQueue.addAll(
+                cameraRecordingState.getPrerollQueue()
+                .stream()
+                .collect(Collectors.toList()));
 
         if (prerollQueue.size() < minSizePreRoll) {
             int diff = minSizePreRoll - prerollQueue.size();
@@ -599,19 +607,20 @@ public class RecordingOrchestrator {
                     .stream()
                     .filter(file -> !prerollQueue.contains(file)) // Prevent adding duplicates
                     .limit(diff)
-                    .toList();
+                    .collect(Collectors.toList());
             prerollQueue.addAll(additionalFiles);
         }
 
         //Add pre roll to current recording group files
-        cameraRecordingState.getCurrentRecordingFiles().addAll(prerollQueue.stream().toList());
+        cameraRecordingState.getCurrentRecordingFiles()
+                .addAll(prerollQueue.stream().collect(Collectors.toList()));
 
         //Creates thumbnail, adds file to state, need to make thumbnail before building playlist
         createThumbnail(recording, cameraRecordingState);
 
         // Create playlist, add preroll, add to recording, create thumbnail add to recording.
         buildPlaylist(cameraRecordingState, recording,
-                prerollQueue.stream().toList());
+                prerollQueue.stream().collect(Collectors.toList()));
 
         // If we are in a new recording, we need to add to active recordings.
         cameraRecordingState.getActiveRecordings().add(recording);
@@ -805,7 +814,7 @@ public class RecordingOrchestrator {
             list.addAll(Arrays.stream(files)
                     .map(M3u8PlaylistReader::extractRecordingMetadata)
                     .filter(Objects::nonNull)
-                    .toList());
+                    .collect(Collectors.toList()));
         }
 
         return list;
@@ -1072,13 +1081,13 @@ public class RecordingOrchestrator {
                 .stream()
                 .map(it -> new File(it.getM3u8File()))
                 .filter(Objects::nonNull)
-                .toList();
+                .collect(Collectors.toList());
 
         List<String> thumbnails = recordingMetaDataList
                 .stream()
                 .map(Recording::getThumbnailUri)
                 .filter(Objects::nonNull)
-                .toList();
+                .collect(Collectors.toList());
 
         for (File file : files) {
             String filePath = file.getAbsolutePath();

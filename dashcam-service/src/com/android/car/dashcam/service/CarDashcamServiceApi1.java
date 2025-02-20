@@ -16,6 +16,7 @@
 
 package com.android.car.dashcam.service;
 
+import android.content.Context;
 import android.os.RemoteException;
 
 import com.android.car.dashcam.recording.IRecordingDeleteResultListener;
@@ -28,7 +29,6 @@ import com.android.car.dashcam.source.ISnapshotCallback;
 import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.ISensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.utils.ExternalStorageUtils;
 
 import java.util.List;
@@ -38,10 +38,12 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     private final IRecorderModule mRecorderModule;
     private final IStreamModule mStreamModule;
     private final ITriggerModule mTriggerModule;
+    private final Context mContext;
 
-    public CarDashcamServiceApi1(IRecorderModule recorderModule,
+    public CarDashcamServiceApi1(Context context, IRecorderModule recorderModule,
             IStreamModule streamModule,
             ITriggerModule triggerModule) {
+        this.mContext = context;
         this.mRecorderModule = recorderModule;
         this.mStreamModule = streamModule;
         this.mTriggerModule = triggerModule;
@@ -49,7 +51,7 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
 
     @Override
     public boolean isStorageAvailable() {
-        return ExternalStorageUtils.isExternalStorageWritable();
+        return ExternalStorageUtils.isStorageWritable(mContext);
     }
 
     @Override
@@ -137,12 +139,6 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     public void removeStreamCallback(long cameraType, long sessionId, ISensorFrameCallback callback)
             throws RemoteException {
         mStreamModule.removeStreamCallback(cameraType, sessionId, callback);
-    }
-
-    @Override
-    public void returnFrameBuffer(long cameraType, SensorFrameDescriptor buffer)
-            throws RemoteException {
-        mStreamModule.returnFrameBuffer(cameraType, buffer);
     }
 
     @Override

@@ -105,14 +105,6 @@ public interface IStreamModule {
     void removeStreamCallback(long cameraId, long sessionId, ISensorFrameCallback callback);
 
     /**
-     * Returns a frame buffer to the stream module.
-     *
-     * @param cameraId The type of the camera.
-     * @param buffer     The frame buffer to return.
-     */
-    void returnFrameBuffer(long cameraId, SensorFrameDescriptor buffer);
-
-    /**
      * Stops the camera stream.
      *
      * @param cameraId The type of the camera.

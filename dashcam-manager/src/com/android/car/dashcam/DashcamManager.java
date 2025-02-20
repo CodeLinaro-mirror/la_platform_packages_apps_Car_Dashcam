@@ -30,7 +30,6 @@ import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.util.Log;
-import android.view.Surface;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -43,7 +42,6 @@ import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingDeleteResultListener;
 import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingStateListener;
-import com.android.car.dashcam.renderer.FrameRenderer;
 import com.android.car.dashcam.service.ICarDashcamServiceApi1;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.sink.frame.OutputSurface;
@@ -51,7 +49,6 @@ import com.android.car.dashcam.source.SnapshotCallback;
 import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.SensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.utils.ShareUtils;
 import com.android.car.dashcam.utils.VideoUtils;
 
@@ -104,15 +101,7 @@ public final class DashcamManager implements IDashcamManager {
     public void init(Observer<ServiceConnectionState> connectionStateObserver) {
         mConnectionStateMutableLiveData.observeForever(connectionStateObserver);
 
-        startDashcamService();
         connectToService();
-    }
-
-    private void startDashcamService() {
-        Intent dashcamService = new Intent();
-        dashcamService.setAction(ACTION);
-        dashcamService.setPackage(PACKAGE);
-        mContext.startForegroundService(dashcamService);
     }
 
     ServiceConnection mServiceConnection = new ServiceConnection() {
@@ -225,7 +214,6 @@ public final class DashcamManager implements IDashcamManager {
             return null;
         }
     }
-
 
     @Override
     public CameraDescription getCameraDescription(long sensorId) {
@@ -349,24 +337,6 @@ public final class DashcamManager implements IDashcamManager {
             return ERROR_REMOTE_ERROR;
         }
     }
-
-    @Override
-    public int returnFrameBuffer(long cameraId,
-            SensorFrameDescriptor carDashcamBufferDescriptor) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        try {
-            sCarDashcamService.returnFrameBuffer(cameraId, carDashcamBufferDescriptor);
-            return ERROR_NONE;
-        } catch (RemoteException exception) {
-            Log.e(TAG, "returnFrameBuffer fails! " + carDashcamBufferDescriptor.getId());
-            return ERROR_REMOTE_ERROR;
-        }
-    }
-
-    public static final int ONE_SHOT_SESSION_ID = 0;
 
     /**
      * Requests a snapshot, returns on callback

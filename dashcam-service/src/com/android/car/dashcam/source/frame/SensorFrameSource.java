@@ -16,6 +16,8 @@
 
 package com.android.car.dashcam.source.frame;
 
+import android.view.Surface;
+
 import androidx.annotation.IntDef;
 
 import com.android.car.dashcam.source.SensorSource;
@@ -25,24 +27,41 @@ import java.util.Objects;
 /** Provides frames from a sensor source */
 public abstract class SensorFrameSource implements SensorSource {
 
-    public static final int ERROR = -1;
+    public static final int ERROR = -2;
+    public static final int RECOVERING = -1;
     public static final int IDLE = 0;
-    public static final int PLAYING = 1;
-    @IntDef(value = {ERROR, IDLE, PLAYING})
+    public static final int OPENING = 1;
+    public static final int OPENED = 2;
+    public static final int CONFIGURING = 3;
+    public static final int CONFIGURED = 4;
+    public static final int ACTIVE = 5;
+    public static final int CLOSING = 6;
+
+    @IntDef(value = {ERROR, RECOVERING, IDLE, OPENING, OPENED, CONFIGURING, CONFIGURED, ACTIVE,
+            CLOSING})
     public @interface ProducerStatus {
     }
 
     @ProducerStatus
-    public int mStatus = IDLE;
+    protected int mStatus = IDLE;
     long mCameraType;
 
     SensorFrameSource(long cameraType) {
         this.mCameraType = cameraType;
     }
 
+    @Override
     public long getSensorId() {
         return mCameraType;
     }
+
+    /** Return the status of source*/
+    public @ProducerStatus int getStatus() {
+        return mStatus;
+    }
+
+    /** Is source running/ producing frames, or is it in idle or error state */
+    public abstract boolean isRunning();
 
     /** Initiates frame acquisition */
     public abstract void start();
@@ -58,9 +77,6 @@ public abstract class SensorFrameSource implements SensorSource {
 
     /** Checks if we have any sinks set up */
     public abstract boolean inSinkAttached();
-
-    /** Release frame */
-    public abstract void releaseFrame(SensorFrameDescriptor frame);
 
     /** Returns the width and height of frames returned by this source */
     public abstract int[] getResolution();
