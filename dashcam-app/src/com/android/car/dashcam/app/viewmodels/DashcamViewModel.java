@@ -17,6 +17,7 @@
 package com.android.car.dashcam.app.viewmodels;
 
 import android.Manifest;
+import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -418,8 +419,8 @@ public class DashcamViewModel extends AndroidViewModel {
     }
 
     /** Attempts to eject drive. Callback returns success boolean */
-    public void ejectDrive(StorageVolume volume, Consumer<Boolean> callback) {
-        mStorageRepo.ejectVolume(getApplication(), volume, callback);
+    public void ejectDrive(Activity activity, StorageVolume volume, Consumer<Boolean> callback) {
+        mStorageRepo.ejectVolume(activity, volume, callback);
     }
 
     /** Returns bool isStorageAvailable */

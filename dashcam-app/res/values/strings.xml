@@ -89,8 +89,10 @@
     <string name="settings_active_cameras_label">Active Cameras</string>
     <string name="settings_manage_footage_label">Manage footage</string>
     <string name="settings_manage_footage_desc">Record to your personal storage device. Recordings are captured and saved to your Clips.</string>
+    <string name="settings_storage_internal_name">Internal storage</string>
     <string name="settings_storage_space">%1$s used out of %2$s</string>
     <string name="settings_storage_last_used">Last used %1$s</string>
+    <string name="settings_storage_last_used_never">Never used</string>
     <string name="settings_storage_eject">Eject device</string>
     <string name="eject_dialog_title">Eject storage device?</string>
     <string name="eject_dialog_message">"Confirm that you want to eject storage device %1$s."</string>
@@ -100,8 +102,8 @@
 
     <!-- Welcome Screen -->
     <string name="welcome_header">Welcome to Dashcam</string>
-    <string name="welcome_body">First start, press start</string>
-    <string name="welcome_button">Start</string>
+    <string name="welcome_body">Storage found, ready to start</string>
+    <string name="welcome_button">Start Dashcam</string>
     <string name="error_header_generic">DashCam Error %1$s</string>
     <string name="error_body_generic">"We have encountered an unrecoverable error, please restart
         Dashcam.\n%1$s"</string>

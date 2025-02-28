@@ -23,7 +23,7 @@ aaosAppsBuildCfg { jdkToolchain.set(17) }
 android {
     namespace = "com.android.car.dashcam.m3u8lib"
 
-    defaultConfig { minSdk = 34 }
+    defaultConfig { minSdk = 31 }
 
     buildTypes {
         getByName("release") { isMinifyEnabled = true }

@@ -313,10 +313,20 @@ public class PreviewController extends Controller {
     }
 
     private void updateCounter(long timeMs) {
-        long currentMinutes = (timeMs / 1000) / 60;
+        long currentHours = (timeMs / 1000) / 3600;
+        long currentMinutes = ((timeMs / 1000) % 3600) / 60;
         long currentSeconds = (timeMs / 1000) % 60;
-        String formattedCurrentTime = String.format(Locale.getDefault(), "%02d:%02d",
-                currentMinutes, currentSeconds);
+
+        String formattedCurrentTime;
+
+        if (currentHours > 0) {
+            formattedCurrentTime = String.format(Locale.getDefault(), "%02d:%02d:%02d",
+                    currentHours, currentMinutes, currentSeconds);
+        } else {
+            formattedCurrentTime = String.format(Locale.getDefault(), "%02d:%02d",
+                    currentMinutes, currentSeconds);
+        }
+
         if (mHeaderText != null) {
             mHeaderText.setText(formattedCurrentTime);
         }
