@@ -33,7 +33,6 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
             externalNativeBuild { cmake { cppFlags += listOf("-O3", "-DNDEBUG") } }
         }
         debug {
@@ -92,10 +91,7 @@ android {
 dependencies {
     implementation("androidx.annotation:annotation:1.8.2")
     implementation("androidx.core:core:1.12.0")
-    implementation("androidx.lifecycle:lifecycle-livedata:2.8.7") {
-        // b/394849939 - Workaround for b/343735749
-        exclude(group = "androidx.lifecycle", module = "lifecycle-viewmodel-desktop")
-    }
+    implementation("androidx.lifecycle:lifecycle-livedata:2.8.7")
 
     compileOnly(files(gradle.extra["lib_car_system_stubs"]))
     implementation(project(":m3u8lib"))

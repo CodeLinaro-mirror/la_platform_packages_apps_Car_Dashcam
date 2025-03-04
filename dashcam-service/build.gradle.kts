@@ -136,7 +136,6 @@ dependencies {
     androidTestImplementation("org.robolectric:robolectric:4.10")
     androidTestImplementation(project(":car-dashcam-service"))
 
-    compileOnly(files(gradle.extra["lib_system_stubs"]))
     compileOnly(files(gradle.extra["lib_car_system_stubs"]))
     implementation(project(":m3u8lib"))
 }
