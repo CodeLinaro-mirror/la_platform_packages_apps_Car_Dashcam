@@ -111,7 +111,6 @@ android {
 dependencies {
     implementation("androidx.annotation:annotation:1.8.2")
     implementation("androidx.core:core:1.12.0")
-    implementation("androidx.legacy:legacy-support-v4:1.0.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.lifecycle:lifecycle-livedata:2.6.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.6.2")
