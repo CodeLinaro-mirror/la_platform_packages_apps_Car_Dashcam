@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (C) 2025 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:viewportWidth="88"
+    android:viewportHeight="88"
+    android:width="88dp"
+    android:height="88dp">
+    <path
+        android:pathData="M44 0H44A44 44 0 0 1 88 44V44A44 44 0 0 1 44 88H44A44 44 0 0 1 0 44V44A44 44 0 0 1 44 0Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M44 23.4668L85.9156 96.0668H2.08435L44 23.4668Z"
+        android:fillColor="#C0CDFF" />
+    <path
+        android:pathData="M32.2666 23.4668H55.7333A20.5333 20.5333 0 0 1 76.2666 44.0001V44.0002A20.5333 20.5333 0 0 1 55.7333 64.5335H32.2666A20.5333 20.5333 0 0 1 11.7333 44.0002V44.0001A20.5333 20.5333 0 0 1 32.2666 23.4668Z"
+        android:fillColor="#000C35" />
+    <path
+        android:pathData="M34.4736 39.9668C38.7075 32.6335 49.2922 32.6335 53.5261 39.9668L76.3892 79.5668C80.6231 86.9001 75.3307 96.0668 66.8629 96.0668H21.1368C12.669 96.0668 7.3766 86.9001 11.6105 79.5668L34.4736 39.9668Z"
+        android:fillColor="#032AB8" />
+    <path
+        android:pathData="M44.00005 32.333H44.00005A11.66665 11.66665 0 0 1 55.6667 43.99965V43.99965A11.66665 11.66665 0 0 1 44.00005 55.6663H44.00005A11.66665 11.66665 0 0 1 32.3334 43.99965V43.99965A11.66665 11.66665 0 0 1 44.00005 32.333Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#7C96F2"
+        android:strokeWidth="6" />
+    <path
+        android:pathData="M22.00003 35.2002H22.00004A2.93333 2.93333 0 0 1 24.93337 38.13353V38.13354A2.93333 2.93333 0 0 1 22.00004 41.06687H22.00003A2.93333 2.93333 0 0 1 19.0667 38.13354V38.13353A2.93333 2.93333 0 0 1 22.00003 35.2002Z"
+        android:fillColor="#FFFFFF" />
+</vector>

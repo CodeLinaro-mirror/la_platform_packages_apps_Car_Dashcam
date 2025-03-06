@@ -24,6 +24,7 @@ import com.android.car.dashcam.m3u8lib.M3u8Playlist;
 import com.android.car.dashcam.m3u8lib.elements.Custom;
 import com.android.car.dashcam.m3u8lib.elements.Element;
 import com.android.car.dashcam.m3u8lib.elements.Encoding;
+import com.android.car.dashcam.m3u8lib.elements.MetaData;
 import com.android.car.dashcam.m3u8lib.elements.ProgramDateTime;
 import com.android.car.dashcam.m3u8lib.elements.StreamInfo;
 import com.android.car.dashcam.recording.Recording;
@@ -36,7 +37,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** reads m3u8 playlists */
 public class M3u8PlaylistReader {
@@ -137,7 +140,24 @@ public class M3u8PlaylistReader {
             RecordingLength recordingLength = new RecordingLength(RecordingLength.DEFINITE,
                     lengthSeconds * 1000);
 
-            List<String> segments = parsePlaylistToFiles(m3u8File);
+            List<Element> segments = playlist.getSegments();
+            Map<String, Long> segmentMap = new HashMap<>();
+            for(Element segment: segments) {
+                String startTimeString = segment.getAttributes().get("START-TIME");
+                long startTimestamp = timeStringToTimeStamp(startTimeString);
+                String path = segment.getAttributes().get(Element.KEY_PATH);
+                segmentMap.put(path, startTimestamp);
+            }
+
+            Map<Long, String> eventMap  = new HashMap<>();
+            List<MetaData> metaDataElements = playlist.getElements(MetaData.class);
+            metaDataElements.forEach(it -> {
+                String timestampString = it.getAttributes().get(MetaData.KEY_REQUIRED_TIME_STAMP);
+                LocalDateTime dateTime = LocalDateTime.parse(timestampString, FORMATTER);
+                long timestamp = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+                String name = it.getAttributes().get(MetaData.KEY_REQUIRED_META_DATA_NAME);
+                eventMap.put(timestamp, name);
+            });
 
             String endTimeString = "";
             Custom endTimeElement = playlist.getCustomElement("EXT-X-ENDTIME");
@@ -148,7 +168,7 @@ public class M3u8PlaylistReader {
 
             return new Recording(cameraType, clientId, thumbnailUri, m3u8File.getAbsolutePath(),
                     startTime, resolution, duration, recordingLength, encodingString,
-                    bitrate, location, sessionId, groupId, segments, endTime);
+                    bitrate, location, sessionId, groupId, segmentMap, eventMap, endTime);
 
         } catch (IOException | IllegalArgumentException e) {
             Log.e(TAG, "Error reading RecordingMetaData", e);
@@ -170,7 +190,8 @@ public class M3u8PlaylistReader {
      * @throws IOException issue reading file
      */
     public static List<String> parsePlaylistToFiles(File m3u8PlaylistFile) throws IOException {
-        List<String> segmentFilePaths = new ArrayList<>();
+       List<String> segmentFilePaths = new ArrayList<>();
+
         try (FileInputStream fis = new FileInputStream(m3u8PlaylistFile)) {
             M3u8Playlist playlist = M3u8Playlist.read(fis);
             List<Element> segments = playlist.getSegments();

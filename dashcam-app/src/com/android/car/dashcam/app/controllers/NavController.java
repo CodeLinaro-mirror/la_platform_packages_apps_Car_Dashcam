@@ -92,7 +92,7 @@ public class NavController extends Controller {
     }
 
     @Override
-    public void restoreInstanceState(@Nullable Bundle inState) {
+    public void restoreInstanceState(Bundle inState) {
         if (inState != null) {
             mCurrentNavState = inState.getInt(NAV_STATE_KEY, NO_VIEW);
         } else {
@@ -103,9 +103,11 @@ public class NavController extends Controller {
     }
 
     @Override
-    public void saveInstanceState(@NonNull Bundle outState) {
+    public void saveInstanceState(Bundle outState) {
         super.saveInstanceState(outState);
-        outState.putInt(NAV_STATE_KEY, mCurrentNavState);
+        if (outState != null) {
+            outState.putInt(NAV_STATE_KEY, mCurrentNavState);
+        }
     }
 
     /** Sets the Navigation state */

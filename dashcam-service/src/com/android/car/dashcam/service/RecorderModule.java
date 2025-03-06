@@ -42,6 +42,7 @@ import com.android.car.dashcam.recording.RecordingStateListener;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -52,7 +53,8 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     public static final String TAG = RecorderModule.class.getSimpleName();
     public static final int NO_INIT_ERROR = 0;
     private Context mContext;
-    private final RemoteCallbackList<IRecordingStateListener> mListeners = new RemoteCallbackList();
+    private final RemoteCallbackList<IRecordingStateListener> mListeners =
+            new RemoteCallbackList<>();
     RecordingOrchestrator mRecordingOrchestrator;
     Handler mHandler;
     ReentrantLock mLock = new ReentrantLock();
@@ -211,7 +213,7 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     }
 
     private void grantUriPermissionsForRecording(Recording recording) {
-        List<String> segmentFilePaths = recording.getRecordedSegments();
+        Set<String> segmentFilePaths = recording.getRecordedSegments().keySet();
 
         try {
             // Grant permissions for each segment file

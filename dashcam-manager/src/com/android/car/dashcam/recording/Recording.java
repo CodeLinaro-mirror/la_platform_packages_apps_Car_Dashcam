@@ -22,8 +22,9 @@ import android.os.Parcelable;
 
 import androidx.annotation.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -33,12 +34,13 @@ public final class Recording implements Parcelable {
 
     private final long mSessionId;
     private final long mGroupId;
-    /** This is the timestamp of where the recording was started, there is a pre roll which will
-     * start before this, so use this value to know the trigger of a recording but don't use it to
-     * calculate when the first segment of a recording starts, use first segment timestamp */
+    /**
+     * Start time of first segment in the RecordedSegmentMap, not the first trigger. EventMap
+     * will have the timestamps of triggers.
+     */
     private final long mStartTimestampMs;
     private final long mEndTimestampMs;
-    private final List<String> mRecordedSegments;
+    private final Map<String, Long> mRecordedSegmentMap;
     private final RecordingLength mRecordingLength;
     private transient String mClientId;
     private final long mSensorId;
@@ -49,12 +51,15 @@ public final class Recording implements Parcelable {
     private final String mVideoCodec;
     private final int mVideoBitrate;
     private final Location mLocation;
+    // Time stamp to event name of triggers for this recording.
+    private final Map<Long, String> mEventMap;
 
     public Recording(long sensorId, String clientId, @Nullable String thumbnailUri,
             @Nullable String m3u8File, long startTimestampMs, String resolution,
             long segmentLengthMs, RecordingLength recordingLength, String videoCodec,
             int videoBitrate, @Nullable Location location, long sessionId, long groupId,
-            @Nullable List<String> segments, long endTimestampMs) {
+            @Nullable Map<String, Long> segments, @Nullable Map<Long, String> eventMap,
+            long endTimestampMs) {
         this.mSensorId = sensorId;
         this.mClientId = clientId;
         this.mThumbnailUri = thumbnailUri;
@@ -68,7 +73,8 @@ public final class Recording implements Parcelable {
         this.mSessionId = sessionId;
         this.mGroupId = groupId;
         this.mStartTimestampMs = startTimestampMs;
-        this.mRecordedSegments = segments == null ? new ArrayList<>() : segments;
+        this.mRecordedSegmentMap = segments == null ? new HashMap<>() : segments;
+        this.mEventMap = eventMap;
         this.mEndTimestampMs = endTimestampMs;
     }
 
@@ -77,8 +83,12 @@ public final class Recording implements Parcelable {
         mGroupId = in.readLong();
         mStartTimestampMs = in.readLong();
         mEndTimestampMs = in.readLong();
-        mRecordedSegments =  new ArrayList<>();
-        in.readStringList(mRecordedSegments);
+        mRecordedSegmentMap = new HashMap<>();
+        Map<String, Long> segmentMap = in.readHashMap(Map.class.getClassLoader(),
+                String.class, Long.class);
+        if (segmentMap != null) {
+            mRecordedSegmentMap.putAll(segmentMap);
+        }
         mRecordingLength = in.readParcelable(RecordingLength.class.getClassLoader(),
                 RecordingLength.class);
         mSensorId = in.readLong();
@@ -89,6 +99,12 @@ public final class Recording implements Parcelable {
         mVideoCodec = in.readString();
         mVideoBitrate = in.readInt();
         mLocation = in.readParcelable(Location.class.getClassLoader(), Location.class);
+        mEventMap = new HashMap<>();
+        Map<Long, String> eventMap = in.readHashMap(Map.class.getClassLoader(),
+                Long.class, String.class);
+        if (eventMap != null) {
+            mEventMap.putAll(eventMap);
+        }
     }
 
     public static final Creator<Recording> CREATOR = new Creator<>() {
@@ -114,7 +130,7 @@ public final class Recording implements Parcelable {
         dest.writeLong(mGroupId);
         dest.writeLong(mStartTimestampMs);
         dest.writeLong(mEndTimestampMs);
-        dest.writeStringList(mRecordedSegments);
+        dest.writeMap(mRecordedSegmentMap);
         dest.writeParcelable(mRecordingLength, flags);
         dest.writeLong(mSensorId);
         dest.writeString(mM3u8File);
@@ -124,6 +140,7 @@ public final class Recording implements Parcelable {
         dest.writeString(mVideoCodec);
         dest.writeInt(mVideoBitrate);
         dest.writeParcelable(mLocation, flags);
+        dest.writeMap(mEventMap);
     }
 
     public long getSessionId() {
@@ -134,12 +151,6 @@ public final class Recording implements Parcelable {
         return mGroupId;
     }
 
-    /**
-     * Timestamp of first trigger that triggered recording, not inclusive of pre roll. To
-     * calculate the start of the recording includisve of pre roll, look at timestamp of first
-     * segment in {@link Recording#getRecordedSegments()}
-     * @return timestamp in Ms from epoch of first trigger.
-     */
     public long getStartTimestampMs() {
         return mStartTimestampMs;
     }
@@ -148,8 +159,8 @@ public final class Recording implements Parcelable {
         return mEndTimestampMs;
     }
 
-    public List<String> getRecordedSegments() {
-        return mRecordedSegments;
+    public Map<String, Long> getRecordedSegments() {
+        return Collections.unmodifiableMap(mRecordedSegmentMap);
     }
 
     public RecordingLength getRecordingLength() {
@@ -190,6 +201,10 @@ public final class Recording implements Parcelable {
 
     public String getClientId() {
         return mClientId;
+    }
+
+    public Map<Long, String> getEventMap() {
+        return Collections.unmodifiableMap(mEventMap);
     }
 
     @Override

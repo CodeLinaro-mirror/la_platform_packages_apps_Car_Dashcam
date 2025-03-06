@@ -37,53 +37,52 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileTime;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.concurrent.TimeUnit;
 
 /** Writes m3u8 playlists */
 public class M3u8PlaylistWriter {
     private static final String TAG = M3u8PlaylistWriter.class.getSimpleName();
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
-    private PrintWriter mWriter;
     private final M3u8Playlist mM3u8PlayList;
     private boolean mStreamInfoWritten = false;
+    private final Object fileLock = new Object();
+    private final File mOutputFile;
+
 
     /**
      * Creates an M3U8 playlist writer with initial metadata and file descriptors.
      *
      * @param outputFile File where the M3U8 playlist will be written.
-     * @throws IOException If an error occurs while writing the playlist.
      */
-    public M3u8PlaylistWriter(File outputFile) throws IOException {
-        this.mWriter = new PrintWriter(
-                new OutputStreamWriter(new FileOutputStream(outputFile), StandardCharsets.UTF_8),
-                true);
+    public M3u8PlaylistWriter(File outputFile) {
+        this.mOutputFile = outputFile;
         this.mM3u8PlayList = new M3u8Playlist();
+    }
+
+    public boolean hasHeader() {
+        return mM3u8PlayList.containsElement(Header.class);
     }
 
     /**
      * Writes the initial elements including resolution, thumbnail, preroll segments.
      */
     public void addHeader(Recording recording) {
-
-        try {
-            writeHeader(recording);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        synchronized (fileLock) {
+            // Only need 1, call remove to remove if want to overwrite.
+            if (hasHeader()) return;
+            try (PrintWriter writer = createWriter(true)) {
+                writeHeader(recording, writer);
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
         }
     }
 
-    private void writeHeader(Recording recording) throws IOException {
+    private void writeHeader(Recording recording, PrintWriter writer) throws IOException {
         Log.d(TAG, "writeHeader: Attempting to write this metadata: " + recording);
 
         if (!mStreamInfoWritten) {
@@ -92,12 +91,12 @@ public class M3u8PlaylistWriter {
             String resolution = recording.getResolution();
 
             Element header = new Header(null);
-            mM3u8PlayList.addAndWriteElement(header, mWriter);
+            mM3u8PlayList.addAndWriteElement(header, writer);
 
             LinkedHashMap<String, String> encodingMap = new LinkedHashMap<>();
             encodingMap.put(Encoding.KEY_REQUIRED_ENCODING, "utf-8");
             Element encoding = new Encoding(encodingMap);
-            mM3u8PlayList.addAndWriteElement(encoding, mWriter);
+            mM3u8PlayList.addAndWriteElement(encoding, writer);
 
             LinkedHashMap<String, String> streamInfMap = new LinkedHashMap<>();
             streamInfMap.put(StreamInfo.KEY_REQUIRED_BITRATE,
@@ -112,7 +111,7 @@ public class M3u8PlaylistWriter {
                         location.getLongitude()));
             }
             Element streamInfo = new StreamInfo(streamInfMap);
-            mM3u8PlayList.addAndWriteElement(streamInfo, mWriter);
+            mM3u8PlayList.addAndWriteElement(streamInfo, writer);
 
 
             String startTime =
@@ -120,51 +119,56 @@ public class M3u8PlaylistWriter {
             LinkedHashMap<String, String> programDateMap = new LinkedHashMap<>();
             programDateMap.put(ProgramDateTime.KEY_REQUIRED_DATE_TIME, startTime);
             Element programDateTime = new ProgramDateTime(programDateMap);
-            mM3u8PlayList.addAndWriteElement(programDateTime, mWriter);
+            mM3u8PlayList.addAndWriteElement(programDateTime, writer);
 
             LinkedHashMap<String, String> snapShotMap = new LinkedHashMap<>();
             snapShotMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-SNAPSHOT-URI");
             snapShotMap.put(Custom.KEY_ELEMENT_VALUE, thumbnail);
             Element snapShot = new Custom(snapShotMap);
-            mM3u8PlayList.addAndWriteElement(snapShot, mWriter);
+            mM3u8PlayList.addAndWriteElement(snapShot, writer);
 
             LinkedHashMap<String, String> cameraMap = new LinkedHashMap<>();
             cameraMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-CAMERA-TYPE");
             cameraMap.put(Custom.KEY_ELEMENT_VALUE, String.valueOf(recording.getSensorId()));
             Element cameraType = new Custom(cameraMap);
-            mM3u8PlayList.addAndWriteElement(cameraType, mWriter);
+            mM3u8PlayList.addAndWriteElement(cameraType, writer);
 
             LinkedHashMap<String, String> sessionMap = new LinkedHashMap<>();
             sessionMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-SESSION-ID");
             sessionMap.put(Custom.KEY_ELEMENT_VALUE, String.valueOf(recording.getSessionId()));
             Element sessionType = new Custom(sessionMap);
-            mM3u8PlayList.addAndWriteElement(sessionType, mWriter);
+            mM3u8PlayList.addAndWriteElement(sessionType, writer);
 
             LinkedHashMap<String, String> groupIdMap = new LinkedHashMap<>();
             groupIdMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-GROUP-ID");
             groupIdMap.put(Custom.KEY_ELEMENT_VALUE, String.valueOf(recording.getGroupId()));
             Element groupIdType = new Custom(groupIdMap);
-            mM3u8PlayList.addAndWriteElement(groupIdType, mWriter);
+            mM3u8PlayList.addAndWriteElement(groupIdType, writer);
 
             LinkedHashMap<String, String> clientIdMap = new LinkedHashMap<>();
             clientIdMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-CLIENT-ID");
             clientIdMap.put(Custom.KEY_ELEMENT_VALUE, recording.getClientId());
             Element clientIdType = new Custom(clientIdMap);
-            mM3u8PlayList.addAndWriteElement(clientIdType, mWriter);
+            mM3u8PlayList.addAndWriteElement(clientIdType, writer);
 
             mStreamInfoWritten = true;
         }
     }
 
-    /** Adds {@link PlaylistMetaDataElement} to playlist */
-    public void addPlaylistMetaDataElement(PlaylistMetaDataElement playlistMetaDataElement)
-            throws IOException {
-        LinkedHashMap<String, String> playListMap = new LinkedHashMap<>();
-        playListMap.put(MetaData.KEY_REQUIRED_META_DATA_NAME, playlistMetaDataElement.mEventName);
-        playListMap.put(MetaData.KEY_REQUIRED_TIME_STAMP,
-                timeStampMsToFormattedString(playlistMetaDataElement.mEventTimestampMs));
-        Element metaData = new MetaData(playListMap);
-        mM3u8PlayList.addAndWriteElement(metaData, mWriter);
+    /** Adds event to playlist metadata */
+    public void addPlaylistMetaDataElement(String name, long timestampMs) {
+        synchronized (fileLock) {
+            try (PrintWriter writer = createWriter(true)) {
+                LinkedHashMap<String, String> playListMap = new LinkedHashMap<>();
+                playListMap.put(MetaData.KEY_REQUIRED_META_DATA_NAME, name);
+                playListMap.put(MetaData.KEY_REQUIRED_TIME_STAMP,
+                        timeStampMsToFormattedString(timestampMs));
+                Element metaData = new MetaData(playListMap);
+                mM3u8PlayList.addAndWriteElement(metaData, writer);
+            } catch (IOException e) {
+                Log.e(TAG, "Error adding metadata element", e);
+            }
+        }
     }
 
     /**
@@ -173,27 +177,24 @@ public class M3u8PlaylistWriter {
      * @param file     File for the media segment.
      * @param recording Metadata for the file.
      */
-    public void addSegment(File file, Recording recording) throws IOException {
-        long duration = recording.getSegmentLengthMs();
-
-        // This is when the recording segment was created. We can use this to make a timeline.
-        String startTime;
-        Path filePath = file.toPath();
-        BasicFileAttributes attr;
-        try {
-            attr = Files.readAttributes(filePath, BasicFileAttributes.class);
-            FileTime creationTime = attr.creationTime();
-            startTime = timeStampMsToFormattedString(creationTime.to(TimeUnit.MILLISECONDS));
-        } catch (IOException e) {
-            Log.w(TAG, "Failed getting file creation timestamp", e);
-            startTime = timeStampMsToFormattedString(ZonedDateTime.now(
-                    ZoneId.systemDefault()).toInstant().toEpochMilli());
+    public void addSegment(File file, long timestampMs, Recording recording) {
+        synchronized (fileLock) {
+            try (PrintWriter writer = createWriter(true)) {
+                writeSegment(file, timestampMs, recording, writer);
+            } catch (IOException e) {
+                Log.e(TAG, "Error adding segment", e);
+            }
         }
+    }
+
+    private void writeSegment(File file, long timestamp, Recording recording, PrintWriter writer)
+            throws IOException {
+        long duration = recording.getSegmentLengthMs();
+        String startTime = timeStampMsToFormattedString(timestamp);
 
         LinkedHashMap<String, String> map = new LinkedHashMap<>();
-
         map.put(ExtInf.KEY_ELEMENT_VALUE, String.valueOf(duration / 1000.0));
-        map.put("START-TIME", startTime); // Start of recording segment
+        map.put("START-TIME", startTime);
         Location location = recording.getLocation();
         if (location != null) {
             map.put("LOCATION", String.format(Locale.getDefault(), "%s:%s",
@@ -201,54 +202,81 @@ public class M3u8PlaylistWriter {
         }
         map.put(ExtInf.KEY_REQUIRED_PATH, file.getAbsolutePath());
         Element element = new ExtInf(map);
-        mM3u8PlayList.addAndWriteElement(element, mWriter);
+        mM3u8PlayList.addAndWriteElement(element, writer);
     }
 
     /** Removes a segment from the specified file if present. */
     public void removeSegment(File segmentFile, Recording recording) {
-        try {
-            mM3u8PlayList.removeSegment(segmentFile.getAbsolutePath());
-
-            File m3u8File = new File(recording.getM3u8File());
-            mWriter.close();
-
-            mWriter = new PrintWriter(new OutputStreamWriter(
-                    new FileOutputStream(m3u8File), StandardCharsets.UTF_8), true);
-
-            mM3u8PlayList.writePlaylist(mWriter);
-        } catch (IOException e) {
-            Log.e(TAG, "Error removing segment from playlist", e);
+        synchronized (fileLock) {
+            boolean append = false; // Just rewrite, don't deal with file editing.
+            try (PrintWriter writer = createWriter(append)) {
+                mM3u8PlayList.removeSegment(segmentFile.getAbsolutePath());
+                mM3u8PlayList.writePlaylist(writer);
+            } catch (IOException e) {
+                Log.e(TAG, "Error removing segment from playlist", e);
+            }
         }
+    }
+
+    /** Checks if has duration element */
+    public boolean hasDuration() {
+        return mM3u8PlayList.containsElementByName("EXT-X-DURATION");
     }
 
     /** Adds duration elements to playlist */
-    public void setDuration(long durationMs) throws IOException {
-        LinkedHashMap<String, String> durationMap = new LinkedHashMap<>();
-        durationMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-DURATION");
-        durationMap.put(Custom.KEY_ELEMENT_VALUE, String.valueOf(durationMs));
-        Element durationType = new Custom(durationMap);
-        mM3u8PlayList.addAndWriteElement(durationType, mWriter);
+    public void setDuration(long durationMs) {
+        synchronized (fileLock) {
+            // Only need 1, call remove to remove if want to overwrite.
+            if (hasDuration()) return;
+            try (PrintWriter writer = createWriter(true)) {
+                LinkedHashMap<String, String> durationMap = new LinkedHashMap<>();
+                durationMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-DURATION");
+                durationMap.put(Custom.KEY_ELEMENT_VALUE, String.valueOf(durationMs));
+                Element durationType = new Custom(durationMap);
+                mM3u8PlayList.addAndWriteElement(durationType, writer);
+            } catch (IOException e) {
+                Log.e(TAG, "Error setting duration", e);
+            }
+        }
+    }
+
+    /** Checks if has end time element */
+    public boolean hasEndTime() {
+        return mM3u8PlayList.containsElementByName("EXT-X-ENDTIME");
     }
 
     /** Set the end time of the playlist */
-    public void setEndTime(long endTimestampMs) throws IOException {
-        String endTime =
-                timeStampMsToFormattedString(endTimestampMs);
-        LinkedHashMap<String, String> endMap = new LinkedHashMap<>();
-        endMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-ENDTIME");
-        endMap.put(Custom.KEY_ELEMENT_VALUE, endTime);
-        Element endType = new Custom(endMap);
-        mM3u8PlayList.addAndWriteElement(endType, mWriter);
+    public void setEndTime(long endTimestampMs) {
+        synchronized (fileLock) {
+            // Only need 1, call remove to remove if want to overwrite.
+            if(hasEndTime()) return;
+            try (PrintWriter writer = createWriter(true)) {
+                String endTime = timeStampMsToFormattedString(endTimestampMs);
+                LinkedHashMap<String, String> endMap = new LinkedHashMap<>();
+                endMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-ENDTIME");
+                endMap.put(Custom.KEY_ELEMENT_VALUE, endTime);
+                Element endType = new Custom(endMap);
+                mM3u8PlayList.addAndWriteElement(endType, writer);
+            } catch (IOException e) {
+                Log.e(TAG, "Error setting end time", e);
+            }
+        }
     }
 
-    /** Close and flush writer */
+    /** Close session, write endlist */
     public void close() {
-        try {
-            mM3u8PlayList.addAndWriteElement(new EndList(), mWriter);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        synchronized (fileLock) {
+            try (PrintWriter writer = createWriter(true)) {
+                mM3u8PlayList.addAndWriteElement(new EndList(), writer);
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
         }
-        mWriter.close();
+    }
+
+    private PrintWriter createWriter(boolean append) throws IOException {
+        return new PrintWriter(new OutputStreamWriter(new FileOutputStream(mOutputFile, append),
+                StandardCharsets.UTF_8), true);
     }
 
     private String timeStampMsToFormattedString(long timeStampMs) {

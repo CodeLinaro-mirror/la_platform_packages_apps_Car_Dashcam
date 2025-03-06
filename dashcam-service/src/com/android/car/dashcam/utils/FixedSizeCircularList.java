@@ -171,4 +171,9 @@ public class FixedSizeCircularList<T> implements Iterable<T> {
     public int capacity() {
         return mCapacity;
     }
+
+    /** List contains logic */
+    public boolean contains(T file) {
+        return mList.contains(file);
+    }
 }

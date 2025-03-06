@@ -20,7 +20,6 @@ import android.os.Parcel;
 import android.os.Parcelable;
 
 import androidx.annotation.IntDef;
-import androidx.annotation.Nullable;
 
 import com.android.car.dashcam.sink.data.TriggerDesc;
 
@@ -54,6 +53,7 @@ public class RecordingState implements Parcelable {
     public static final String GLOBAL_CLIENT = "global_client";
 
     /** 0 indicated preroll recording. */
+    //TODO: Make a list, we can have more than one recording session per camera.
     @RecordingSession
     private long mSessionId;
     private long mGroupId;
@@ -63,16 +63,6 @@ public class RecordingState implements Parcelable {
     private TriggerDesc mTrigger;
     private @State int mState;
     private transient String mClientId = "GLOBAL_CLIENT";
-
-    public RecordingState(@Nullable RecordingState previousState) {
-        if (previousState == null) return;
-        this.mSessionId = previousState.mSessionId;
-        this.mCameraId = previousState.mCameraId;
-        this.mCurrRecordingLengthSeconds = previousState.mCurrRecordingLengthSeconds;
-        this.mTrigger = previousState.mTrigger;
-        this.mState = previousState.mState;
-        this.mGroupId = previousState.getGroupId();
-    }
 
     public RecordingState(long sessionId, long groupId, long cameraId, TriggerDesc trigger,
             int state) {
