@@ -64,6 +64,6 @@ android {
 }
 
 dependencies {
-    implementation("androidx.annotation:annotation:1.8.2")
-    implementation("androidx.core:core:1.13.1")
+    implementation(libs.androidx.annotation)
+    implementation(libs.androidx.core)
 }

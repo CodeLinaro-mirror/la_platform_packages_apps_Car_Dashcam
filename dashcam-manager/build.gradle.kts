@@ -87,9 +87,9 @@ android {
 }
 
 dependencies {
-    implementation("androidx.annotation:annotation:1.8.2")
-    implementation("androidx.core:core:1.12.0")
-    implementation("androidx.lifecycle:lifecycle-livedata:2.8.7")
+    implementation(libs.androidx.annotation)
+    implementation(libs.androidx.core)
+    implementation(libs.androidx.lifecycle.livedata)
 
     compileOnly(files(gradle.extra["lib_car_system_stubs"]))
     implementation(project(":m3u8lib"))
