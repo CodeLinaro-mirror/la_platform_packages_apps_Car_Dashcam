@@ -87,10 +87,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core:1.15.0")
 
-    implementation("androidx.lifecycle:lifecycle-livedata:2.8.7") {
-        // b/394849939 - Workaround for b/343735749
-        exclude(group = "androidx.lifecycle", module = "lifecycle-viewmodel-desktop")
-    }
+    implementation("androidx.lifecycle:lifecycle-livedata:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-android:2.8.7")
 

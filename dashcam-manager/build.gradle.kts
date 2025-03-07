@@ -36,7 +36,6 @@ android {
             externalNativeBuild { cmake { cppFlags += listOf("-O3", "-DNDEBUG") } }
         }
         debug {
-            isMinifyEnabled = false
             isJniDebuggable = true
             externalNativeBuild { ndkBuild { cFlags += listOf("-DDEBUG=1") } }
         }
@@ -49,7 +48,6 @@ android {
             java.srcDirs("src")
             aidl.srcDirs("src")
             res.srcDirs("res")
-            jni.srcDirs("cpp")
             manifest.srcFile("AndroidManifest.xml")
         }
     }
