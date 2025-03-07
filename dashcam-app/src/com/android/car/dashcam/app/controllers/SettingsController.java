@@ -16,12 +16,12 @@
 
 package com.android.car.dashcam.app.controllers;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.storage.StorageVolume;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -70,11 +70,11 @@ public class SettingsController extends Controller implements
 
     public SettingsController(ViewGroup container, HeaderController headerController,
             NavController navController, DashcamViewModel dashcamViewModel,
-            LifecycleOwner lifecycleOwner) {
+            Activity activity) {
         super(container,
                 LayoutInflater.from(container.getContext())
                         .inflate(R.layout.content_settings, container, false),
-                dashcamViewModel, lifecycleOwner);
+                dashcamViewModel, (LifecycleOwner) activity);
 
         mHeaderController = headerController;
         mNavController = navController;
@@ -86,7 +86,7 @@ public class SettingsController extends Controller implements
 
         mCameraListAdapter = new CameraListAdapter(new ArrayList<>(), this);
         mStorageListAdapter = new StorageListAdapter(new ArrayList<>(),
-                (volume) -> requestEject(container.getContext(), volume.getStorageVolume()));
+                (volume) -> requestEject(activity, volume));
 
         cameraListRecyclerView.setAdapter(mCameraListAdapter);
         storageListRecyclerView.setAdapter(mStorageListAdapter);
@@ -162,14 +162,14 @@ public class SettingsController extends Controller implements
         mDashcamViewModel.toggleCameraEnabled(camera, isEnabled);
     }
 
-    private void requestEject(Context context, StorageVolume volume) {
+    private void requestEject(Activity activity, Storage volume) {
         if (volume == null) {
             Log.e(TAG, "StorageVolume is null");
             return;
         }
 
         View dialogView =
-                LayoutInflater.from(context)
+                LayoutInflater.from(activity)
                         .inflate(R.layout.dialog_layout, null);
 
         TextView titleTextView = dialogView.findViewById(R.id.dialog_title);
@@ -178,24 +178,18 @@ public class SettingsController extends Controller implements
         MaterialButton negativeButton = dialogView.findViewById(R.id.button_negative);
 
         titleTextView.setText(R.string.eject_dialog_title);
-        messageTextView.setText(context.getString(
-                R.string.eject_dialog_message, volume.getDescription(context)));
+        messageTextView.setText(activity.getString(
+                R.string.eject_dialog_message, volume.getName()));
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, R.style.AlertDialogTheme);
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.AlertDialogTheme);
         builder.setView(dialogView);
 
         AlertDialog dialog = builder.create();
 
         positiveButton.setOnClickListener(view -> {
-            // ACTION_APPLICATION_PREFERENCES ACTION_SETTINGS if ACTION_MEMORY_CARD_SETTINGS fails?
-            Intent intent = new Intent(Settings.ACTION_MEMORY_CARD_SETTINGS);
-            // Check if there's an activity that can handle the intent, else try it ourselves
-            if (intent.resolveActivity(context.getPackageManager()) != null) {
-                context.startActivity(intent);
-            } else {
-                mDashcamViewModel.ejectDrive(volume, (success) -> showToast(R.id.footer_view,
-                        success ? R.string.eject_dialog_success : R.string.eject_dialog_fail));
-            }
+            mDashcamViewModel.ejectDrive(activity, volume.getStorageVolume(),
+                    (success) -> showToast(R.id.footer_view,
+                            success ? R.string.eject_dialog_success : R.string.eject_dialog_fail));
             dialog.dismiss();
         });
 

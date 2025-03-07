@@ -25,16 +25,16 @@ public class Storage {
     private final String mName;
     private final String mUsedSpace;
     private final String mTotalSpace;
-    private final String mLastUsed;
+    private final long mLastUsedMs;
     private final File mPath;
     private final StorageVolume mStorageVolume;
 
-    public Storage(String name, String usedSpace, String totalSpace, String lastUsed, File path,
+    public Storage(String name, String usedSpace, String totalSpace, long lastUsedMs, File path,
             StorageVolume storageVolume) {
         this.mName = name;
         this.mUsedSpace = usedSpace;
         this.mTotalSpace = totalSpace;
-        this.mLastUsed = lastUsed;
+        this.mLastUsedMs = lastUsedMs;
         this.mPath = path;
         this.mStorageVolume = storageVolume;
     }
@@ -51,8 +51,8 @@ public class Storage {
         return mTotalSpace;
     }
 
-    public String getLastUsed() {
-        return mLastUsed;
+    public long getLastUsedMs() {
+        return mLastUsedMs;
     }
 
     public File getPath() {
