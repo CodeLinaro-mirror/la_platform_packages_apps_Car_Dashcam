@@ -46,12 +46,8 @@ android {
     }
 
     buildTypes {
-        release {
-            externalNativeBuild { cmake { cppFlags += listOf("-O3", "-DNDEBUG") } }
-        }
         debug {
             isJniDebuggable = true
-            externalNativeBuild { ndkBuild { cFlags += listOf("-DDEBUG=1") } }
         }
     }
 
