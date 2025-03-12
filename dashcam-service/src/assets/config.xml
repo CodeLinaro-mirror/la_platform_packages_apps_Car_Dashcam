@@ -61,7 +61,7 @@
     <EventTriggers>
         <EventTrigger
             name="SPEED"
-            camera="2"
+            cameras="2"
             sensorPropertyID="291504648"
             description="Speed sensor"
             recordingLengthMs="10000"
@@ -72,7 +72,7 @@
             triggerCooldown="2000"/>
         <EventTrigger
             name="AEB"
-            camera="0 2"
+            cameras="0, 2"
             sensorPropertyID="289411073"
             description="AEB sensor"
             recordingLengthMs="10000"
@@ -83,7 +83,7 @@
             triggerCooldown="2000"/>
         <EventTrigger
             name="COLLISION"
-            camera="2 3 4 0"
+            cameras="2, 3, 4, 0"
             sensorPropertyID="289411075"
             description="Forward collision warning"
             recordingLengthMs="10000"
@@ -94,7 +94,7 @@
             triggerCooldown="2000"/>
         <EventTrigger
             name="BLINDSPOT_LEFT"
-            camera="3 0"
+            cameras="3, 0"
             sensorPropertyID="339742725"
             description="Blind spot warning left"
             recordingLengthMs="10000"
@@ -105,7 +105,7 @@
             triggerCooldown="2000"/>
         <EventTrigger
             name="BLINDSPOT_RIGHT"
-            camera="4 0"
+            cameras="4, 0"
             sensorPropertyID="339742725"
             description="Blind spot warning right"
             recordingLengthMs="10000"
@@ -115,7 +115,7 @@
             thresholdValue="2" />
         <EventTrigger
             name="LANE_DEPART_LEFT"
-            camera="3 2"
+            cameras="3, 2"
             sensorPropertyID="289411079"
             description="Lane departure warning left"
             recordingLengthMs="10000"
@@ -125,7 +125,7 @@
             thresholdValue="2" />
         <EventTrigger
             name="LANE_DEPART_RIGHT"
-            camera="4 2"
+            cameras="4, 2"
             sensorPropertyID="289411079"
             description="Lane departure warning right"
             recordingLengthMs="10000"
@@ -135,7 +135,7 @@
             thresholdValue="3" />
         <EventTrigger
             name="HANDS_ON"
-            camera="2"
+            cameras="2"
             sensorPropertyID="289411096"
             description="Hands on warning"
             recordingLengthMs="30000"
@@ -145,7 +145,7 @@
             thresholdValue="2" />
         <EventTrigger
             name="HIGH_REV"
-            camera="2 0"
+            cameras="2, 0"
             sensorPropertyID="291504901"
             description="RPM sensor"
             recordingLengthMs="15000"
@@ -155,7 +155,7 @@
             thresholdValue="3000" />
         <EventTrigger
             name="SWERVE"
-            camera="2 3 4 0"
+            cameras="2, 3, 4, 0"
             sensorPropertyID="291504649"
             description="Steering angle sensor"
             recordingLengthMs="15000"
@@ -165,7 +165,7 @@
             thresholdValue="100.0" />
         <EventTrigger
             name="IMU"
-            camera="2 3 4 0"
+            cameras="2, 3, 4, 0"
             sensorPropertyID="1"
             description="Accelerometer sensor"
             recordingLengthMs="10000"
@@ -176,7 +176,7 @@
             triggerCooldown="2000"/>
         <EventTrigger
             name="SIGNAL_LEFT"
-            camera="3"
+            cameras="3"
             sensorPropertyID="289408008"
             description="Turn signal left"
             recordingLengthMs="5000"
@@ -186,7 +186,7 @@
             thresholdValue="2" />
         <EventTrigger
             name="SIGNAL_RIGHT"
-            camera="4"
+            cameras="4"
             sensorPropertyID="289408008"
             description="Turn signal right"
             recordingLengthMs="5000"
@@ -196,7 +196,7 @@
             thresholdValue="1" />
         <EventTrigger
             name="REVERSE"
-            camera="0"
+            cameras="0"
             sensorPropertyID="289408000"
             description="Car is in reverse gear"
             recordingLengthMs="5000"
@@ -206,7 +206,7 @@
             thresholdValue="2" />
         <EventTrigger
             name="PEDESTRIAN"
-            camera="2 3 4 0"
+            cameras="2, 3, 4, 0"
             sensorPropertyID="123"
             description="Pedestrian detection"
             recordingLengthMs="5000"

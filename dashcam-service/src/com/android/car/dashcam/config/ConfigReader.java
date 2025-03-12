@@ -128,7 +128,7 @@ public class ConfigReader {
         EventTrigger eventTrigger = new EventTrigger();
 
         eventTrigger.setName(eventTriggerElement.getAttribute("name"));
-        String[] cameraIdStrings = eventTriggerElement.getAttribute("camera").split(" ");
+        String[] cameraIdStrings = eventTriggerElement.getAttribute("cameras").split(",");
         for (String cameraIdString : cameraIdStrings) {
             Long cameraType = Long.valueOf(cameraIdString.trim());
             eventTrigger.addCameraId(cameraType);

@@ -36,10 +36,12 @@
             type="xs:string"
             use="required" />
         <xs:attribute
-            name="camera"
+            name="cameras"
             use="required" >
             <xs:simpleType>
-                <xs:list itemType="xs:integer" />
+                <xs:restriction base="xs:string">
+                    <xs:pattern value="-?\s*\d+\s*(,\s*-?\s*\d+\s*)*"/>
+                </xs:restriction>
             </xs:simpleType>
         </xs:attribute>
         <xs:attribute name="sensorType">
