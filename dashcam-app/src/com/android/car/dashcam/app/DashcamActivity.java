@@ -118,6 +118,7 @@ public class DashcamActivity extends Hilt_DashcamActivity {
         }
 
         mMessageView = findViewById(R.id.message_view);
+        showConnecting();
 
         mDashcamViewModel = new ViewModelProvider(this).get(DashcamViewModel.class);
         mDashcamViewModel.initDashcamManager(this::handleConnectionState);
@@ -358,13 +359,24 @@ public class DashcamActivity extends Hilt_DashcamActivity {
         mMessageView.setVisibility(View.GONE);
     }
 
+    private void showConnecting() {
+        if (mNavController != null) {
+            mNavController.setNavState(MESSAGE_VIEW);
+        }
+        Button button = mMessageView.findViewById(R.id.message_button);
+        button.setVisibility(View.GONE);
+        displayMessage(R.string.welcome_header, R.string.welcome_body_connecting,
+                R.string.welcome_button);
+    }
+
     private void showWelcome() {
         if (mNavController != null) {
             mNavController.setNavState(MESSAGE_VIEW);
         }
-        mMessageView.findViewById(R.id.message_button)
-                .setOnClickListener(v -> mNavController.setNavState(LIVE_VIEW));
-        displayMessage(R.string.welcome_header, R.string.welcome_body,
+        Button button = mMessageView.findViewById(R.id.message_button);
+        button.setVisibility(View.VISIBLE);
+        button.setOnClickListener(v -> mNavController.setNavState(LIVE_VIEW));
+        displayMessage(R.string.welcome_header, R.string.welcome_body_storage_found,
                 R.string.welcome_button);
     }
 
@@ -372,8 +384,9 @@ public class DashcamActivity extends Hilt_DashcamActivity {
         if (mNavController != null) {
             mNavController.setNavState(MESSAGE_VIEW);
         }
-        mMessageView.findViewById(R.id.message_button)
-                .setOnClickListener(v -> sendToStorageSettings());
+        Button button = mMessageView.findViewById(R.id.message_button);
+        button.setVisibility(View.VISIBLE);
+        button.setOnClickListener(v -> sendToStorageSettings());
         displayMessage(R.string.error_header_storage, R.string.error_body_storage,
                 R.string.error_button_storage);
     }
@@ -382,8 +395,9 @@ public class DashcamActivity extends Hilt_DashcamActivity {
         if (mNavController != null){
             mNavController.setNavState(MESSAGE_VIEW);
         }
-        mMessageView.findViewById(R.id.message_button)
-                .setOnClickListener(v -> restartApp(this));
+        Button button = mMessageView.findViewById(R.id.message_button);
+        button.setVisibility(View.VISIBLE);
+        button.setOnClickListener(v -> restartApp(this));
         displayMessage(R.string.error_header_generic, new Integer[]{errorCode},
                 R.string.error_body_generic, new String[]{errorMessage},
                 R.string.error_button_generic);

@@ -102,7 +102,8 @@
 
     <!-- Welcome Screen -->
     <string name="welcome_header">Welcome to Dashcam</string>
-    <string name="welcome_body">Storage found, ready to start</string>
+    <string name="welcome_body_storage_found">Storage found, ready to start</string>
+    <string name="welcome_body_connecting">Connecting to cameras</string>
     <string name="welcome_button">Start Dashcam</string>
     <string name="error_header_generic">DashCam Error %1$s</string>
     <string name="error_body_generic">"We have encountered an unrecoverable error, please restart

@@ -507,7 +507,8 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="toast_no_recordings_selected"/>
       <item type="string" name="toast_recording_complete"/>
       <item type="string" name="toast_recordings_deleted"/>
-      <item type="string" name="welcome_body"/>
+      <item type="string" name="welcome_body_connecting"/>
+      <item type="string" name="welcome_body_storage_found"/>
       <item type="string" name="welcome_button"/>
       <item type="string" name="welcome_header"/>
       <item type="string" name="welcome_to_dash_cam"/>
