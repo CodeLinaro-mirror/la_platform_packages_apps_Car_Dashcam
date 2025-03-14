@@ -156,22 +156,23 @@ public class PreviewController extends Controller {
     private void setupSmallPreviews() {
         mSmallPreviewController.cleanup();
 
-        // This has to be called before adding cameras.
-        mSmallPreviewController.setClickListener(this::onCameraSelectionChanged);
-
-        List<CameraDescription> sortedCameras = mDashcamViewModel.getCameras().stream()
-                .sorted(Comparator.comparing(CameraDescription::getName))
-                .toList();
-
         boolean shouldShowThumbnails = mContainer.getContext().getResources().getBoolean(
                 R.bool.show_preview_thumbnails);
 
-        // Add cameras to preview bar
-        for (CameraDescription camera : sortedCameras) {
-            if (shouldShowThumbnails) {
-                mSmallPreviewController.addLivePreview(camera);
-            } else {
-                mSmallPreviewController.addIcon(camera, null, null, false);
+        // This has to be called before adding cameras.
+        mSmallPreviewController.setClickListener(this::onCameraSelectionChanged);
+
+        if (mDashcamViewModel.getCameras() != null) {
+            List<CameraDescription> sortedCameras = mDashcamViewModel.getCameras().stream().sorted(
+                    Comparator.comparing(CameraDescription::getName)).toList();
+
+            // Add cameras to preview bar
+            for (CameraDescription camera : sortedCameras) {
+                if (shouldShowThumbnails) {
+                    mSmallPreviewController.addLivePreview(camera);
+                } else {
+                    mSmallPreviewController.addIcon(camera, null, null, false);
+                }
             }
         }
 
