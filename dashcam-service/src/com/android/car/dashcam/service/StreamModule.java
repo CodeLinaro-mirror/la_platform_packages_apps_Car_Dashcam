@@ -149,9 +149,8 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
             Log.e(TAG, "previewCameraSurface failed, unsupported camera type: " + cameraId);
         }
 
-        boolean isNative = mContext.getResources().getBoolean(R.bool.native_renderer);
         FrameRendererSink player = new FrameRendererSink(outputSurface.getSurface(), source,
-                buffer -> returnFrameBuffer(cameraId, buffer), isNative);
+                buffer -> returnFrameBuffer(cameraId, buffer));
         Set<FrameSink> sinks = mSessionSinks.computeIfAbsent(sessionId, k -> new HashSet<>());
 
         if (!sinks.add(player)) {

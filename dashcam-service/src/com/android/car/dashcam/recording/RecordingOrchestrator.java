@@ -232,10 +232,9 @@ public class RecordingOrchestrator {
             return null;
         }
 
-        boolean isNative = mContext.getResources().getBoolean(R.bool.native_recorder);
         FrameRecorderSink sensorSink = new FrameRecorderSink(sensorSource,
                 buffer -> mStreamService.returnFrameBuffer(
-                        camera.getSensorId(), buffer), initialFile, isNative);
+                        camera.getSensorId(), buffer), initialFile);
         sensorSink.start();
 
         return sensorSink;

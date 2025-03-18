@@ -28,10 +28,6 @@
     <bool name="boot_startup_enabled">false</bool>
     <bool name="notifications_on">true</bool>
 
-    <!-- Sinks -->
-    <bool name="native_recorder">false</bool>
-    <bool name="native_renderer">false</bool>
-
     <!-- Sources -->
     <bool name="evs_enabled">true</bool>
     <bool name="camera2_enabled">false</bool>

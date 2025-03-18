@@ -20,8 +20,6 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="bool" name="boot_startup_enabled"/>
       <item type="bool" name="camera2_enabled"/>
       <item type="bool" name="evs_enabled"/>
-      <item type="bool" name="native_recorder"/>
-      <item type="bool" name="native_renderer"/>
       <item type="bool" name="notifications_on"/>
       <item type="bool" name="sensor_manager_enabled"/>
       <item type="bool" name="vhal_enabled"/>

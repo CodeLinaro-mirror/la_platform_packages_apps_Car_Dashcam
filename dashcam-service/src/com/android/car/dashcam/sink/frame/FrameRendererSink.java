@@ -32,7 +32,7 @@ public class FrameRendererSink extends FrameSink {
     SensorFrameCallback mSensorFrameCallback;
 
     public FrameRendererSink(@NonNull Surface surface, SensorFrameSource sensorFrameSource,
-            FrameReleaseCallback frameReleaseCallback, boolean nativeRenderer) {
+            FrameReleaseCallback frameReleaseCallback) {
         super(sensorFrameSource, frameReleaseCallback);
 
         if (!surface.isValid()) {
@@ -43,9 +43,7 @@ public class FrameRendererSink extends FrameSink {
                 Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                 Surface.CHANGE_FRAME_RATE_ALWAYS);
 
-        this.mFrameRenderer = nativeRenderer
-                ? new FrameRendererNative(surface)
-                : new FrameRenderer(surface);
+        this.mFrameRenderer = new FrameRenderer(surface);
 
         mSensorFrameCallback = new SensorFrameCallback() {
             @Override

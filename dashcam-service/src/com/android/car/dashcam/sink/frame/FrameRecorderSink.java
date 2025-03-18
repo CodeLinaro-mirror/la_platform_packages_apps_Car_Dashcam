@@ -31,16 +31,13 @@ import java.io.File;
  */
 public class FrameRecorderSink extends FrameSink {
     public static final String TAG = FrameRecorderSink.class.getSimpleName();
-    private final boolean mIsNative;
     private IFrameRecorder mFrameRecorder;
     SensorFrameCallback mSensorFrameCallback;
+
     public FrameRecorderSink(SensorFrameSource sensorFrameSource,
-            FrameReleaseCallback frameReleaseCallback, File videoFile, boolean nativeRecorder) {
+            FrameReleaseCallback frameReleaseCallback, File videoFile) {
         super(sensorFrameSource, frameReleaseCallback);
-        this.mIsNative = nativeRecorder;
-        this.mFrameRecorder = mIsNative
-                ? new FrameRecorderNative(videoFile)
-                : new FrameRecorder(videoFile);
+        this.mFrameRecorder = new FrameRecorder(videoFile);
 
         mSensorFrameCallback = new SensorFrameCallback() {
             @Override
@@ -82,9 +79,7 @@ public class FrameRecorderSink extends FrameSink {
         // Give for time for EOS cleanup after stopping.
         new Handler(Looper.getMainLooper()).postDelayed(prevFrameRecorder::cleanup, 500);
 
-        this.mFrameRecorder = mIsNative
-                ? new FrameRecorderNative(file)
-                : new FrameRecorder(file);
+        this.mFrameRecorder = new FrameRecorder(file);
         mFrameRecorder.start();
     }
 
