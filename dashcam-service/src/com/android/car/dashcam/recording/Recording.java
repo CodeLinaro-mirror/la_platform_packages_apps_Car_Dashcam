@@ -84,7 +84,7 @@ public final class Recording implements Parcelable {
         this.mGroupId = groupId;
         this.mStartTimestampMs = startTimestampMs;
         this.mRecordedSegmentMap = segments == null ? new HashMap<>() : segments;
-        this.mEventMap = eventMap;
+        this.mEventMap = eventMap == null ? new HashMap<>() : eventMap;
         this.mEndTimestampMs = endTimestampMs;
 
         if (m3u8File != null) {
@@ -97,12 +97,9 @@ public final class Recording implements Parcelable {
         mGroupId = in.readLong();
         mStartTimestampMs = in.readLong();
         mEndTimestampMs = in.readLong();
-        mRecordedSegmentMap = new HashMap<>();
         Map<String, Long> segmentMap = in.readHashMap(Map.class.getClassLoader(),
                 String.class, Long.class);
-        if (segmentMap != null) {
-            mRecordedSegmentMap.putAll(segmentMap);
-        }
+        this.mRecordedSegmentMap = segmentMap == null ? new HashMap<>() : segmentMap;
         mRecordingLength = in.readParcelable(RecordingLength.class.getClassLoader(),
                 RecordingLength.class);
         mSensorId = in.readLong();
@@ -113,12 +110,9 @@ public final class Recording implements Parcelable {
         mVideoCodec = in.readString();
         mVideoBitrate = in.readInt();
         mLocation = in.readParcelable(Location.class.getClassLoader(), Location.class);
-        mEventMap = new HashMap<>();
         Map<Long, String> eventMap = in.readHashMap(Map.class.getClassLoader(),
                 Long.class, String.class);
-        if (eventMap != null) {
-            mEventMap.putAll(eventMap);
-        }
+        mEventMap = eventMap == null ? new HashMap<>() : eventMap;
         if (mM3u8File != null) {
             mPlaylistWriter = new M3u8PlaylistWriter(new File(mM3u8File));
         }
@@ -174,8 +168,12 @@ public final class Recording implements Parcelable {
 
         // Take last segment, and add the segment duration to it, we do this because it's
         // possible this is called while last segment is still recording, such as a cancel signal.
-        long lastSegmentTimestampMs = Collections.max(mRecordedSegmentMap.values());
-        mEndTimestampMs = lastSegmentTimestampMs + mSegmentLengthMs;
+        if (mRecordedSegmentMap.isEmpty()) {
+             mEndTimestampMs = mStartTimestampMs;
+        } else {
+            long lastSegmentTimestampMs = Collections.max(mRecordedSegmentMap.values());
+            mEndTimestampMs = lastSegmentTimestampMs + mSegmentLengthMs;
+        }
 
         if (mPlaylistWriter != null) {
             try {
