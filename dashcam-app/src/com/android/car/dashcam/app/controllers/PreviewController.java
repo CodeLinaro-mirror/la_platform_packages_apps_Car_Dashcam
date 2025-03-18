@@ -132,9 +132,6 @@ public class PreviewController extends Controller {
         mIsInit = true;
         mDashcamViewModel.createStreamSession();
 
-        // Local rendering using frame callbacks instead of passing the surface over IPC.
-        mDashcamViewModel.setUseLocalRendering(false);
-
         // Start with the front camera selected, if available
         mDashcamViewModel.setSelectedCamera(mDashcamViewModel.getEnabledCameras()
                 .stream()
@@ -213,13 +210,9 @@ public class PreviewController extends Controller {
             @Override
             public void surfaceCreated(@NonNull SurfaceHolder holder) {
                 holder.setFixedSize(width, height);
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface(), camera);
-                } else {
-                    mDashcamViewModel.startPreview(
-                            new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height),
-                            camera);
-                }
+                mDashcamViewModel.startPreview(
+                        new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height),
+                        camera);
             }
 
             @Override
@@ -228,24 +221,15 @@ public class PreviewController extends Controller {
                     holder.setFixedSize(width, height);
                 }
 
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.stopPreviewLocalRenderer(camera);
-                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface(), camera);
-                } else {
-                    mDashcamViewModel.stopPreview(camera);
-                    mDashcamViewModel.startPreview(
-                            new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height),
-                            camera);
-                }
+                mDashcamViewModel.stopPreview(camera);
+                mDashcamViewModel.startPreview(
+                        new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height),
+                        camera);
             }
 
             @Override
             public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.stopPreviewLocalRenderer(camera);
-                } else {
-                    mDashcamViewModel.stopPreview(camera);
-                }
+                mDashcamViewModel.stopPreview(camera);
             }
         });
     }
@@ -339,7 +323,6 @@ public class PreviewController extends Controller {
     @Override
     public void cleanup() {
         for (CameraDescription camera : mDashcamViewModel.getCameras()) {
-            mDashcamViewModel.stopPreviewLocalRenderer(camera);
             mDashcamViewModel.stopPreview(camera);
         }
 

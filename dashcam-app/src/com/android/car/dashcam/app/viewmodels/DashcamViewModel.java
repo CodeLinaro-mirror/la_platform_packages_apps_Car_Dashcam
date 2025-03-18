@@ -87,7 +87,6 @@ public class DashcamViewModel extends AndroidViewModel {
             new MutableLiveData<>();
     private long mStreamSessionId = -1;
     private CameraDescription mSelectedCamera = null;
-    private boolean mIsLocalRendering = false;
     private List<IDashcamManager.SharableRecording> mSharableRecordings;
 
     RecordingStateListener mRecordingStateListener = new RecordingStateListener() {
@@ -228,37 +227,6 @@ public class DashcamViewModel extends AndroidViewModel {
         if (result != DashcamManager.ERROR_NONE) {
             Log.w(TAG, "stopPreview failed-> " + result);
         }
-    }
-
-    /** Start camera preview with a local renderer */
-    public void startPreviewLocalRenderer(Surface surface, CameraDescription cameraDescription) {
-        if (cameraDescription == null) return;
-
-        int result = mDashcamManager.startCameraPreviewLocalRenderer(surface,
-                cameraDescription.getSensorId(), mStreamSessionId);
-        if (result != DashcamManager.ERROR_NONE) {
-            Log.w(TAG, "startPreviewLocalRenderer failed-> " + result);
-        }
-    }
-
-    /** Stops preview started in startPreviewLocalRenderer */
-    public void stopPreviewLocalRenderer(CameraDescription cameraDescription) {
-        if (cameraDescription == null) return;
-        int result = mDashcamManager.stopCameraPreviewLocalRenderer(cameraDescription.getSensorId(),
-                mStreamSessionId);
-        if (result != DashcamManager.ERROR_NONE) {
-            Log.w(TAG, "stopPreviewLocalRenderer failed-> " + result);
-        }
-    }
-
-    /** Render local or remote */
-    public void setUseLocalRendering(boolean useLocal) {
-        mIsLocalRendering = useLocal;
-    }
-
-    /** Render local or remote */
-    public boolean isUsingLocalRendering() {
-        return mIsLocalRendering;
     }
 
     /** Starts a manual recording returns the sessionID associated with the recording */

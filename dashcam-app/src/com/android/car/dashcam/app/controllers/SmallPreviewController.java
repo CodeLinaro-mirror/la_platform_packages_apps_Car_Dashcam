@@ -311,13 +311,9 @@ public class SmallPreviewController extends Controller {
             @Override
             public void surfaceCreated(@NonNull SurfaceHolder holder) {
                 // Start the preview for this camera
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface(), camera);
-                } else {
-                    mDashcamViewModel.startPreview(
-                            new OutputSurface(surfaceView.getSurfaceControl(), width, height),
-                            camera);
-                }
+                mDashcamViewModel.startPreview(
+                        new OutputSurface(surfaceView.getSurfaceControl(), width, height),
+                        camera);
             }
 
             @Override
@@ -327,24 +323,15 @@ public class SmallPreviewController extends Controller {
                     holder.setFixedSize(width, height);
                 }
 
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.stopPreviewLocalRenderer(camera);
-                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface(), camera);
-                } else {
-                    mDashcamViewModel.stopPreview(camera);
-                    mDashcamViewModel.startPreview(
-                            new OutputSurface(surfaceView.getSurfaceControl(), width, height),
-                            camera);
-                }
+                mDashcamViewModel.stopPreview(camera);
+                mDashcamViewModel.startPreview(
+                        new OutputSurface(surfaceView.getSurfaceControl(), width, height),
+                        camera);
             }
 
             @Override
             public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.stopPreviewLocalRenderer(camera);
-                } else {
-                    mDashcamViewModel.stopPreview(camera);
-                }
+                mDashcamViewModel.stopPreview(camera);
             }
         });
 

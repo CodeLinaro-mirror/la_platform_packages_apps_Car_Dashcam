@@ -264,34 +264,6 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int startCameraPreviewLocalRenderer(Surface surface, long cameraId, long sessionId) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        FrameRenderer frameRenderer = new FrameRenderer(surface,
-                buffer -> buffer.close());
-
-        mCameraTypeCallbackMap.put(cameraId, frameRenderer);
-        setVideoStreamCallback(cameraId, sessionId, frameRenderer);
-        return startVideoStream(cameraId, sessionId);
-    }
-
-    @Override
-    public int stopCameraPreviewLocalRenderer(long cameraId, long sessionId) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        SensorFrameCallback callback = mCameraTypeCallbackMap.remove(cameraId);
-        if (callback != null) {
-            ((FrameRenderer) callback).stop();
-            removeVideoStreamCallback(cameraId, sessionId, callback);
-        }
-        return stopVideoStream(cameraId, sessionId);
-    }
-
-    @Override
     public int setVideoStreamCallback(long cameraType, long sessionId,
             @NonNull SensorFrameCallback streamCallback) {
         if (!isRemoteAvailable()) {
