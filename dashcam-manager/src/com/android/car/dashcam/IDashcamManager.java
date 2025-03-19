@@ -16,6 +16,8 @@
 
 package com.android.car.dashcam;
 
+import android.graphics.Bitmap;
+import android.net.Uri;
 import android.view.Surface;
 
 import androidx.annotation.IntDef;
@@ -312,6 +314,15 @@ public interface IDashcamManager {
      * @return {@link ServiceError} if error.
      */
     int deleteRecording(Recording recording, RecordingDeleteResultListener listener);
+
+    /**
+     * Retrieves the thumbnail for a recording as a Bitmap.
+     *
+     * @param thumbnailUri The content URI for the thumbnail.
+     * @return The thumbnail Bitmap, or null if an error occurs.
+     */
+    @Nullable
+    Bitmap getThumbnailFromUri(@NonNull Uri thumbnailUri);
 
     /**
      * Sets trigger module enabled. When enabled, allows automatically triggered recordings.

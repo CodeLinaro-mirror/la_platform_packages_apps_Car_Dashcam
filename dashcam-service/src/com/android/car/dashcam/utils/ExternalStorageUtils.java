@@ -21,6 +21,7 @@ import android.content.Context;
 import android.os.Environment;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
+import android.text.TextUtils;
 import android.util.Log;
 
 import com.android.car.dashcam.service.R;
@@ -38,8 +39,14 @@ public class ExternalStorageUtils {
      * @param context The application context.
      * @return The File object representing the video directory, or null if not available.
      */
-    public static File getRecordingDirectory(Context context, String directoryName) {
+    public static File getRecordingDirectory(Context context) {
         boolean allowInternal = context.getResources().getBoolean(R.bool.allow_internal_storage);
+
+        String directoryName = context.getResources().getString(R.string.save_location);
+
+        if (TextUtils.isEmpty(directoryName)) {
+            directoryName = "dashcam";
+        }
 
         File removableDir = getRemovableStorageDirectory(context, directoryName);
         if (removableDir != null) {

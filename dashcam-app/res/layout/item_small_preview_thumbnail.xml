@@ -15,18 +15,14 @@
         <ImageView
             android:id="@+id/small_preview_thumbnail"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:scaleType="fitXY"
-            android:src="@drawable/ic_camera"/>
+            android:layout_height="match_parent" />
 
         <ImageView
             android:id="@+id/small_preview_selected"
             android:layout_width="@dimen/small_camera_preview_selected_thumbnail_icon_width"
             android:layout_height="@dimen/small_camera_preview_selected_thumbnail_icon_height"
             android:layout_gravity="center"
-            android:scaleType="fitXY"
-            android:src="@drawable/ic_camera"
-            android:visibility="gone"/>
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/small_preview_label"

@@ -182,6 +182,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
         mDashcamViewModel.fetchRecordings();
 
         mAdapter = new RecordingsAdapter(
+                mDashcamViewModel,
                 mDashcamViewModel.observeRecordingList().getValue(),
                 mDashcamViewModel.getTriggers(), (recording) -> {
             mLastPlaybackTime = 0L;

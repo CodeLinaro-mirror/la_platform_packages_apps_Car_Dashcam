@@ -110,14 +110,11 @@
         android:requestLegacyExternalStorage="true">
 
         <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="com.android.car.dashcam.service.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths"
-            />
+            android:name="com.android.car.dashcam.recording.provider.RecordingProvider"
+            android:authorities="com.android.car.dashcam.service.recordingprovider"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:readPermission="android.car.permission.USE_DASHCAM_RECORDER">
         </provider>
 
         <receiver android:name="com.android.car.dashcam.BootBroadcastReceiver"

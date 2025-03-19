@@ -17,9 +17,13 @@
 package com.android.car.dashcam;
 
 import android.content.ComponentName;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -34,6 +38,7 @@ import androidx.annotation.Nullable;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
 
+import com.android.car.dashcam.manager.R;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingDeleteResultListener;
 import com.android.car.dashcam.recording.RecordingRequest;
@@ -53,6 +58,7 @@ import com.android.car.dashcam.utils.VideoUtils;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -65,6 +71,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /** Car Dashcam manager - Handles talking to Dashcam services */
 public final class DashcamManager implements IDashcamManager {
@@ -513,6 +520,20 @@ public final class DashcamManager implements IDashcamManager {
         }
     }
 
+    @Nullable
+    @Override
+    public Bitmap getThumbnailFromUri(@NonNull Uri thumbnailUri) {
+        ContentResolver resolver = mContext.getContentResolver();
+        try (InputStream inputStream = resolver.openInputStream(thumbnailUri)) {
+            if (inputStream != null) {
+                return BitmapFactory.decodeStream(inputStream);
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "Error getting thumbnail from URI: " + thumbnailUri, e);
+        }
+        return null;
+    }
+
     @Override
     public int setTriggerModuleEnabled(boolean enable) {
         if (!isRemoteAvailable()) {
@@ -637,7 +658,8 @@ public final class DashcamManager implements IDashcamManager {
 
         for (Map.Entry<Long, Set<String>> entry : mapCameraSegments.entrySet()) {
             long cameraId = entry.getKey();
-            Set<String> segmentPaths = entry.getValue();
+            Set<Uri> segmentUris = entry.getValue().stream().map(Uri::parse).collect(
+                    Collectors.toSet());
             TreeMap<Long, String> eventMap = mapCameraEvents.get(cameraId);
 
             String firstTrigger = "";
@@ -645,15 +667,17 @@ public final class DashcamManager implements IDashcamManager {
                 firstTrigger = eventMap.firstEntry().getValue();
             }
 
-            File videoFile = new File(new File(externalStoragePublicDirectory, "dashcam"),
+            String sharedDirectory =
+                    mContext.getResources().getString(R.string.shared_recordings_directory);
+            File videoFile = new File(new File(externalStoragePublicDirectory, sharedDirectory),
                     dateString + "-" + firstTrigger + "_" + cameraId + ".mp4");
-            String combinedVideoPath = VideoUtils.combineMp4Segments(mContext, segmentPaths,
+            String combinedVideoPath = VideoUtils.combineMp4Segments(mContext, segmentUris,
                     videoFile.getAbsolutePath());
 
             // Metadata to Json
             String json = ShareUtils.convertM3u8ToJson(eventMap);
 
-            File jsonFile = new File(new File(externalStoragePublicDirectory, "dashcam"),
+            File jsonFile = new File(new File(externalStoragePublicDirectory, sharedDirectory),
                     dateString + "-" + firstTrigger + "_" + cameraId + ".json");
             try (FileWriter fileWriter = new FileWriter(jsonFile)) {
                 fileWriter.write(json);

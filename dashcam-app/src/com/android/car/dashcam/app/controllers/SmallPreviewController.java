@@ -22,8 +22,8 @@ import static com.android.car.dashcam.app.controllers.SmallPreviewController.Cam
 import static com.android.car.dashcam.recording.RecordingState.STATE_RECORDING;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -406,10 +406,10 @@ public class SmallPreviewController extends Controller {
         ImageView imageView = viewGroup.findViewById(R.id.small_preview_thumbnail);
 
         if (rmd != null && rmd.getThumbnailUri() != null) {
-            try (FileInputStream fis = new FileInputStream(rmd.getThumbnailUri())) {
-                Bitmap bitmap = BitmapFactory.decodeStream(fis);
+            Bitmap bitmap = mDashcamViewModel.getThumbnailFromUri(Uri.parse(rmd.getThumbnailUri()));
+            if (bitmap != null) {
                 imageView.setImageBitmap(bitmap);
-            } catch (IOException e) {
+            } else  {
                 imageView.setImageResource(R.drawable.ic_video_camera);
             }
         }

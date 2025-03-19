@@ -1227,15 +1227,7 @@ public class RecordingOrchestrator {
     }
 
     private File getExternalFileLocation() {
-        // Attempt to use OEM specified location.
-        String OEMLocation = mContext.getResources().getString(R.string.save_location);
-
-        if (TextUtils.isEmpty(OEMLocation)) {
-            OEMLocation = "dashcam";
-        }
-
-        File externalStorage = ExternalStorageUtils.getRecordingDirectory(mContext,
-                OEMLocation);
+        File externalStorage = ExternalStorageUtils.getRecordingDirectory(mContext);
 
         if (externalStorage == null || !externalStorage.exists()) {
             Log.e(TAG, "External storage not available, no recordings possible!");

@@ -20,7 +20,7 @@ import static com.android.car.dashcam.app.controllers.RecordingsController.SELEC
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -34,11 +34,10 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.dashcam.app.R;
 import com.android.car.dashcam.app.controllers.RecordingsController;
+import com.android.car.dashcam.app.viewmodels.DashcamViewModel;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 
-import java.io.FileInputStream;
-import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -59,6 +58,7 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
     private static final String TAG = RecordingsAdapter.class.getSimpleName();
     private final List<TriggerDesc> mTriggers;
+    private final DashcamViewModel mDashcamViewModel;
     /** All the recordings */
     private List<Recording> mRecordingsUnfiltered;
     /** One recording per groupId, filtered in updateRecordings */
@@ -69,13 +69,14 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
     private RecyclerView mRecyclerView;
 
 
-    // Constructor
-    public RecordingsAdapter(List<Recording> recordings,
-            List<TriggerDesc> triggers,
-            Consumer<Recording> onRecordingSelected) {
+    public RecordingsAdapter(DashcamViewModel dashcamViewModel,
+                             List<Recording> recordings,
+                             List<TriggerDesc> triggers,
+                             Consumer<Recording> onRecordingSelected) {
         updateRecordings(recordings);
-        this.mTriggers = triggers;
-        this.mOnRecordingSelected = onRecordingSelected;
+        mDashcamViewModel = dashcamViewModel;
+        mTriggers = triggers;
+        mOnRecordingSelected = onRecordingSelected;
     }
 
 
@@ -122,11 +123,11 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
             // Set the thumbnail
             if (recording.getThumbnailUri() != null) {
-                try (FileInputStream fis = new FileInputStream(recording.getThumbnailUri())) {
-                    Bitmap bitmap = BitmapFactory.decodeStream(fis);
+                Bitmap bitmap = mDashcamViewModel.getThumbnailFromUri(
+                        Uri.parse(recording.getThumbnailUri()));
+                if (bitmap != null) {
                     holder.mThumbnailImageView.setImageBitmap(bitmap);
-                } catch (IOException e) {
-                    Log.i(TAG, "Error loading thumbnail");
+                } else {
                     holder.mThumbnailImageView.setImageResource(R.drawable.ic_video_camera_strike);
                 }
             } else {

@@ -21,8 +21,10 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.location.Location;
 import android.location.LocationManager;
+import android.net.Uri;
 import android.os.storage.StorageVolume;
 import android.util.Log;
 import android.util.Pair;
@@ -63,6 +65,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import javax.annotation.Nullable;
 import javax.inject.Inject;
 
 /** View model for dashcam app */
@@ -267,6 +270,11 @@ public class DashcamViewModel extends AndroidViewModel {
     @NonNull
     public List<Recording> getRecordingList() {
         return mRecordings.getValue() != null ? mRecordings.getValue() : new ArrayList<>();
+    }
+
+    @Nullable
+    public Bitmap getThumbnailFromUri(@NonNull Uri thumbnailUri) {
+        return mDashcamManager.getThumbnailFromUri(thumbnailUri);
     }
 
     /** Observe Recording state */

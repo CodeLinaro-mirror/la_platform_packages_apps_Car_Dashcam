@@ -19,6 +19,7 @@ import javax.xml.validation.SchemaFactory
 import org.xml.sax.SAXException
 
 plugins {
+    kotlin("android")
     id("com.android.application")
     id("aaosApps.buildLogic")
 }
@@ -53,6 +54,7 @@ android {
 
     sourceSets {
         getByName("main") {
+            kotlin.srcDirs("src")
             java.srcDirs("src")
             aidl.srcDirs("src")
             res.srcDirs("res")

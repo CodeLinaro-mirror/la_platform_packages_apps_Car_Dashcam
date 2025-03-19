@@ -14,7 +14,7 @@ THIS FILE WAS AUTO GENERATED, DO NOT EDIT MANUALLY.
 REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
 -->
 <resources>
-  <overlayable name="DashcamApp">
+  <overlayable name="DashcamService">
     <policy type="system|product|signature">
       <item type="bool" name="allow_internal_storage"/>
       <item type="bool" name="boot_startup_enabled"/>
@@ -46,7 +46,6 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="streaming_module"/>
       <item type="string" name="trigger_module"/>
       <item type="xml" name="automotive_app_desc"/>
-      <item type="xml" name="file_paths"/>
     </policy>
   </overlayable>
 </resources>
