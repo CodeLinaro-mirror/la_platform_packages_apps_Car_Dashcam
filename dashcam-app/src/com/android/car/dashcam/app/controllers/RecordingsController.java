@@ -185,7 +185,14 @@ public class RecordingsController extends Controller implements PlaybackControl 
                 mDashcamViewModel.observeRecordingList().getValue(),
                 mDashcamViewModel.getTriggers(), (recording) -> {
             mLastPlaybackTime = 0L;
-            onRecordingClicked(recording);
+            // Make sure we have a thumbnail and segments
+            List<Recording> recs = getGroupRecordings(recording);
+            Recording recToPlay = recs.stream()
+                    .filter(r -> r.getThumbnailUri() != null
+                            && !r.getRecordedSegments().isEmpty())
+                    .findFirst()
+                    .orElse(recording);
+            onRecordingClicked(recToPlay);
         });
 
         mRecordingsRecyclerView.setAdapter(mAdapter);

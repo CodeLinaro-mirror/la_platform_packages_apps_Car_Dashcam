@@ -316,7 +316,9 @@ public class RecordingPlayer {
         mIsPlaying = false;
         mHandler.removeCallbacks(mRunnable);
         mCurrentSegmentIndex = 0;
-        mCurrentSegmentPath = mSegments.get(mCurrentSegmentIndex);
+        if (!mSegments.isEmpty()) {
+            mCurrentSegmentPath = mSegments.get(mCurrentSegmentIndex);
+        }
         mCurrentTimeMs = 0;
         mOffset = 0;
     }

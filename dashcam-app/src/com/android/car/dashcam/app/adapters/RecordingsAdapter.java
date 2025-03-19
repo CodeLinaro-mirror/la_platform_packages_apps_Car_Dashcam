@@ -262,9 +262,14 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
             for (List<Recording> recordingsInGroup : groupedRecordings.values()) {
                 // Find the recording with the lowest cameraId
-                Optional<Recording> lowestIdRecording = recordingsInGroup.stream()
-                        .min(Comparator.comparingLong(Recording::getSensorId));
-                lowestIdRecording.ifPresent(mRecordingsFiltered::add);
+                Recording defaultRec = recordingsInGroup.stream().findFirst().orElse(null);
+                Recording lowestIdRecording = recordingsInGroup.stream()
+                        .filter(rec -> rec.getThumbnailUri() != null)
+                        .min(Comparator.comparingLong(Recording::getSensorId))
+                        .orElse(defaultRec);
+                if (lowestIdRecording != null) {
+                    mRecordingsFiltered.add(lowestIdRecording);
+                }
             }
 
             // Sort the filtered list by start timestamp (reversed)
