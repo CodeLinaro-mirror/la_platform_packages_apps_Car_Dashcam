@@ -181,26 +181,6 @@ public interface IDashcamManager {
     int stopCameraPreview(long cameraType, long sessionId);
 
     /**
-     * Starts stream preview on the supplied surface using a local renderer.
-     *
-     * @param surface    The Surface to be rendered on.
-     * @param cameraType The camera type to preview.
-     * @param sessionId  The session ID of the app.
-     * @return {@link ServiceError}
-     */
-    int startCameraPreviewLocalRenderer(Surface surface, long cameraType, long sessionId);
-
-    /**
-     * Stops preview started in {@link IDashcamManager#startCameraPreviewLocalRenderer} for the
-     * supplied camera.
-     *
-     * @param cameraType The camera type to stop previewing.
-     * @param sessionId  The session ID of the app.
-     * @return {@link ServiceError}
-     */
-    int stopCameraPreviewLocalRenderer(long cameraType, long sessionId);
-
-    /**
      * Adds a {@link SensorFrameCallback} for the indicated camera type.
      * Frames received must be returned in
      * {@link IDashcamManager#returnFrameBuffer(int, SensorFrameDescriptor)}.

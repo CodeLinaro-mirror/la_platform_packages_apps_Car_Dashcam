@@ -25,12 +25,6 @@ android {
 
     defaultConfig { minSdk = 31 }
 
-    externalNativeBuild {
-        cmake {
-            path = file("cpp/CMakeLists.txt")
-        }
-    }
-
     buildTypes {
         debug {
             isJniDebuggable = true
@@ -88,5 +82,4 @@ dependencies {
     implementation(libs.androidx.lifecycle.livedata)
 
     compileOnly(files(gradle.extra["lib_car_system_stubs"]))
-    implementation(project(":m3u8lib"))
 }

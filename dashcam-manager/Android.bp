@@ -17,7 +17,6 @@ static_libs = [
     "androidx.annotation_annotation",
     "androidx.core_core",
     "androidx.legacy_legacy-support-v4",
-    "m3u8lib",
 ]
 
 shared_libs = [
@@ -48,11 +47,11 @@ android_library {
     libs: shared_libs,
 
     optimize: {
-        enabled: false,
+        enabled: true,
     },
 
     dex_preopt: {
-        enabled: false,
+        enabled: true,
     },
 
     optional_uses_libs: [
