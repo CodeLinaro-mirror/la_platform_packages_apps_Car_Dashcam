@@ -20,21 +20,19 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import com.android.car.dashcam.recording.playlist.PlaylistMetaDataElement;
-
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.util.List;
+import java.util.Map;
 
 public class ShareUtils {
     private static final String TAG = ShareUtils.class.getName();
 
-    /** Converts the m3u8 into human readable JSON. Blocks thread */
-    public static String convertM3u8ToJson(List<PlaylistMetaDataElement> metaDataElements) {
+    /** Converts map of events into JSON. */
+    public static String convertM3u8ToJson(Map<Long, String> events) {
         try {
-            JSONObject json = getJSONObjectFromM3u8(metaDataElements);
+            JSONObject json = getJSONObjectFromM3u8(events);
             return json.toString(2);
         } catch (JSONException e) {
             Log.e(TAG, "Error converting M3U8 to JSON", e);
@@ -43,16 +41,16 @@ public class ShareUtils {
     }
 
     @NonNull
-    private static JSONObject getJSONObjectFromM3u8(List<PlaylistMetaDataElement> playlistMetaData)
+    private static JSONObject getJSONObjectFromM3u8(Map<Long, String> events)
             throws JSONException {
 
         JSONObject json = new JSONObject();
         JSONArray timeline = new JSONArray();
 
-        for (PlaylistMetaDataElement element : playlistMetaData) {
+        for (Map.Entry<Long, String> element : events.entrySet()) {
             JSONObject elementData = new JSONObject();
-            elementData.put("timestamp", element.getEventTimestampMs());
-            elementData.put("trigger", element.getEventName());
+            elementData.put("timestamp", element.getKey());
+            elementData.put("trigger", element.getValue());
             timeline.put(elementData);
         }
 

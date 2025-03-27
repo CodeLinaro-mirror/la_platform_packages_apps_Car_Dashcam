@@ -20,10 +20,24 @@ find_library(mediandk-lib mediandk)  # Media framework
 find_library(nativewindow-lib nativewindow)  # Native window handling
 find_library(nativehelper-lib nativehelper) # Native helper utilities
 
-# Find libyuv (using FetchContent if not found)
-find_package(libyuv QUIET)
+# --- libyuv Handling (Local or FetchContent) ---
+# Try to find libyuv locally and fetch it if not found.
+set(LIBYUV_SRC_DIR ${CMAKE_SOURCE_DIR}/../../../../../../external/libyuv/)
 
-if(NOT libyuv_FOUND)
+if(NOT EXISTS ${LIBYUV_SRC_DIR}/CMakeLists.txt)
+    # Previous revisions kept the source files in a files subdirectory.
+    set(LIBYUV_SRC_DIR ${LIBYUV_SRC_DIR}/files)
+endif()
+
+if(EXISTS ${LIBYUV_SRC_DIR})
+    # Use the local libyuv.
+    message(STATUS "Found local libyuv at: ${LIBYUV_SRC_DIR}")
+    add_subdirectory(${LIBYUV_SRC_DIR} libyuv_build)
+    include_directories(${LIBYUV_SRC_DIR}/include)
+    set(LIBYUV_FOUND TRUE)
+else()
+    # Use FetchContent as a fallback.
+    message(WARNING "Local libyuv not found at ${LIBYUV_SRC_DIR}, fetching with FetchContent...")
     include(FetchContent)
     FetchContent_Declare(
             libyuv
@@ -31,10 +45,10 @@ if(NOT libyuv_FOUND)
             GIT_TAG        stable
     )
     FetchContent_MakeAvailable(libyuv)
+    include_directories(${libyuv_SOURCE_DIR}/include)
+    set(LIBYUV_FOUND TRUE)
 endif()
-
-# Include libyuv's include directory (adjust path if necessary)
-include_directories(${libyuv_SOURCE_DIR}/include)
+# --- End libyuv Handling ---
 
 # Link the libraries to the target
 target_link_libraries(
@@ -44,7 +58,6 @@ target_link_libraries(
         ${mediandk-lib}
         ${nativewindow-lib}
         ${nativehelper-lib}
-        ${libyuv_LIBRARIES}
         yuv
 )
 

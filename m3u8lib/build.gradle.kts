@@ -25,12 +25,6 @@ android {
 
     defaultConfig { minSdk = 34 }
 
-    buildTypes {
-        getByName("release") { isMinifyEnabled = true }
-
-        getByName("debug") { isMinifyEnabled = false }
-    }
-
     sourceSets.getByName("main") {
         java.srcDirs("src")
         manifest.srcFile("AndroidManifest.xml")

@@ -31,7 +31,7 @@
     <dimen name="margin_standard">16dp</dimen>
     <dimen name="margin_large">24dp</dimen>
     <dimen name="margin_extra_large">36dp</dimen>
-    <dimen name="icon_size_extra_size">112dp</dimen>
+    <dimen name="icon_size_extra_large">112dp</dimen>
     <dimen name="icon_size_large">96dp</dimen>
     <dimen name="icon_size_semi_large">72dp</dimen>
     <dimen name="icon_size_standard">64dp</dimen>

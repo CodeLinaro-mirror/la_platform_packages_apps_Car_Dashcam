@@ -57,14 +57,21 @@ Java_com_android_car_dashcam_utils_FrameUtils_renderHardwareBufferToSurface(JNIE
                                                                                hardwareBufferRGB);
     ANativeWindow* nativeWindow = ANativeWindow_fromSurface(env, surface);
 
-    if (ANativeWindow_getWidth(nativeWindow) <= 0 || ANativeWindow_getHeight(nativeWindow) <= 0) {
+    if (ANativeWindow_getWidth(nativeWindow) <= 0
+            || ANativeWindow_getHeight(nativeWindow) <= 0) {
         LOGE("renderHardwareBufferToSurface: Invalid ANativeWindow dimensions!");
+        if (nativeWindow) {
+            ANativeWindow_release(nativeWindow);
+        }
         return;
     }
 
     // Error handling
     if (!nativeHardwareBuffer || !nativeWindow) {
         LOGE("renderHardwareBufferToSurface: Invalid native handles!");
+        if (nativeWindow) {
+            ANativeWindow_release(nativeWindow);
+        }
         return;
     }
 
@@ -73,6 +80,7 @@ Java_com_android_car_dashcam_utils_FrameUtils_renderHardwareBufferToSurface(JNIE
     AHardwareBuffer_describe(nativeHardwareBuffer, &bufferDesc);
     if (bufferDesc.width <= 0 || bufferDesc.height <= 0 || bufferDesc.stride <= 0) {
         LOGE("renderHardwareBufferToSurface: Invalid HardwareBuffer dimensions!");
+        ANativeWindow_release(nativeWindow);
         return;
     }
     int32_t hardwareBufferWidth = bufferDesc.width;
@@ -90,6 +98,7 @@ Java_com_android_car_dashcam_utils_FrameUtils_renderHardwareBufferToSurface(JNIE
     if (result != 0) {
         LOGE("renderHardwareBufferToSurface: ANativeWindow_setBuffersGeometry failed with "
                                                     "error %d", result);
+        ANativeWindow_release(nativeWindow);
         return;
     }
 
@@ -100,6 +109,7 @@ Java_com_android_car_dashcam_utils_FrameUtils_renderHardwareBufferToSurface(JNIE
     // Error handling for ANativeWindow_lock - Log the error code
     if (result != 0) {
         LOGE("renderHardwareBufferToSurface: ANativeWindow_lock failed with error %d", result);
+        ANativeWindow_release(nativeWindow);
         return;
     }
 
@@ -113,6 +123,7 @@ Java_com_android_car_dashcam_utils_FrameUtils_renderHardwareBufferToSurface(JNIE
         LOGE("renderHardwareBufferToSurface: AHardwareBuffer_lock failed with error %d", result);
         // Unlock the window even if locking the buffer failed
         ANativeWindow_unlockAndPost(nativeWindow);
+        ANativeWindow_release(nativeWindow);
         return;
     }
 
@@ -124,6 +135,7 @@ Java_com_android_car_dashcam_utils_FrameUtils_renderHardwareBufferToSurface(JNIE
              "memcpy!");
         AHardwareBuffer_unlock(nativeHardwareBuffer, nullptr);
         ANativeWindow_unlockAndPost(nativeWindow);
+        ANativeWindow_release(nativeWindow);
         return;
     }
 
@@ -131,6 +143,7 @@ Java_com_android_car_dashcam_utils_FrameUtils_renderHardwareBufferToSurface(JNIE
         LOGE("renderHardwareBufferToSurfaceNative: src Null pointer detected before memcpy!");
         AHardwareBuffer_unlock(nativeHardwareBuffer, nullptr);
         ANativeWindow_unlockAndPost(nativeWindow);
+        ANativeWindow_release(nativeWindow);
         return;
     }
 
@@ -150,8 +163,8 @@ Java_com_android_car_dashcam_utils_FrameUtils_renderHardwareBufferToSurface(JNIE
     }
 
     ANativeWindow_unlockAndPost(nativeWindow);
-
     AHardwareBuffer_unlock(nativeHardwareBuffer, nullptr);
+    ANativeWindow_release(nativeWindow);
 }
 
 

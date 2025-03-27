@@ -102,8 +102,9 @@
     <string name="welcome_header">Welcome to Dashcam</string>
     <string name="welcome_body">First start, press start</string>
     <string name="welcome_button">Start</string>
-    <string name="error_header_generic">DashCam Error</string>
-    <string name="error_body_generic">"We have encountered an unrecoverable error, please restart Dashcam."</string>
+    <string name="error_header_generic">DashCam Error %1$s</string>
+    <string name="error_body_generic">"We have encountered an unrecoverable error, please restart
+        Dashcam.\n%1$s"</string>
     <string name="error_button_generic">Restart</string>
     <string name="error_header_storage">Welcome to Dashcam</string>
     <string name="error_body_storage">To set up, you need to connect a removable external storage device.</string>

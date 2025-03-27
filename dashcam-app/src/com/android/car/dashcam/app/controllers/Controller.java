@@ -61,11 +61,11 @@ public abstract class Controller {
     public abstract void cleanup();
 
     /** Saved instance state */
-    public void saveInstanceState(@NonNull Bundle outState) {
+    public void saveInstanceState(Bundle outState) {
     }
 
     /** Restore instance state */
-    public void restoreInstanceState(@NonNull Bundle inState) {
+    public void restoreInstanceState(Bundle inState) {
     }
 
     /**

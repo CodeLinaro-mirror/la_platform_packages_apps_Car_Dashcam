@@ -35,12 +35,15 @@ import com.android.car.dashcam.source.frame.CameraDescription;
 
 import com.google.android.material.button.MaterialButton;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class RecordButtonController extends Controller {
 
-    private List<Long> mSessionIds;
+    private final Set<Long> mSessionIds;
+    MaterialButton mRecordingButton = null;
     private boolean mIsRecording = false;
 
     public RecordButtonController(ViewGroup container,
@@ -49,6 +52,7 @@ public class RecordButtonController extends Controller {
         super(container,
                 LayoutInflater.from(container.getContext()).inflate(R.layout.card_record_button,
                         container, false), dashcamViewModel, lifecycleOwner);
+        mSessionIds = new HashSet<>();
     }
 
     @Override
@@ -66,9 +70,8 @@ public class RecordButtonController extends Controller {
     }
 
     private void setupRecordButton() {
-        MaterialButton recordingButton = mContainer.findViewById(R.id.button_record);
-
-        recordingButton.setOnClickListener(v -> {
+        mRecordingButton = mContainer.findViewById(R.id.button_record);
+        mRecordingButton.setOnClickListener(v -> {
             if (mIsRecording) {
                 stopRecording();
             } else {
@@ -76,25 +79,41 @@ public class RecordButtonController extends Controller {
             }
         });
 
-        mDashcamViewModel.observeRecordingState().observe(mLifecycleOwner, rs -> {
-            if (rs == null) return;
-            updateRecordingState();
+        mDashcamViewModel.observeRecordingState()
+                .observe(mLifecycleOwner, (rs) -> handleNewRecordingState());
+    }
 
-            recordingButton.setIcon(getCurrentDrawableResForRecordingState());
-            recordingButton.setBackgroundColor(getBackgroundColorForRecordingState());
-            setTintForRecordingState(recordingButton, getTextColorResForRecordingState());
-            recordingButton.setText(getStringResForRecordingState());
-            recordingButton.setTextColor(ContextCompat.getColor(mContent.getContext(),
-                    getTextColorResForRecordingState()));
-
-        });
+    private void handleNewRecordingState() {
+        updateRecordingState();
+        mRecordingButton.setIcon(getCurrentDrawableResForRecordingState());
+        mRecordingButton.setBackgroundColor(getBackgroundColorForRecordingState());
+        setTintForRecordingState(mRecordingButton, getTextColorResForRecordingState());
+        mRecordingButton.setText(getStringResForRecordingState());
+        mRecordingButton.setTextColor(ContextCompat.getColor(mContent.getContext(),
+                getTextColorResForRecordingState()));
     }
 
     private void updateRecordingState() {
         List<RecordingState> states = mDashcamViewModel.getRecordingStates();
         boolean currentlyRecording = mIsRecording;
-        mIsRecording = states.stream().anyMatch(
-                s -> s.getState() == RecordingState.STATE_RECORDING);
+
+        Set<Long> activeSessions = states.stream()
+                .filter(state -> state.getState() == RecordingState.STATE_RECORDING)
+                .mapToLong(RecordingState::getSessionId)
+                .boxed()
+                .collect(Collectors.toSet());
+
+        Set<Long> closedSessions = states.stream()
+                .filter(state -> state.getState() == RecordingState.STATE_FINISHED
+                        || state.getState() == RecordingState.STATE_ERROR)
+                .mapToLong(RecordingState::getSessionId)
+                .boxed()
+                .collect(Collectors.toSet());
+
+        mSessionIds.removeAll(closedSessions);
+        mSessionIds.addAll(activeSessions);
+
+        mIsRecording = !mSessionIds.isEmpty();
         if (currentlyRecording && !mIsRecording) {
             showToast(R.id.footer_view, R.string.toast_recording_complete);
         }
@@ -105,16 +124,20 @@ public class RecordButtonController extends Controller {
             return;
         }
 
-        mSessionIds = mDashcamViewModel.startRecording(
-                mDashcamViewModel.getEnabledCameras()
-                        .stream()
-                        .mapToLong(CameraDescription::getSensorId)
-                        .boxed()
-                        .collect(Collectors.toList()),
-                new RecordingLength(RecordingLength.INDEFINITE, -1L));
+        mSessionIds.addAll(mDashcamViewModel.startRecording(
+                        mDashcamViewModel.getEnabledCameras()
+                                .stream()
+                                .mapToLong(CameraDescription::getSensorId)
+                                .boxed()
+                                .collect(Collectors.toList()),
+                        new RecordingLength(RecordingLength.INDEFINITE, -1L))
+                .stream()
+                .filter(sessionId -> sessionId > 0) // negative values are error states
+                .collect(Collectors.toSet()));
     }
 
     private void stopRecording() {
+        if (mSessionIds == null || mSessionIds.isEmpty()) return;
         mSessionIds.forEach(mDashcamViewModel::stopRecording);
         mSessionIds.clear();
     }

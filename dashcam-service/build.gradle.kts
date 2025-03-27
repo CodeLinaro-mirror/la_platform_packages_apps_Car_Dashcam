@@ -42,7 +42,6 @@ android {
     externalNativeBuild {
         cmake {
             path = file("cpp/CMakeLists.txt")
-            version = "3.22.1"
         }
     }
 
@@ -112,7 +111,6 @@ android {
 dependencies {
     implementation("androidx.annotation:annotation:1.8.2")
     implementation("androidx.core:core:1.12.0")
-    implementation("androidx.legacy:legacy-support-v4:1.0.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.lifecycle:lifecycle-livedata:2.6.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.6.2")
@@ -137,7 +135,6 @@ dependencies {
     androidTestImplementation("org.robolectric:robolectric:4.10")
     androidTestImplementation(project(":car-dashcam-service"))
 
-    compileOnly(files(gradle.extra["lib_system_stubs"]))
     compileOnly(files(gradle.extra["lib_car_system_stubs"]))
     implementation(project(":m3u8lib"))
 }

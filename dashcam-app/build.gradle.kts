@@ -86,7 +86,6 @@ dependencies {
     implementation("androidx.annotation:annotation:1.9.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core:1.15.0")
-    implementation("androidx.legacy:legacy-support-v4:1.0.0")
 
     implementation("androidx.lifecycle:lifecycle-livedata:2.8.7") {
         // b/394849939 - Workaround for b/343735749

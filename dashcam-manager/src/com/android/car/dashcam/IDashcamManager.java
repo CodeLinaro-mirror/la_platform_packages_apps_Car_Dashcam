@@ -20,6 +20,7 @@ import android.view.Surface;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingDeleteResultListener;
@@ -31,6 +32,8 @@ import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.SensorFrameCallback;
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.List;
 
 /**
@@ -39,17 +42,102 @@ import java.util.List;
 public interface IDashcamManager {
 
     int ERROR_NONE = 0;
+    int ERROR_CONNECTION_ERROR = -1;
     int ERROR_DISCONNECTED = -5;
     int ERROR_INVALID_PARAMETERS = -2;
     int ERROR_REMOTE_ERROR = -3;
     int ERROR_OPERATION_FAILED = -4;
 
-    @IntDef(value = {ERROR_DISCONNECTED,
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(value = {
+            ERROR_NONE,
+            ERROR_CONNECTION_ERROR,
+            ERROR_DISCONNECTED,
             ERROR_INVALID_PARAMETERS,
-            ERROR_REMOTE_ERROR})
-    @interface ManagerError {
+            ERROR_REMOTE_ERROR,
+            ERROR_OPERATION_FAILED})
+    @interface ServiceError {
     }
 
+    int NOT_CONNECTED = 0;
+    int CONNECTING = 1;
+    int CONNECTED = 2;
+    int READY = 3;
+    int ERROR = -1;
+    int DISCONNECTED = -2;
+    @IntDef({
+            NOT_CONNECTED,
+            CONNECTING,
+            CONNECTED,
+            READY,
+            ERROR,
+            DISCONNECTED
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface ServiceConnectionStatus {}
+
+    /**
+     * Represents the state of the connection to the service.
+     */
+    class ServiceConnectionState {
+        private @ServiceConnectionStatus int mServiceStatus = NOT_CONNECTED;
+        private int mErrorCode = 0;
+        private String mErrorMessage = "";
+
+        public ServiceConnectionState() {}
+
+        public ServiceConnectionState(@ServiceConnectionStatus int serviceConnectionStatus) {
+            mServiceStatus = serviceConnectionStatus;
+        }
+
+        public void setServiceStatus(@ServiceConnectionStatus int serviceConnectionStatus,
+                @Nullable String errorMessage, @ServiceError int errorCode) {
+            mServiceStatus = serviceConnectionStatus;
+            mErrorMessage = errorMessage;
+            mErrorCode = errorCode;
+        }
+
+        public @ServiceConnectionStatus int  getServiceStatus() {
+            return mServiceStatus;
+        }
+
+        public void setErrorCode(int errorCode) {
+            mErrorCode = errorCode;
+        }
+
+        public int getErrorCode() {
+            return mErrorCode;
+        }
+
+        public void setErrorMessage(String errorMessage) {
+            mErrorMessage = errorMessage;
+        }
+
+        public String getErrorMessage() {
+            return mErrorMessage;
+        }
+
+        public boolean isConnected() {
+            return mServiceStatus == CONNECTED;
+        }
+
+        public boolean isReady() {
+            return mServiceStatus == READY;
+        }
+
+        public boolean hasError() {
+            return mServiceStatus == ERROR;
+        }
+
+        @Override
+        public String toString() {
+            return "ConnectionState{" +
+                    "mServiceStatus=" + mServiceStatus +
+                    ", mErrorCode=" + mErrorCode +
+                    ", mErrorMessage='" + mErrorMessage + '\'' +
+                    '}';
+        }
+    }
     /**
      * Returns if Dashcam service has available storage, if not, probably need to abort app.
      */
@@ -59,7 +147,7 @@ public interface IDashcamManager {
      * Creates a stream ID to be used with future stream API calls.
      * This is mapped to the package and should be kept for the life of an app.
      *
-     * @return Unique session Id, or {@link ManagerError} if an error occurs.
+     * @return Unique session Id, or {@link ServiceError} if an error occurs.
      */
     long createStreamSessionId();
 
@@ -79,7 +167,7 @@ public interface IDashcamManager {
      * @param outputSurface The Surface to be rendered on.
      * @param cameraType    The camera type to preview.
      * @param sessionId     The session ID of the app.
-     * @return {@link ManagerError}
+     * @return {@link ServiceError}
      */
     int startCameraPreview(OutputSurface outputSurface, long cameraType, long sessionId);
 
@@ -88,7 +176,7 @@ public interface IDashcamManager {
      *
      * @param cameraType The camera type to stop previewing.
      * @param sessionId  The session ID of the app.
-     * @return {@link ManagerError}
+     * @return {@link ServiceError}
      */
     int stopCameraPreview(long cameraType, long sessionId);
 
@@ -98,7 +186,7 @@ public interface IDashcamManager {
      * @param surface    The Surface to be rendered on.
      * @param cameraType The camera type to preview.
      * @param sessionId  The session ID of the app.
-     * @return {@link ManagerError}
+     * @return {@link ServiceError}
      */
     int startCameraPreviewLocalRenderer(Surface surface, long cameraType, long sessionId);
 
@@ -108,7 +196,7 @@ public interface IDashcamManager {
      *
      * @param cameraType The camera type to stop previewing.
      * @param sessionId  The session ID of the app.
-     * @return {@link ManagerError}
+     * @return {@link ServiceError}
      */
     int stopCameraPreviewLocalRenderer(long cameraType, long sessionId);
 
@@ -120,7 +208,7 @@ public interface IDashcamManager {
      * @param cameraType     The camera to set the callback on.
      * @param sessionId      The session ID.
      * @param streamCallback The {@link SensorFrameCallback} callback to be added.
-     * @return {@link ManagerError}
+     * @return {@link ServiceError}
      */
     int setVideoStreamCallback(long cameraType, long sessionId,
             @NonNull SensorFrameCallback streamCallback);
@@ -131,7 +219,7 @@ public interface IDashcamManager {
      * @param cameraType     The camera type to remove the callback from.
      * @param sessionId      The session ID.
      * @param streamCallback The {@link SensorFrameCallback} callback to be removed.
-     * @return {@link ManagerError}
+     * @return {@link ServiceError}
      */
     int removeVideoStreamCallback(long cameraType, long sessionId,
             @NonNull SensorFrameCallback streamCallback);
@@ -142,7 +230,7 @@ public interface IDashcamManager {
      *
      * @param cameraType The camera type to start streaming from.
      * @param sessionId  The session ID.
-     * @return {@link ManagerError}
+     * @return {@link ServiceError}
      */
     int startVideoStream(long cameraType, long sessionId);
 
@@ -150,7 +238,7 @@ public interface IDashcamManager {
      * Stops all video streams.
      *
      * @param sessionId The session ID.
-     * @return {@link ManagerError}
+     * @return {@link ServiceError}
      */
     int stopAllVideoStreams(long sessionId);
 
@@ -159,7 +247,7 @@ public interface IDashcamManager {
      *
      * @param cameraType The camera type to stop streaming from.
      * @param sessionId  The session ID.
-     * @return {@link ManagerError}
+     * @return {@link ServiceError}
      */
     int stopVideoStream(long cameraType, long sessionId);
 
@@ -169,7 +257,7 @@ public interface IDashcamManager {
      * @param cameraType                 The camera type the buffer belongs to.
      * @param carDashcamBufferDescriptor The `SensorFrameDescriptor` representing the buffer to be
      *                                   returned.
-     * @return {@link ManagerError}
+     * @return {@link ServiceError}
      */
     int returnFrameBuffer(long cameraType, SensorFrameDescriptor carDashcamBufferDescriptor);
 
@@ -200,7 +288,7 @@ public interface IDashcamManager {
      * Starts a recording based on the provided {@link RecordingRequest}.
      *
      * @param recordingRequest The request containing recording parameters.
-     * @return The session ID of the recording, or {@link ManagerError} if an error occurs.
+     * @return The session ID of the recording, or {@link ServiceError} if an error occurs.
      */
     long startRecordings(RecordingRequest recordingRequest);
 
@@ -241,7 +329,7 @@ public interface IDashcamManager {
      * Deletes the specified recording.
      *
      * @param recording Recording to be deleted.
-     * @return {@link ManagerError} if error.
+     * @return {@link ServiceError} if error.
      */
     int deleteRecording(Recording recording, RecordingDeleteResultListener listener);
 
@@ -278,7 +366,7 @@ public interface IDashcamManager {
      *
      * @param triggerDesc trigger to add
      * @param sessionId   sessionID generated in {@link IDashcamManager#createTriggerSessionId()}
-     * @return Error status {@link ManagerError}
+     * @return Error status {@link ServiceError}
      */
     int addTrigger(TriggerDesc triggerDesc, long sessionId);
 
@@ -288,7 +376,7 @@ public interface IDashcamManager {
      *
      * @param triggerDesc trigger to remove
      * @param sessionId   sessionID generated in {@link IDashcamManager#createTriggerSessionId()}
-     * @return Error status {@link ManagerError}
+     * @return Error status {@link ServiceError}
      */
     int removeTrigger(TriggerDesc triggerDesc, long sessionId);
 

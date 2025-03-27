@@ -70,6 +70,9 @@ Java_com_android_car_dashcam_utils_BufferUtils_renderHardwareBufferToSurfaceNati
     // Error handling
     if (!nativeHardwareBuffer || !nativeWindow) {
         LOGE("renderHardwareBufferToSurface: Invalid native handles!");
+        if (nativeWindow) {
+            ANativeWindow_release(nativeWindow);
+        }
         return;
     }
 
@@ -91,6 +94,7 @@ Java_com_android_car_dashcam_utils_BufferUtils_renderHardwareBufferToSurfaceNati
     if (result != 0) {
         LOGE("renderHardwareBufferToSurface: ANativeWindow_setBuffersGeometry failed with "
                                                     "error %d", result);
+        ANativeWindow_release(nativeWindow);
         return;
     }
 
@@ -101,6 +105,7 @@ Java_com_android_car_dashcam_utils_BufferUtils_renderHardwareBufferToSurfaceNati
     // Error handling for ANativeWindow_lock - Log the error code
     if (result != 0) {
         LOGE("renderHardwareBufferToSurface: ANativeWindow_lock failed with error %d", result);
+        ANativeWindow_release(nativeWindow);
         return;
     }
 
@@ -114,6 +119,7 @@ Java_com_android_car_dashcam_utils_BufferUtils_renderHardwareBufferToSurfaceNati
         LOGE("renderHardwareBufferToSurface: AHardwareBuffer_lock failed with error %d", result);
         // Unlock the window even if locking the buffer failed
         ANativeWindow_unlockAndPost(nativeWindow);
+        ANativeWindow_release(nativeWindow);
         return;
     }
 
@@ -125,6 +131,7 @@ Java_com_android_car_dashcam_utils_BufferUtils_renderHardwareBufferToSurfaceNati
              "memcpy!");
         AHardwareBuffer_unlock(nativeHardwareBuffer, nullptr);
         ANativeWindow_unlockAndPost(nativeWindow);
+        ANativeWindow_release(nativeWindow);
         return;
     }
 
@@ -132,6 +139,7 @@ Java_com_android_car_dashcam_utils_BufferUtils_renderHardwareBufferToSurfaceNati
         LOGE("renderHardwareBufferToSurfaceNative: src Null pointer detected before memcpy!");
         AHardwareBuffer_unlock(nativeHardwareBuffer, nullptr);
         ANativeWindow_unlockAndPost(nativeWindow);
+        ANativeWindow_release(nativeWindow);
         return;
     }
 
@@ -151,8 +159,8 @@ Java_com_android_car_dashcam_utils_BufferUtils_renderHardwareBufferToSurfaceNati
     }
 
     ANativeWindow_unlockAndPost(nativeWindow);
-
     AHardwareBuffer_unlock(nativeHardwareBuffer, nullptr);
+    ANativeWindow_release(nativeWindow);
 }
 
 extern "C" JNIEXPORT void JNICALL

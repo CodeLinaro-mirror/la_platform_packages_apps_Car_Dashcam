@@ -30,6 +30,7 @@ import android.view.Surface;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
 
@@ -37,8 +38,6 @@ import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingDeleteResultListener;
 import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingStateListener;
-import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
-import com.android.car.dashcam.recording.playlist.PlaylistMetaDataElement;
 import com.android.car.dashcam.renderer.FrameRenderer;
 import com.android.car.dashcam.service.ICarDashcamServiceApi1;
 import com.android.car.dashcam.sink.data.TriggerDesc;
@@ -56,11 +55,16 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 
 /** Car Dashcam manager - Handles talking to Dashcam services */
 public final class DashcamManager implements IDashcamManager {
@@ -74,65 +78,8 @@ public final class DashcamManager implements IDashcamManager {
     private static ICarDashcamServiceApi1 sCarDashcamService;
     private final Handler mHandler;
     private final Map<Long, SensorFrameCallback> mCameraTypeCallbackMap = new HashMap<>();
-
-    /** Status for a dashcam service */
-    public static class ServiceConnectionStatus {
-        public static final int NOT_CONNECTED = 0;
-        public static final int CONNECTING = 1;
-        public static final int CONNECTED = 2;
-        public static final int READY = 3;
-        public static final int ERROR = -1;
-        public static final int DISCONNECTED = -2;
-        public final int status;
-
-        public ServiceConnectionStatus(int status) {
-            this.status = status;
-        }
-
-        @NonNull
-        @Override
-        public String toString() {
-            return "ServiceConnectionStatus{" + "status=" + statusToString(status) + '}';
-        }
-
-        private String statusToString(int status) {
-            return switch (status) {
-                case NOT_CONNECTED -> "NOT_CONNECTED";
-                case CONNECTING -> "CONNECTING";
-                case CONNECTED -> "CONNECTED";
-                case READY -> "READY";
-                case ERROR -> "ERROR";
-                case DISCONNECTED -> "DISCONNECTED";
-                default -> "UNKNOWN";
-            };
-        }
-    }
-
-    public static class ConnectionState {
-        public ServiceConnectionStatus mServiceConnectionStatus = new ServiceConnectionStatus(
-                ServiceConnectionStatus.NOT_CONNECTED);
-
-        public ConnectionState() {
-        }
-
-        /** Returns whether is connected */
-        public boolean isConnected() {
-            return mServiceConnectionStatus.status == ServiceConnectionStatus.CONNECTED;
-        }
-
-        /** Returns whether is ready */
-        public boolean isReady() {
-            return mServiceConnectionStatus.status == ServiceConnectionStatus.READY;
-        }
-
-        /** Returns whether has error */
-        public boolean hasError() {
-            return mServiceConnectionStatus.status == ServiceConnectionStatus.ERROR;
-        }
-    }
-
-    private final ConnectionState mConnectionState = new ConnectionState();
-    private final MutableLiveData<ConnectionState> mConnectionStateMutableLiveData =
+    private final ServiceConnectionState mServiceConnectionState = new ServiceConnectionState();
+    private final MutableLiveData<ServiceConnectionState> mConnectionStateMutableLiveData =
             new MutableLiveData<>();
 
     public DashcamManager(Context context) {
@@ -147,7 +94,7 @@ public final class DashcamManager implements IDashcamManager {
      *
      * @param connectionStateObserver observer for connection state, check isReady()
      */
-    public void init(Observer<ConnectionState> connectionStateObserver) {
+    public void init(Observer<ServiceConnectionState> connectionStateObserver) {
         mConnectionStateMutableLiveData.observeForever(connectionStateObserver);
 
         startDashcamService();
@@ -168,7 +115,9 @@ public final class DashcamManager implements IDashcamManager {
             Log.d(TAG, "onNullBinding to stream service, retrying...");
             mContext.unbindService(mServiceConnection); // Unbind previous attempts
             if (mServiceConnectRetryCount > RETRY_MAX) {
-                updateState(new ServiceConnectionStatus(ServiceConnectionStatus.ERROR));
+                updateState(ERROR,
+                        "Failed to connect to dashcam service",
+                        ERROR_NONE);
                 Toast.makeText(mContext, "Service connections max retry, giving up.",
                         Toast.LENGTH_LONG).show();
                 return;
@@ -181,14 +130,14 @@ public final class DashcamManager implements IDashcamManager {
         public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
             Log.d(TAG, "Connected to stream service");
             sCarDashcamService = ICarDashcamServiceApi1.Stub.asInterface(iBinder);
-            updateState(new ServiceConnectionStatus(ServiceConnectionStatus.CONNECTED));
+            updateState(CONNECTED, null, ERROR_NONE);
             updateIfReady();
         }
 
         @Override
         public void onServiceDisconnected(ComponentName componentName) {
             Log.d(TAG, "Disconnected to stream service");
-            updateState(new ServiceConnectionStatus(ServiceConnectionStatus.DISCONNECTED));
+            updateState(DISCONNECTED, "Service disconnected", ERROR_DISCONNECTED);
             sCarDashcamService = null;
         }
     };
@@ -199,7 +148,7 @@ public final class DashcamManager implements IDashcamManager {
         dashcamServiceIntent.setAction(ACTION);
         dashcamServiceIntent.setPackage(PACKAGE);
 
-        updateState(new ServiceConnectionStatus(ServiceConnectionStatus.CONNECTING));
+        updateState(CONNECTING, null, ERROR_NONE);
 
         boolean canBind = mContext.bindService(dashcamServiceIntent, mServiceConnection,
                 Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
@@ -212,14 +161,15 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     private void updateIfReady() {
-        if (mConnectionState.isConnected()) {
-            updateState(new ServiceConnectionStatus(ServiceConnectionStatus.READY));
+        if (mServiceConnectionState.isConnected()) {
+            updateState(READY, null, ERROR_NONE);
         }
     }
 
-    private void updateState(ServiceConnectionStatus connectionState) {
-        mConnectionState.mServiceConnectionStatus = connectionState;
-        mConnectionStateMutableLiveData.postValue(mConnectionState);
+    private void updateState(@ServiceConnectionStatus int connectionStatus,
+            @Nullable String error, int errorCode) {
+        mServiceConnectionState.setServiceStatus(connectionStatus, error, errorCode);
+        mConnectionStateMutableLiveData.postValue(mServiceConnectionState);
     }
 
     @Override
@@ -239,6 +189,7 @@ public final class DashcamManager implements IDashcamManager {
     /**
      * Creates a stream ID to be used with future stream API calls. This is mapped to package and
      * should be kept for the life of an app.
+     *
      * @return Unique session Id.
      */
     public long createStreamSessionId() {
@@ -441,7 +392,7 @@ public final class DashcamManager implements IDashcamManager {
     /**
      * Requests a snapshot, returns on callback
      *
-     * @param request Capture request
+     * @param request  Capture request
      * @param callback The callback to receive the snapshots.
      */
     public long captureSnapshot(SnapshotRequest request, SnapshotCallback callback) {
@@ -576,14 +527,13 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int deleteRecording(Recording recordingMetaData,
-                               RecordingDeleteResultListener listener) {
+    public int deleteRecording(Recording recording, RecordingDeleteResultListener listener) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.deleteRecording(recordingMetaData, listener);
+            sCarDashcamService.deleteRecording(recording, listener);
             return ERROR_NONE;
         } catch (RemoteException remoteException) {
             Log.e(TAG, "deleteRecording: RemoteException");
@@ -680,7 +630,7 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     private boolean isRemoteAvailable() {
-        return sCarDashcamService != null && mConnectionState.isReady();
+        return sCarDashcamService != null && mServiceConnectionState.isReady();
     }
 
     @Override
@@ -690,41 +640,46 @@ public final class DashcamManager implements IDashcamManager {
                 Environment.DIRECTORY_RECORDINGS);
         List<SharableRecording> sharableRecordings = new ArrayList<>();
 
-        Map<Long, List<String>> cameraSegments = new HashMap<>();
-        Map<Long, List<PlaylistMetaDataElement>> cameraMetadata = new HashMap<>();
+        Map<Long, Set<String>> mapCameraSegments = new HashMap<>();
+        Map<Long, TreeMap<Long, String>> mapCameraEvents = new HashMap<>();
 
         for (Recording recording : recordings) {
             long cameraId = recording.getSensorId();
-            cameraSegments.computeIfAbsent(cameraId, k -> new ArrayList<>())
-                    .addAll(recording.getRecordedSegments());
-            cameraMetadata.computeIfAbsent(cameraId, k -> new ArrayList<>())
-                    .addAll(M3u8PlaylistReader.extractPlaylistMetadata(recording.getM3u8File())
-                            .getPlaylistMetaDataElements());
+            Set<String> recordingSegments = recording.getRecordedSegments().keySet();
+            mapCameraSegments
+                    .computeIfAbsent(cameraId, (key) -> new HashSet<>())
+                    .addAll(recordingSegments);
+            mapCameraEvents.
+                    computeIfAbsent(cameraId, (key) -> new TreeMap<>())
+                    .putAll(recording.getEventMap());
         }
 
-        for (Map.Entry<Long, List<String>> entry : cameraSegments.entrySet()) {
-            long cameraId = entry.getKey();
-            List<String> segmentPaths = entry.getValue();
-            List<String> uniqueSegmentPaths = segmentPaths.stream().distinct().toList();
+        Recording earliestRecording = recordings.stream()
+                .min(Comparator.comparing(Recording::getStartTimestampMs))
+                .orElse(null);
 
-            SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss",
-                    Locale.getDefault());
-            String dateString =
-                    dateFormat.format(new Date(recordings.get(0).getStartTimestampMs()));
+        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss",
+                Locale.getDefault());
+        long startTime = Objects.requireNonNull(earliestRecording).getStartTimestampMs();
+        String dateString = dateFormat.format(new Date(startTime));
+
+        for (Map.Entry<Long, Set<String>> entry : mapCameraSegments.entrySet()) {
+            long cameraId = entry.getKey();
+            Set<String> segmentPaths = entry.getValue();
+            TreeMap<Long, String> eventMap = mapCameraEvents.get(cameraId);
 
             String firstTrigger = "";
-            if (cameraMetadata.containsKey(cameraId) && !cameraMetadata.get(cameraId).isEmpty()) {
-                firstTrigger = cameraMetadata.get(cameraId).get(0).getEventName();
+            if (eventMap != null && !eventMap.isEmpty()) {
+                firstTrigger = eventMap.firstEntry().getValue();
             }
-
 
             File videoFile = new File(new File(externalStoragePublicDirectory, "dashcam"),
                     dateString + "-" + firstTrigger + "_" + cameraId + ".mp4");
-            String combinedVideoPath = VideoUtils.combineMp4Segments(mContext, uniqueSegmentPaths,
+            String combinedVideoPath = VideoUtils.combineMp4Segments(mContext, segmentPaths,
                     videoFile.getAbsolutePath());
 
             // Metadata to Json
-            String json = ShareUtils.convertM3u8ToJson(cameraMetadata.get(cameraId));
+            String json = ShareUtils.convertM3u8ToJson(eventMap);
 
             File jsonFile = new File(new File(externalStoragePublicDirectory, "dashcam"),
                     dateString + "-" + firstTrigger + "_" + cameraId + ".json");
