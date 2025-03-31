@@ -113,9 +113,26 @@
             type="xs:string" />
     </xs:complexType>
 
+
+    <xs:complexType name="storageConfigType">
+        <xs:attribute name="maxUsageMegabytes" type="xs:long"  use="optional"/>
+        <xs:attribute name="maxUsagePercentage"  use="optional">
+            <xs:simpleType>
+                <xs:restriction base="xs:integer">
+                    <xs:minInclusive value="1"/>
+                    <xs:maxInclusive value="100"/>
+                </xs:restriction>
+            </xs:simpleType>
+        </xs:attribute>
+        <xs:attribute name="maxAgeHoursBeforePrune" type="xs:positiveInteger" use="optional"/>
+    </xs:complexType>
+
     <xs:element name="Config">
         <xs:complexType>
             <xs:sequence>
+                <xs:element
+                    name="StorageConfig"
+                    type="storageConfigType" />
                 <xs:element
                     name="CameraConfig"
                     type="cameraConfigType" />

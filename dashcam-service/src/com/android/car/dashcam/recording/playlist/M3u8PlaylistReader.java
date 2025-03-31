@@ -20,6 +20,8 @@ import android.location.Location;
 import android.location.LocationManager;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
+
 import com.android.car.dashcam.m3u8lib.M3u8Playlist;
 import com.android.car.dashcam.m3u8lib.elements.Custom;
 import com.android.car.dashcam.m3u8lib.elements.Element;
@@ -190,6 +192,7 @@ public class M3u8PlaylistReader {
      * @return a list of files described in the playlist file
      * @throws IOException issue reading file
      */
+    @NonNull
     public static List<String> parsePlaylistToFiles(File m3u8PlaylistFile) throws IOException {
        List<String> segmentFilePaths = new ArrayList<>();
 
@@ -204,7 +207,7 @@ public class M3u8PlaylistReader {
 
         } catch (IllegalArgumentException e) {
             Log.e(TAG, "Error parsePlaylistToFiles", e);
-            return null;
+            return new ArrayList<>();
         }
 
         return segmentFilePaths;

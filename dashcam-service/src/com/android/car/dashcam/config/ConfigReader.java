@@ -23,6 +23,8 @@ import android.util.Log;
 
 import com.android.car.dashcam.service.R;
 
+import androidx.annotation.NonNull;
+
 import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -77,6 +79,21 @@ public class ConfigReader {
 
                 Config config = new Config();
 
+                // Parse storage config
+                NodeList storageConfigNodes = doc.getElementsByTagName("StorageConfig");
+                if (storageConfigNodes.getLength() > 0) {
+                    Node storageConfigNode = storageConfigNodes.item(0);
+                    if (storageConfigNode.getNodeType() == Node.ELEMENT_NODE) {
+                        // Parse if element found, otherwise keep default StorageConfig from
+                        // Config constructor
+                        config.setStorageConfig(parseStorageConfig((Element) storageConfigNode));
+                    }
+                } else {
+                    Log.i(TAG, "<StorageConfig> tag not found in " + configFileName
+                            + ". Using defaults.");
+                    // Keep the default StorageConfig created in Config constructor
+                }
+
                 // Parse CameraConfig
                 NodeList cameraConfigNodes = doc.getElementsByTagName("CameraConfig");
                 if (cameraConfigNodes.getLength() > 0) {
@@ -122,9 +139,72 @@ public class ConfigReader {
         }
     }
 
+    @NonNull // Return default config object, never null from here
+    private static StorageConfig parseStorageConfig(Element storageConfigElement) {
+        StorageConfig storageConfig = new StorageConfig(); // Start with defaults
+
+        // Parse maxUsageMegabytes
+        if (storageConfigElement.hasAttribute("maxUsageMegabytes")) {
+            String sizeStr = storageConfigElement.getAttribute("maxUsageMegabytes");
+            try {
+                storageConfig.setMaxUsageMegabytes(Long.parseLong(sizeStr));
+            } catch (NumberFormatException e) {
+                Log.w(TAG, "Invalid maxUsageMegabytes value '" + sizeStr + "'. Using default ("
+                        + storageConfig.getMaxUsageMegabytes() + ").", e);
+            }
+        } else {
+            Log.d(TAG, "maxUsageMegabytes attribute missing. Using default ("
+                    + storageConfig.getMaxUsageMegabytes() + ").");
+        }
+
+        // Parse maxUsagePercentage
+        if (storageConfigElement.hasAttribute("maxUsagePercentage")) {
+            String percentStr = storageConfigElement.getAttribute("maxUsagePercentage");
+            try {
+                int percentage = Integer.parseInt(percentStr);
+                // Validate range (schema should also enforce this, but good to double-check)
+                if (percentage >= 1 && percentage <= 100) {
+                    storageConfig.setMaxUsagePercentage(percentage);
+                } else {
+                    Log.w(TAG, "Invalid maxUsagePercentage value '" + percentStr
+                            + "' (must be 1-100). Using default ("
+                            + storageConfig.getMaxUsagePercentage() + ").");
+                }
+            } catch (NumberFormatException e) {
+                Log.w(TAG, "Invalid maxUsagePercentage value '" + percentStr + "'. "
+                        + "Using default (" + storageConfig.getMaxUsagePercentage() + ").", e);
+            }
+        } else {
+            Log.d(TAG, "maxUsagePercentage attribute missing. Using default ("
+                    + storageConfig.getMaxUsagePercentage() + ").");
+        }
+
+        // Parse maxAgeHoursBeforePrune
+        if (storageConfigElement.hasAttribute("maxAgeHoursBeforePrune")) {
+            String ageStr = storageConfigElement.getAttribute("maxAgeHoursBeforePrune");
+            try {
+                int ageHours = Integer.parseInt(ageStr);
+                if (ageHours > 0) { // Age must be positive
+                    storageConfig.setMaxAgeHoursBeforePrune(ageHours);
+                } else {
+                    Log.w(TAG, "Invalid maxAgeHoursBeforePrune value '" + ageStr
+                            + "' (must be positive). Using default ("
+                            + storageConfig.getMaxAgeHoursBeforePrune() + ").");
+                }
+            } catch (NumberFormatException e) {
+                Log.w(TAG, "Invalid maxAgeHoursBeforePrune value '" + ageStr + "'. Using default ("
+                        + storageConfig.getMaxAgeHoursBeforePrune() + ").", e);
+            }
+        } else {
+            Log.d(TAG, "maxAgeHoursBeforePrune attribute missing. Using default ("
+                    + storageConfig.getMaxAgeHoursBeforePrune() + ").");
+        }
+
+        return storageConfig;
+    }
+
     private static CameraConfig parseCameraConfig(Element cameraConfigElement) {
-        CameraConfig cameraConfig =
-                new CameraConfig();
+        CameraConfig cameraConfig = new CameraConfig();
         NodeList cameraNodes = cameraConfigElement.getElementsByTagName("Camera");
         Log.d(TAG, "Found " + cameraNodes.getLength() + " camera configurations.");
         for (int i = 0; i < cameraNodes.getLength(); i++) {
@@ -180,8 +260,8 @@ public class ConfigReader {
                 }
             } else {
                 // Height attribute is missing, camera.mHeight remains null
-                Log.d(TAG, "Height attribute missing for camera id "
-                        + camera.getId() + ", will use default.");
+                Log.d(TAG, "Height attribute missing for camera id " + camera.getId()
+                        + ", will use default.");
             }
 
             // Basic validation
@@ -192,12 +272,12 @@ public class ConfigReader {
 
             return camera;
         } catch (NumberFormatException e) {
-            Log.w(TAG, "Error parsing numeric attribute for camera: "
-                    + cameraElement.getAttribute("id"), e);
+            Log.w(TAG, "Error parsing numeric attribute for camera: " + cameraElement.getAttribute(
+                    "id"), e);
             return null; // Return null if required numeric parsing fails
         } catch (Exception e) {
-            Log.w(TAG, "Error parsing camera element with id: "
-                    + cameraElement.getAttribute("id"), e);
+            Log.w(TAG, "Error parsing camera element with id: " + cameraElement.getAttribute("id"),
+                    e);
             return null;
         }
     }

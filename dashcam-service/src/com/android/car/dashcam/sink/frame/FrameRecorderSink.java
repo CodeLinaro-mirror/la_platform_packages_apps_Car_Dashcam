@@ -31,11 +31,13 @@ import java.io.File;
  */
 public class FrameRecorderSink extends FrameSink {
     public static final String TAG = FrameRecorderSink.class.getSimpleName();
+    private File mFile;
     private IFrameRecorder mFrameRecorder;
     SensorFrameCallback mSensorFrameCallback;
 
     public FrameRecorderSink(SensorFrameSource sensorFrameSource, File videoFile) {
         super(sensorFrameSource);
+        this.mFile = videoFile;
         this.mFrameRecorder = new FrameRecorder(videoFile);
 
         mSensorFrameCallback = new SensorFrameCallback() {
@@ -69,17 +71,16 @@ public class FrameRecorderSink extends FrameSink {
     }
 
     /**
-     * Change the file where new frames are saved
+     * Change the file where new frames are saved, returns the previous file
      */
-    public void updateFile(File file) {
+    public File updateFile(File file) {
+        File prevFile = mFile;
+        mFile = file;
         IFrameRecorder prevFrameRecorder = mFrameRecorder;
-        // Send EOS.
-        prevFrameRecorder.stop();
-        // Give for time for EOS cleanup after stopping.
-        new Handler(Looper.getMainLooper()).postDelayed(prevFrameRecorder::cleanup, 500);
-
+        prevFrameRecorder.cleanup();
         this.mFrameRecorder = new FrameRecorder(file);
         mFrameRecorder.start();
+        return prevFile;
     }
 
     @Override

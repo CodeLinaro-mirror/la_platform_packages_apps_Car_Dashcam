@@ -1,4 +1,10 @@
-<!ELEMENT Config (CameraConfig, EventConfig)>
+<!ELEMENT Config (StorageConfig, CameraConfig, EventConfig)>
+
+    <!ELEMENT StorageConfig EMPTY>
+    <!ATTLIST StorageConfig
+        maxUsageMegabytes CDATA #IMPLIED
+        maxUsagePercentage CDATA #IMPLIED
+        maxAgeHoursBeforePrune CDATA #IMPLIED >
 
     <!ELEMENT CameraConfig (Camera)+>
 

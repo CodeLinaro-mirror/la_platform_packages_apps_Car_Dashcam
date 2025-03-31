@@ -18,15 +18,25 @@ package com.android.car.dashcam.config;
 
 /** Top level config class */
 public class Config {
+    private StorageConfig mStorageConfig;
     private CameraConfig mCameraConfig;
     private EventConfig mEventConfig;
 
-    public Config(CameraConfig cameraConfig, EventConfig eventConfig) {
+    public Config(StorageConfig storageConfig, CameraConfig cameraConfig, EventConfig eventConfig) {
+        this.mStorageConfig = storageConfig;
         this.mCameraConfig = cameraConfig;
         this.mEventConfig = eventConfig;
     }
 
     public Config() {
+    }
+
+    public StorageConfig getStorageConfig() {
+        return mStorageConfig;
+    }
+
+    public void setStorageConfig(StorageConfig storageConfig) {
+        mStorageConfig = storageConfig;
     }
 
     public CameraConfig getCameraConfig() {

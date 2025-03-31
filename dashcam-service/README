@@ -98,12 +98,12 @@ sink/data -> Classes for grabbing sensor data.
 * Notifications, internal storage allowed, on boot complete start up, etc.
 * Component names of module implementations.
     * Default implementations are provided.
-* Size of storage.
 
 ## Dashcam Configurations:
 
 `src/assets/config.xml`
 
+* Define storage
 * Define cameras
 * Define triggers
 

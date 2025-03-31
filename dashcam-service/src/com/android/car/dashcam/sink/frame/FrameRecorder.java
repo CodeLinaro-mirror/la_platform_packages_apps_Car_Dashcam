@@ -153,6 +153,7 @@ public class FrameRecorder  extends ThumbnailCapturer implements IFrameRecorder 
                         mMuxer.release();
                         mMuxer = null;
                     }
+                    mFrameBufferPool.cleanup();
                     mMuxerStarted = false;
                     mStopping = false;
                     mEosSent = false;
@@ -308,13 +309,6 @@ public class FrameRecorder  extends ThumbnailCapturer implements IFrameRecorder 
     @Override
     public void cleanup() {
         stop(); // Initiate a graceful stop
-        try {
-            mHandlerThread.join(1000); // Wait for the handler thread to finish
-        } catch (InterruptedException e) {
-            Log.e(TAG, "Interrupted while waiting for FrameRecorderThread to join", e);
-            Thread.currentThread().interrupt();
-        }
-        mFrameBufferPool.cleanup();
         // mCodec and mMuxer are released in onOutputBufferAvailable
     }
 

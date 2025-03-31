@@ -226,7 +226,7 @@ public final class CarDashcamService extends Service {
         mRecorderModule.addRecordingStateListener(new RecordingStateListener() {
             @Override
             public void onStateUpdate(RecordingState state) {
-                if (state.equals(mCurrentRecordingState)) {
+                if (state.getState() == mCurrentRecordingState.getState()) {
                     return;
                 }
                 mCurrentRecordingState = state;
@@ -257,7 +257,6 @@ public final class CarDashcamService extends Service {
         String description = String.valueOf(name);
         int importanceHigh = NotificationManager.IMPORTANCE_HIGH;
         int importanceMin = NotificationManager.IMPORTANCE_MIN;
-
 
         mNotificationManager = getSystemService(NotificationManager.class);
 

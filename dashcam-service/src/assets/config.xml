@@ -32,6 +32,11 @@
 <Config
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="config_schema.xsd">
+    <StorageConfig
+        maxUsageMegabytes="-1"
+        maxUsagePercentage="85"
+        maxAgeHoursBeforePrune="168"
+    />
     <CameraConfig>
         <Camera
             id="evs:0"
