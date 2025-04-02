@@ -29,6 +29,7 @@ import android.util.Log
 import android.util.Range
 import android.util.Size
 import android.view.Surface
+import com.android.car.dashcam.config.Camera
 import com.android.car.dashcam.utils.Camera2Utils
 import com.android.car.dashcam.utils.ThreadUtils
 import java.util.concurrent.Executor
@@ -37,9 +38,10 @@ import java.util.concurrent.TimeUnit
 
 /** Source for Camera2 Frames from a single Camera2 sensor */
 class Camera2SensorFrameSource(
-    private val mCameraManager: CameraManager,
-    private val mCameraId: Long,
-) : SensorFrameSource(mCameraId) {
+    private val cameraManager: CameraManager,
+    private val cameraId: String,
+    private val cameraConfig: Camera?,
+) : SensorFrameSource(Integer.parseInt(cameraId)) {
 
     private var mSize: Size? = null
     private val mSensorFrameCallbacks: MutableSet<ISensorFrameCallback>
@@ -69,13 +71,13 @@ class Camera2SensorFrameSource(
 
             override fun onDisconnected(camera: CameraDevice) {
                 mCameraOpenCloseLock.release()
-                Log.i(TAG, "StateCallback-> Camera disconnected, ID: $mCameraId")
+                Log.i(TAG, "StateCallback-> Camera disconnected, ID: $cameraId")
                 transitionTo(IDLE)
             }
 
             override fun onError(camera: CameraDevice, error: Int) {
                 mCameraOpenCloseLock.release()
-                Log.w(TAG, "StateCallback-> Camera error: $error, ID: $mCameraId")
+                Log.w(TAG, "StateCallback-> Camera error: $error, ID: $cameraId")
                 when (error) {
                     ERROR_CAMERA_IN_USE -> transitionTo(RECOVERING)
                     ERROR_MAX_CAMERAS_IN_USE -> transitionTo(ERROR)
@@ -108,7 +110,7 @@ class Camera2SensorFrameSource(
         }
 
     init {
-        val backgroundThread = HandlerThread("DashcamCamera2BackgroundThread:$mCameraId")
+        val backgroundThread = HandlerThread("DashcamCamera2BackgroundThread:$cameraId")
         backgroundThread.start()
         mBackgroundHandler = Handler(backgroundThread.looper)
         mHandlerExecutor = ThreadUtils.getHandlerExecutor(mBackgroundHandler)
@@ -159,7 +161,9 @@ class Camera2SensorFrameSource(
 
     override fun getResolution(): IntArray =
         mSize?.let { intArrayOf(it.width, it.height) }
-            ?: intArrayOf(TARGET_SIZE.width, TARGET_SIZE.height)
+            ?: intArrayOf(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
+
+    override fun getOrientation(): Int  = cameraConfig?.orientation ?: 0
 
     private fun openCamera() {
         if (mStatus != IDLE) {
@@ -170,16 +174,10 @@ class Camera2SensorFrameSource(
         transitionTo(OPENING)
 
         try {
-            if (mCameraId < 0) {
-                Log.e(TAG, "mCameraId < 0 $mCameraId")
-                transitionTo(ERROR)
-                return
-            }
-
             createImageReader()
 
             mCameraOpenCloseLock.tryAcquire(TIMEOUT, TimeUnit.MILLISECONDS)
-            mCameraManager.openCamera(mCameraId.toString(), mHandlerExecutor, mCameraDeviceCallback)
+            cameraManager.openCamera(cameraId, mHandlerExecutor, mCameraDeviceCallback)
         } catch (e: Exception) {
             when (e) {
                 is CameraAccessException,
@@ -202,7 +200,7 @@ class Camera2SensorFrameSource(
     private fun createImageReader() {
         val maxImages = 7
 
-        val characteristics = mCameraManager.getCameraCharacteristics(mCameraId.toString())
+        val characteristics = cameraManager.getCameraCharacteristics(cameraId)
         val availableFpsRanges =
             characteristics.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
         if (availableFpsRanges != null) {
@@ -215,19 +213,21 @@ class Camera2SensorFrameSource(
                 ?.outputFormats
         val imageFormat = Camera2Utils.findCompatibleFormat(supportedFormats)
 
+
+
         mSize =
             Camera2Utils.getOptimalSize(
-                mCameraManager,
-                mCameraId.toString(),
-                TARGET_SIZE.width,
-                TARGET_SIZE.height,
+                cameraManager,
+                cameraId,
+                cameraConfig?.width ?: DEFAULT_SIZE.width,
+                cameraConfig?.height ?: DEFAULT_SIZE.height,
                 imageFormat,
             )
 
         mImageReader =
             ImageReader.newInstance(
-                    mSize?.width ?: TARGET_SIZE.width,
-                    mSize?.height ?: TARGET_SIZE.height,
+                    mSize?.width ?: DEFAULT_SIZE.width,
+                    mSize?.height ?: DEFAULT_SIZE.height,
                     imageFormat,
                     maxImages,
                 )
@@ -384,7 +384,7 @@ class Camera2SensorFrameSource(
 
     companion object {
         val TAG: String = Camera2SensorFrameSource::class.java.simpleName
-        private val TARGET_SIZE = Size(1920, 1080)
+        private val DEFAULT_SIZE = Size(1920, 1080)
         private const val DEFAULT_TARGET_FPS = 24
         private const val MAX_RETRY: Int = 10
         private const val TIMEOUT = 2500L

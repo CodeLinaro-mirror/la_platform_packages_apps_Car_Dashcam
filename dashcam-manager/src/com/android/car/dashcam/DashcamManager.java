@@ -81,7 +81,6 @@ public final class DashcamManager implements IDashcamManager {
     int mServiceConnectRetryCount = 0;
     private static ICarDashcamServiceApi1 sCarDashcamService;
     private final Handler mHandler;
-    private final Map<Long, SensorFrameCallback> mCameraTypeCallbackMap = new HashMap<>();
     private final ServiceConnectionState mServiceConnectionState = new ServiceConnectionState();
     private final MutableLiveData<ServiceConnectionState> mConnectionStateMutableLiveData =
             new MutableLiveData<>();
@@ -216,7 +215,7 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public CameraDescription getCameraDescription(long sensorId) {
+    public CameraDescription getCameraDescription(String sensorId) {
         if (!isRemoteAvailable()) {
             return null;
         }
@@ -230,7 +229,7 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int startCameraPreview(OutputSurface outputSurface, long cameraType,
+    public int startCameraPreview(OutputSurface outputSurface, String cameraType,
             long sessionId) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
@@ -245,13 +244,13 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int stopCameraPreview(long cameraType, long sessionId) {
+    public int stopCameraPreview(OutputSurface outputSurface, String sensorId, long sessionId) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.previewStopCameraSurface(cameraType, sessionId);
+            sCarDashcamService.previewStopCameraSurface(outputSurface, sensorId, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -259,14 +258,14 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int setVideoStreamCallback(long cameraType, long sessionId,
+    public int setVideoStreamCallback(String sensorId, long sessionId,
             @NonNull SensorFrameCallback streamCallback) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.setStreamCallback(cameraType, sessionId, streamCallback);
+            sCarDashcamService.setStreamCallback(sensorId, sessionId, streamCallback);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -274,14 +273,14 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int removeVideoStreamCallback(long cameraType, long sessionId,
+    public int removeVideoStreamCallback(String sensorId, long sessionId,
             @NonNull SensorFrameCallback streamCallback) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.removeStreamCallback(cameraType, sessionId,
+            sCarDashcamService.removeStreamCallback(sensorId, sessionId,
                     streamCallback);
             return ERROR_NONE;
         } catch (RemoteException exception) {
@@ -290,13 +289,13 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int startVideoStream(long cameraType, long sessionId) {
+    public int startVideoStream(String sensorId, long sessionId) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.startStream(cameraType, sessionId);
+            sCarDashcamService.startStream(sensorId, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -325,18 +324,20 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int stopVideoStream(long cameraId, long sessionId) {
+    public int stopVideoStream(String sensorId, long sessionId) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.stopStream(cameraId, sessionId);
+            sCarDashcamService.stopStream(sensorId, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
         }
     }
+
+    public static final int ONE_SHOT_SESSION_ID = 0;
 
     /**
      * Requests a snapshot, returns on callback
@@ -603,11 +604,11 @@ public final class DashcamManager implements IDashcamManager {
                 Environment.DIRECTORY_RECORDINGS);
         List<SharableRecording> sharableRecordings = new ArrayList<>();
 
-        Map<Long, Set<String>> mapCameraSegments = new HashMap<>();
-        Map<Long, TreeMap<Long, String>> mapCameraEvents = new HashMap<>();
+        Map<String, Set<String>> mapCameraSegments = new HashMap<>();
+        Map<String, TreeMap<Long, String>> mapCameraEvents = new HashMap<>();
 
         for (Recording recording : recordings) {
-            long cameraId = recording.getSensorId();
+            String cameraId = recording.getSensorId();
             Set<String> recordingSegments = recording.getRecordedSegments().keySet();
             mapCameraSegments
                     .computeIfAbsent(cameraId, (key) -> new HashSet<>())
@@ -626,8 +627,8 @@ public final class DashcamManager implements IDashcamManager {
         long startTime = Objects.requireNonNull(earliestRecording).getStartTimestampMs();
         String dateString = dateFormat.format(new Date(startTime));
 
-        for (Map.Entry<Long, Set<String>> entry : mapCameraSegments.entrySet()) {
-            long cameraId = entry.getKey();
+        for (Map.Entry<String, Set<String>> entry : mapCameraSegments.entrySet()) {
+            String cameraId = entry.getKey();
             Set<Uri> segmentUris = entry.getValue().stream().map(Uri::parse).collect(
                     Collectors.toSet());
             TreeMap<Long, String> eventMap = mapCameraEvents.get(cameraId);

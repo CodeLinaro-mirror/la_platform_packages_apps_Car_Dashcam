@@ -5,7 +5,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *      http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -23,16 +23,15 @@ import android.util.Log;
 
 import com.android.car.dashcam.service.R;
 
+import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
-import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.xml.sax.SAXParseException;
 
-import java.io.BufferedReader;
-import java.io.IOException;
+import java.io.FileNotFoundException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -41,35 +40,36 @@ import javax.xml.parsers.DocumentBuilderFactory;
 public class ConfigReader {
 
     private static final Object sLock = new Object();
-
     private static final String TAG = ConfigReader.class.getSimpleName();
-    private static final String THRESHOLD_EXTRA = "";
-
-    // Default values:
-    private static final int TRIGGER_COOLDOWN = 10_000;
     private static Config sDashcamConfig;
 
+    // Default values for optional attributes
+    private static final int TRIGGER_COOLDOWN = 1000;
+    private static final String THRESHOLD_EXTRA = "";
+
     /**
-     * Returns the config file pointed to at res/values/config.xml config_file. The config file
-     * must be stored in res/assets
+     * Returns the config file name pointed to at res/values/config.xml config_file.
+     * The config file must be stored in res/assets
      */
     public static String getConfigFile(Context context) {
         Resources resources = context.getResources();
         return resources.getString(R.string.config_file);
     }
 
-    /** Reads config from InputStream and returns a Config object */
+    /** Reads config from assets and returns a Config object, caching the result */
+    @Nullable // Indicate that null can be returned on error
     public static Config readConfig(Context context) {
         synchronized (sLock) {
-
+            // Return cached config if available
             if (sDashcamConfig != null) {
                 return sDashcamConfig;
             }
 
             AssetManager assetManager = context.getAssets();
             String configFileName = getConfigFile(context);
-            try (InputStream xmlStream = assetManager.open(configFileName)) {
+            Log.i(TAG, "Reading dashcam config file: " + configFileName);
 
+            try (InputStream xmlStream = assetManager.open(configFileName)) {
                 DocumentBuilderFactory dbFactory = DocumentBuilderFactory.newInstance();
                 DocumentBuilder dBuilder = dbFactory.newDocumentBuilder();
                 Document doc = dBuilder.parse(xmlStream);
@@ -77,143 +77,272 @@ public class ConfigReader {
 
                 Config config = new Config();
 
-                sDashcamConfig = config;
+                // Parse CameraConfig
+                NodeList cameraConfigNodes = doc.getElementsByTagName("CameraConfig");
+                if (cameraConfigNodes.getLength() > 0) {
+                    Node cameraConfigNode = cameraConfigNodes.item(0);
+                    if (cameraConfigNode.getNodeType() == Node.ELEMENT_NODE) {
+                        config.setCameraConfig(parseCameraConfig((Element) cameraConfigNode));
+                    }
+                } else {
+                    Log.w(TAG, "<CameraConfig> tag not found in " + configFileName);
+                    config.setCameraConfig(new CameraConfig());
+                }
 
-                // Parse preroll
-                Node prerollNode = doc.getElementsByTagName("Preroll").item(0);
-                config.setPreroll(parsePreroll((Element) prerollNode));
 
-                // Parse event triggers
-                Node eventTriggersNode = doc.getElementsByTagName("EventTriggers").item(0);
-                config.setEventTriggers(parseEventTriggers((Element) eventTriggersNode));
+                // Parse EventConfig
+                NodeList eventConfigNodes = doc.getElementsByTagName("EventConfig");
+                if (eventConfigNodes.getLength() > 0) {
+                    Node eventConfigNode = eventConfigNodes.item(0);
+                    if (eventConfigNode.getNodeType() == Node.ELEMENT_NODE) {
+                        config.setEventConfig(parseEventConfig((Element) eventConfigNode));
+                    }
+                } else {
+                    Log.w(TAG, "<EventConfig> tag not found in " + configFileName);
+                    config.setEventConfig(new EventConfig());
+                }
 
-                xmlStream.close();
+                sDashcamConfig = config; // Cache the successfully parsed config
+                return sDashcamConfig;
 
-                return config;
-            } catch (Exception e) {
-                Log.e(TAG, "Error parsing dashcam config: " + e.getMessage());
+            } catch (FileNotFoundException e) {
+                Log.e(TAG, "Config file not found in assets: " + configFileName, e);
+                return null; // Return null on file not found
+            } catch (SAXParseException e) {
+                Log.e(TAG,
+                        "XML Parsing error in " + configFileName + " at line " + e.getLineNumber()
+                                + ", col " + e.getColumnNumber(), e);
+                return null; // Return null on parsing error
+            } catch (Exception e) { // Catch other potential exceptions (IO, ParserConfig, etc.)
+                Log.e(TAG,
+                        "Error parsing dashcam config '" + configFileName + "': " + e.getMessage(),
+                        e);
+                return null; // Return null on generic error
+            }
+        }
+    }
+
+    private static CameraConfig parseCameraConfig(Element cameraConfigElement) {
+        CameraConfig cameraConfig =
+                new CameraConfig();
+        NodeList cameraNodes = cameraConfigElement.getElementsByTagName("Camera");
+        Log.d(TAG, "Found " + cameraNodes.getLength() + " camera configurations.");
+        for (int i = 0; i < cameraNodes.getLength(); i++) {
+            Node node = cameraNodes.item(i);
+            if (node.getNodeType() == Node.ELEMENT_NODE) {
+                Camera parsedCamera = parseCamera((Element) node);
+                if (parsedCamera != null) {
+                    cameraConfig.getCameras().add(parsedCamera);
+                    Log.d(TAG, "Parsed Camera: " + parsedCamera);
+                }
+            }
+        }
+        return cameraConfig;
+    }
+
+    @Nullable
+    private static Camera parseCamera(Element cameraElement) {
+        try {
+            Camera camera = new Camera();
+            camera.setId(cameraElement.getAttribute("id")); // ID is required
+
+            // Orientation is required
+            camera.setOrientation(Integer.parseInt(cameraElement.getAttribute("orientation")));
+
+            // Preroll is required
+            camera.setPrerollLengthMs(
+                    Long.parseLong(cameraElement.getAttribute("prerollLengthMs")));
+
+            // --- ADDED: Parse Optional Width and Height ---
+            if (cameraElement.hasAttribute("width")) {
+                String widthStr = cameraElement.getAttribute("width");
+                try {
+                    camera.setWidth(Integer.parseInt(widthStr));
+                } catch (NumberFormatException e) {
+                    Log.w(TAG, "Invalid width value '" + widthStr + "' for camera id "
+                            + camera.getId());
+                    // Leave camera.mWidth as null
+                }
+            } else {
+                // Width attribute is missing, camera.mWidth remains null
+                Log.d(TAG, "Width attribute missing for camera id " + camera.getId()
+                        + ", will use default.");
+            }
+
+            if (cameraElement.hasAttribute("height")) {
+                String heightStr = cameraElement.getAttribute("height");
+                try {
+                    camera.setHeight(Integer.parseInt(heightStr));
+                } catch (NumberFormatException e) {
+                    Log.w(TAG, "Invalid height value '" + heightStr + "' for camera id "
+                            + camera.getId());
+                    // Leave camera.mHeight as null
+                }
+            } else {
+                // Height attribute is missing, camera.mHeight remains null
+                Log.d(TAG, "Height attribute missing for camera id "
+                        + camera.getId() + ", will use default.");
+            }
+
+            // Basic validation
+            if (camera.getId() == null || camera.getId().isEmpty()) {
+                Log.w(TAG, "Camera parsed with missing or empty ID.");
                 return null;
             }
-        }
-    }
 
-    private static Preroll parsePreroll(Element prerollElement) {
-        Preroll preroll = new Preroll();
-        NodeList cameraNodes = prerollElement.getElementsByTagName("Camera");
-        for (int i = 0; i < cameraNodes.getLength(); i++) {
-            preroll.getCameras().add(parseCamera((Element) cameraNodes.item(i)));
-        }
-        return preroll;
-    }
-
-    private static ConfigCamera parseCamera(Element cameraElement) {
-        ConfigCamera configCamera = new ConfigCamera();
-        configCamera.setCameraId(Long.valueOf(cameraElement.getAttribute("ID")));
-        configCamera.setPrerollLengthMs(
-                Long.parseLong(cameraElement.getAttribute("prerollLengthMs")));
-        return configCamera;
-    }
-
-    private static EventTriggers parseEventTriggers(Element eventTriggersElement) {
-        EventTriggers eventTriggers = new EventTriggers();
-        NodeList eventTriggerNodes = eventTriggersElement.getElementsByTagName("EventTrigger");
-        for (int i = 0; i < eventTriggerNodes.getLength(); i++) {
-            eventTriggers.getEventTriggers().add(
-                    parseEventTrigger((Element) eventTriggerNodes.item(i)));
-        }
-        return eventTriggers;
-    }
-
-    private static EventTrigger parseEventTrigger(Element eventTriggerElement) {
-        EventTrigger eventTrigger = new EventTrigger();
-
-        eventTrigger.setName(eventTriggerElement.getAttribute("name"));
-        String[] cameraIdStrings = eventTriggerElement.getAttribute("cameras").split(",");
-        for (String cameraIdString : cameraIdStrings) {
-            Long cameraType = Long.valueOf(cameraIdString.trim());
-            eventTrigger.addCameraId(cameraType);
-        }
-        eventTrigger.setSensorType(
-                EventTrigger.SensorType.valueOf(eventTriggerElement.getAttribute("sensorType")));
-        eventTrigger.setSensorValueType(EventTrigger.SensorValueType.valueOf(
-                eventTriggerElement.getAttribute("sensorValueType")));
-        eventTrigger.setPropertyID(
-                Integer.parseInt(eventTriggerElement.getAttribute("sensorPropertyID")));
-        eventTrigger.setThresholdType(EventTrigger.ThresholdType.valueOf(
-                eventTriggerElement.getAttribute("thresholdType")));
-        eventTrigger.setThresholdValue(eventTriggerElement.getAttribute("thresholdValue"));
-
-        if (eventTriggerElement.hasAttribute("description")) {
-            eventTrigger.setDescription(eventTriggerElement.getAttribute("description"));
-        } else {
-            eventTrigger.setDescription("");
-        }
-
-        if (eventTriggerElement.hasAttribute("thresholdExtra")) {
-            eventTrigger.setThresholdExtra(eventTriggerElement.getAttribute("thresholdExtra"));
-        } else {
-            eventTrigger.setThresholdExtra(THRESHOLD_EXTRA);
-        }
-
-        if (eventTriggerElement.hasAttribute("triggerCooldown")) {
-            eventTrigger.setTriggerCooldown(
-                    Integer.parseInt(eventTriggerElement.getAttribute("triggerCooldown")));
-        } else {
-            eventTrigger.setTriggerCooldown(TRIGGER_COOLDOWN);
-        }
-
-        eventTrigger.setRecordingLength(
-                Integer.parseInt(eventTriggerElement.getAttribute("recordingLengthMs")));
-
-        return eventTrigger;
-    }
-
-    private static void printRawConfigContents(InputStream inputStream) {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                Log.e(TAG, line);
-            }
-        } catch (IOException e) {
-            Log.e(TAG, "Error reading config file: " + e.getMessage());
-        }
-    }
-
-    private static void printConfigContents(InputStream inputStream) {
-        try {
-            DocumentBuilderFactory dbFactory = DocumentBuilderFactory.newInstance();
-            DocumentBuilder dBuilder = dbFactory.newDocumentBuilder();
-            Document doc = dBuilder.parse(inputStream);
-            doc.getDocumentElement().normalize();
-
-            printNode(doc.getDocumentElement(), 0);
-
+            return camera;
+        } catch (NumberFormatException e) {
+            Log.w(TAG, "Error parsing numeric attribute for camera: "
+                    + cameraElement.getAttribute("id"), e);
+            return null; // Return null if required numeric parsing fails
         } catch (Exception e) {
-            Log.e(TAG, "Error reading or printing config file: " + e.getMessage());
+            Log.w(TAG, "Error parsing camera element with id: "
+                    + cameraElement.getAttribute("id"), e);
+            return null;
         }
     }
 
-    // Recursive function to print nodes and their children
-    private static void printNode(Node node, int indentLevel) {
-        String indent = "  ".repeat(indentLevel);
+    private static EventConfig parseEventConfig(Element eventConfigElement) {
+        EventConfig eventConfig = new EventConfig();
+        NodeList eventTriggerNodes = eventConfigElement.getElementsByTagName("EventTrigger");
+        Log.d(TAG, "Found " + eventTriggerNodes.getLength() + " event triggers.");
+        for (int i = 0; i < eventTriggerNodes.getLength(); i++) {
+            Node node = eventTriggerNodes.item(i);
+            if (node.getNodeType() == Node.ELEMENT_NODE) {
+                EventTrigger parsedTrigger = parseEventTrigger((Element) node);
+                if (parsedTrigger != null) { // Check if parsing succeeded
+                    eventConfig.getEventTriggers().add(parsedTrigger);
+                    Log.d(TAG, "Parsed EventTrigger: " + parsedTrigger.getName());
+                }
+            }
+        }
+        return eventConfig;
+    }
 
-        Log.e(TAG, indent + "Node: " + node.getNodeName());
+    @Nullable
+    private static EventTrigger parseEventTrigger(Element eventTriggerElement) {
+        try {
+            EventTrigger eventTrigger = new EventTrigger();
 
-        if (node.getNodeType() == Node.ELEMENT_NODE) {
-            Element element = (Element) node;
+            eventTrigger.setName(eventTriggerElement.getAttribute("name")); // Required
 
-            // Print attributes
-            NamedNodeMap attributes = element.getAttributes();
-            for (int i = 0; i < attributes.getLength(); i++) {
-                Node attr = attributes.item(i);
-                Log.e(TAG, indent + "  Attr: " + attr.getNodeName() + " = " + attr.getNodeValue());
+            // Cameras (Required, Comma-separated)
+            String camerasAttr = eventTriggerElement.getAttribute("cameras");
+            if (camerasAttr == null || camerasAttr.trim().isEmpty()) {
+                Log.w(TAG, "EventTrigger '" + eventTrigger.getName()
+                        + "' missing required 'cameras' attribute.");
+                return null;
+            }
+            String[] cameraIdStrings = camerasAttr.split(",");
+            if (cameraIdStrings.length == 0) {
+                Log.w(TAG, "EventTrigger '" + eventTrigger.getName()
+                        + "' has empty 'cameras' attribute.");
+                return null;
+            }
+            for (String cameraIdString : cameraIdStrings) {
+                String trimmedId = cameraIdString.trim();
+                if (!trimmedId.isEmpty()) {
+                    eventTrigger.addCameraId(trimmedId);
+                }
+            }
+            if (eventTrigger.getCameraIds() == null || eventTrigger.getCameraIds().isEmpty()) {
+                Log.w(TAG, "EventTrigger '" + eventTrigger.getName()
+                        + "' has no valid camera IDs after parsing.");
+                return null;
             }
 
-            // Recursively print child nodes
-            NodeList childNodes = element.getChildNodes();
-            for (int i = 0; i < childNodes.getLength(); i++) {
-                printNode(childNodes.item(i), indentLevel + 1);
+
+            eventTrigger.setSensorPropertyID(
+                    eventTriggerElement.getAttribute("sensorPropertyID")); // Required
+
+            // SensorValueType (Required)
+            String valueTypeStr = eventTriggerElement.getAttribute("sensorValueType");
+            if (valueTypeStr == null || valueTypeStr.isEmpty()) {
+                Log.e(TAG, "EventTrigger '" + eventTrigger.getName()
+                        + "' missing required 'sensorValueType' attribute.");
+                return null;
             }
+            try {
+                eventTrigger.setSensorValueType(
+                        EventTrigger.SensorValueType.valueOf(valueTypeStr.toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "EventTrigger '" + eventTrigger.getName()
+                        + "' has invalid 'sensorValueType': " + valueTypeStr);
+                return null;
+            }
+
+
+            // ThresholdType (Required)
+            String thresholdTypeStr = eventTriggerElement.getAttribute("thresholdType");
+            if (thresholdTypeStr == null || thresholdTypeStr.isEmpty()) {
+                Log.w(TAG, "EventTrigger '" + eventTrigger.getName()
+                        + "' missing required 'thresholdType' attribute.");
+                return null;
+            }
+            try {
+                eventTrigger.setThresholdType(
+                        EventTrigger.ThresholdType.valueOf(thresholdTypeStr.toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "EventTrigger '" + eventTrigger.getName()
+                        + "' has invalid 'thresholdType': " + thresholdTypeStr);
+                return null;
+            }
+
+            eventTrigger.setThresholdValue(
+                    eventTriggerElement.getAttribute("thresholdValue")); // Required
+
+            // Description (Optional)
+            if (eventTriggerElement.hasAttribute("description")) {
+                eventTrigger.setDescription(eventTriggerElement.getAttribute("description"));
+            } else {
+                // Default handled by schema, but explicit doesn't hurt
+                eventTrigger.setDescription("");
+            }
+
+            // ThresholdExtra (Optional)
+            if (eventTriggerElement.hasAttribute("thresholdExtra")) {
+                eventTrigger.setThresholdExtra(eventTriggerElement.getAttribute("thresholdExtra"));
+            } else {
+                eventTrigger.setThresholdExtra(THRESHOLD_EXTRA); // Use constant default
+            }
+
+            // TriggerCooldown (Optional)
+            if (eventTriggerElement.hasAttribute("triggerCooldown")) {
+                try {
+                    eventTrigger.setTriggerCooldown(
+                            Integer.parseInt(eventTriggerElement.getAttribute("triggerCooldown")));
+                } catch (NumberFormatException e) {
+                    Log.w(TAG, "Invalid triggerCooldown value for event " + eventTrigger.getName()
+                            + ". Using default.");
+                    eventTrigger.setTriggerCooldown(TRIGGER_COOLDOWN);
+                }
+            } else {
+                eventTrigger.setTriggerCooldown(TRIGGER_COOLDOWN); // Use constant default
+            }
+
+            // RecordingLengthMs (Required)
+            eventTrigger.setRecordingLengthMs(
+                    Long.parseLong(eventTriggerElement.getAttribute("recordingLengthMs")));
+
+            // Basic validation
+            if (eventTrigger.getName() == null || eventTrigger.getName().isEmpty()
+                    || eventTrigger.getSensorPropertyID() == null
+                    || eventTrigger.getSensorPropertyID().isEmpty()
+                    || eventTrigger.getThresholdValue() == null) {
+                Log.w(TAG, "EventTrigger is missing required attributes after parsing: "
+                        + eventTrigger.getName());
+                return null;
+            }
+
+            return eventTrigger;
+        } catch (NumberFormatException e) {
+            Log.e(TAG, "Error parsing numeric attribute for event trigger: "
+                    + eventTriggerElement.getAttribute("name"), e);
+            return null;
+        } catch (Exception e) {
+            Log.e(TAG, "Error parsing event trigger element with name: "
+                    + eventTriggerElement.getAttribute("name"), e);
+            return null;
         }
     }
 }

@@ -60,11 +60,11 @@ public abstract class FrameSink implements SensorSink {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         FrameSink frameSink = (FrameSink) o;
-        return mSensorFrameSource.getSensorId() == frameSink.mSensorFrameSource.getSensorId();
+        return mSensorFrameSource.getCameraId() == frameSink.mSensorFrameSource.getCameraId();
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(getClass(), mSensorFrameSource.getSensorId());
+        return Objects.hash(getClass(), mSensorFrameSource.getCameraId());
     }
 }

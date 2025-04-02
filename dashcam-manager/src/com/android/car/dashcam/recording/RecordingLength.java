@@ -39,20 +39,20 @@ public class RecordingLength implements Parcelable {
     @LengthType
     private int mLengthType;
     // If definite, then supply length of desired recording.
-    private long mLength;
+    private long mLengthMs;
 
-    public RecordingLength(int lengthType, long length) {
+    public RecordingLength(int lengthType, long lengthMs) {
         this.mLengthType = lengthType;
-        this.mLength = length;
+        this.mLengthMs = lengthMs;
     }
 
     private RecordingLength(Parcel in) {
         mLengthType = in.readInt();
-        mLength = in.readLong();
+        mLengthMs = in.readLong();
     }
 
-    public static final Creator<RecordingLength> CREATOR =
-            new Creator<RecordingLength>() {
+    public static final Parcelable.Creator<RecordingLength> CREATOR =
+            new Parcelable.Creator<RecordingLength>() {
                 @Override
                 public RecordingLength createFromParcel(Parcel in) {
                     return new RecordingLength(in);
@@ -67,7 +67,7 @@ public class RecordingLength implements Parcelable {
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(mLengthType);
-        dest.writeLong(mLength);
+        dest.writeLong(mLengthMs);
     }
 
     @Override
@@ -83,11 +83,11 @@ public class RecordingLength implements Parcelable {
         this.mLengthType = lengthType;
     }
 
-    public long getLength() {
-        return mLength;
+    public long getLengthMs() {
+        return mLengthMs;
     }
 
-    public void setLength(long length) {
-        this.mLength = length;
+    public void setLengthMs(long lengthMs) {
+        this.mLengthMs = lengthMs;
     }
 }

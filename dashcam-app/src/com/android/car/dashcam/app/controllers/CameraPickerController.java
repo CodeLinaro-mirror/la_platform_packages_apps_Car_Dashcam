@@ -218,6 +218,7 @@ public class CameraPickerController extends Controller {
      * {@link CameraUtils.CameraPositionName}
      */
     public void addCamera(CameraDescription camera) {
+        if (camera == null) return;
         if (camera.getName().toLowerCase(Locale.ROOT).contains(FRONT)) {
             mFrontCamera = camera;
             mCameraImageViewMap.put(camera, mFrontCameraView);

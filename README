@@ -2,22 +2,30 @@
 
 ## Build
 
-* **Gradle**
+### Gradle
+
+* Download [aaos unbundled apps]((https://source.android.com/docs/automotive/unbundled_apps))
+
+### From unbundled aaos project root
+
 * ./gradlew :dashcam-service:assemble
 * ./gradlew :dashcam-app:assemble
-Note: Check if gradle build is signed(Soong build will always be signed correctly)
+  *Note: Check if gradle build is signed(Soong build will always be signed correctly)*
+
 ```commandline
 keytool -printcert -jarfile [dashcam.apk]
 ```
+
 * If gradle doesn't sign, sign with `build/target/product/security/platform` or your platform certs
+
 ```commandline
 apksigner sign --ks [keystore] --ks-key-alias [alias] [dashcam.apk]
 ```
-*  **Soong**
-* m DashcamService
-* m DashcamApp
 
-Note: delete .cxx directories when building with soong after a gradle build.
+### Soong
+
+* mma DashcamService
+* mmma DashcamApp
 
 ## Project Structure
 
@@ -27,27 +35,14 @@ Note: delete .cxx directories when building with soong after a gradle build.
 
 ## Sideload Instructions
 
-1. **Add permission file to device:**
-   `/etc/permissions/com.android.car.dashcam.xml`
+1. Add permission file to device:
+   `/etc/permissions/allowed_privapp_com.android.car.dashcam`
+
+`allowed_privapp_com.android.car.dashcam`
 
 ```xml
-<permissions>
-    <privapp-permissions package="com.android.car.dashcam.app">
-        <permission name="android.permission.ACCESS_COARSE_LOCATION" />
-        <permission name="android.permission.ACCESS_FINE_LOCATION" />
-        <permission name="android.permission.ACCESS_MEDIA_LOCATION" />
-        <!-- Only needed for internal fallback when no external drive -->
-        <permission name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-        <permission name="android.permission.MOUNT_UNMOUNT_FILESYSTEMS" />
-        <permission name="android.permission.READ_MEDIA_IMAGES" />
-        <permission name="android.permission.READ_MEDIA_VIDEO" />
-        <permission name="android.permission.WRITE_SECURE_SETTINGS"/>
-        <permission name="android.permission.WRITE_SETTINGS"/>
-        <permission name="android.car.permission.USE_DASHCAM_RECORDER" />
-        <permission name="android.car.permission.USE_DASHCAM_STREAM" />
-        <permission name="android.car.permission.USE_DASHCAM_TRIGGERS" />
-    </privapp-permissions>
 
+<permissions>
     <privapp-permissions package="com.android.car.dashcam.service">
         <permission name="android.permission.ACCESS_COARSE_LOCATION" />
         <permission name="android.permission.ACCESS_FINE_LOCATION" />
@@ -55,95 +50,124 @@ Note: delete .cxx directories when building with soong after a gradle build.
         <!-- Only needed for internal fallback when no external drive -->
         <permission name="android.permission.MANAGE_EXTERNAL_STORAGE" />
         <permission name="android.permission.MOUNT_UNMOUNT_FILESYSTEMS" />
-        <permission name="android.permission.POST_NOTIFICATIONS"/>
-        <permission name="android.permission.WRITE_SECURE_SETTINGS"/>
-        <permission name="android.permission.WRITE_SETTINGS"/>
+        <permission name="android.permission.POST_NOTIFICATIONS" />
+        <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+        <permission name="android.permission.WRITE_SETTINGS" />
 
-        <permission name="android.permission.SEND_CATEGORY_CAR_NOTIFICATIONS"/>
-        <permission name="android.permission.POST_NOTIFICATIONS"/>
-        <permission name="android.permission.FOREGROUND_SERVICE"/>
-        <permission name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
-        <permission name="android.permission.INTERACT_ACROSS_USERS_FULL"/>
-        <permission name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+        <permission name="android.permission.SEND_CATEGORY_CAR_NOTIFICATIONS" />
+        <permission name="android.permission.POST_NOTIFICATIONS" />
+        <permission name="android.permission.FOREGROUND_SERVICE" />
+        <permission name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+        <permission name="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <permission name="android.permission.RECEIVE_BOOT_COMPLETED" />
         <permission name="android.permission.START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
 
         <!-- Camera permissions -->
         <permission name="android.permission.CAMERA" />
-        <permission name="android.permission.CAMERA_HEADLESS_SYSTEM_USER"/>
+        <permission name="android.permission.CAMERA_HEADLESS_SYSTEM_USER" />
         <permission name="android.permission.CAMERA_PRIVACY_ALLOWLIST" />
         <permission name="android.permission.SYSTEM_CAMERA" />
-        <permission name="android.car.permission.CAR_CAMERA"/>
+        <permission name="android.car.permission.CAR_CAMERA" />
         <permission name="android.car.permission.MONITOR_CAR_EVS_STATUS" />
-        <permission name="android.car.permission.USE_CAR_EVS_CAMERA"/>
+        <permission name="android.car.permission.USE_CAR_EVS_CAMERA" />
 
         <!-- Permissions needed for sensor monitoring -->
         <permission name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
         <permission name="android.car.permission.CAR_DRIVING_STATE" />
         <permission name="android.car.permission.CAR_DYNAMICS_STATE" />
-        <permission name="android.car.permission.CAR_ENERGY"/>
+        <permission name="android.car.permission.CAR_ENERGY" />
         <permission name="android.car.permission.CAR_ENERGY_PORTS" />
         <permission name="android.car.permission.CAR_ENGINE_DETAILED" />
-        <permission name="android.car.permission.CAR_EXTERIOR_ENVIRONMENT"/>
-        <permission name="android.car.permission.CAR_INFO"/>
-        <permission name="android.car.permission.CAR_POWERTRAIN"/>
+        <permission name="android.car.permission.CAR_EXTERIOR_ENVIRONMENT" />
+        <permission name="android.car.permission.CAR_INFO" />
+        <permission name="android.car.permission.CAR_POWERTRAIN" />
         <permission name="android.car.permission.CAR_SPEED" />
         <permission name="android.car.permission.CAR_VENDOR_EXTENSION" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_WINDOW"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_DOOR"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_SEAT"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_MIRROR"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_INFO"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_ENGINE"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_HVAC"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_LIGHT"/>
+        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_WINDOW" />
+        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_DOOR" />
+        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_SEAT" />
+        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_MIRROR" />
+        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_INFO" />
+        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_ENGINE" />
+        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_HVAC" />
+        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_LIGHT" />
         <permission name="android.car.permission.PERMISSION_READ_STEERING_STATE" />
         <permission name="android.car.permission.PERMISSION_READ_DISPLAY_UNITS" />
-        <permission name="android.car.permission.PRIVILEGED_CAR_INFO"/>
+        <permission name="android.car.permission.PRIVILEGED_CAR_INFO" />
         <permission name="android.car.permission.READ_ADAS_SETTINGS" />
-        <permission name="android.car.permission.READ_ADAS_STATES"/>
+        <permission name="android.car.permission.READ_ADAS_STATES" />
         <permission name="android.car.permission.READ_CAR_STEERING" />
         <permission name="android.car.permission.READ_CAR_VENDOR_PERMISSION_INFO" />
         <permission name="android.car.permission.READ_DRIVER_MONITORING_SETTINGS" />
         <permission name="android.car.permission.READ_DRIVER_MONITORING_STATES" />
     </privapp-permissions>
+
+    <privapp-permissions package="com.android.car.dashcam.app">
+        <permission name="android.permission.READ_EXTERNAL_STORAGE" />
+        <permission name="android.permission.ACCESS_MEDIA_LOCATION" />
+        <permission name="android.permission.READ_MEDIA_IMAGES" />
+        <permission name="android.permission.READ_MEDIA_VIDEO" />
+        <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+        <permission name="android.permission.WRITE_SETTINGS" />
+        <permission name="android.car.permission.USE_DASHCAM_RECORDER" />
+        <permission name="android.car.permission.USE_DASHCAM_STREAM" />
+        <permission name="android.car.permission.USE_DASHCAM_TRIGGERS" />
+    </privapp-permissions>
 </permissions>
 ```
 
-2. A.
-Build individual modules in soong with:
-mma DashcamService
-mma DashcamManager-lib //Manager lib
-mma DashcamApp //Reference/test app
-mma m3u8lib // m3u8 library
+2. Add pregrant file to device
+   `/etc/permissions/default-permissions-com.android.car.dashcam`
 
-2. B.
-Build in gradle with ./gradlew assemble
+```xml
 
-3.
-After building, install both the service and the app that uses the service.
+<exceptions>
+    <exception package="com.android.car.dashcam.service">
+        <!-- Pregrant the CAMERA permission to the dashcam
+             so that User 0 can access the camera. -->
+        <permission name="android.permission.CAMERA" fixed="false" />
+        <permission name="android.permission.SYSTEM_CAMERA" fixed="false" />
+        <permission name="android.permission.CAMERA_HEADLESS_SYSTEM_USER" fixed="false" />
+    </exception>
+</exceptions>
+```
 
-mma ->
-adb install -r out/target/product/seahawk/system/priv-app/DashcamService/DashcamService.apk
-adb install -r out/target/product/seahawk/system/priv-app/DashcamApp/DashcamApp.apk
+3. Build
 
-Gradle ->
-adb install -r /out/aaos-apps-gradle-build/[apk to install]
+**Build individual modules in soong**
 
-4.
-SeLinux for EVS and other system service are not configured yet, run(if needed)
-adb root && adb shell setenforce 0
+* mma DashcamService
+* mma DashcamManager-lib //Manager lib
+* mma DashcamApp //Reference/test app
+* mma m3u8lib // m3u8 library
 
-5.
-Run service
-adb shell am start-foreground-service -a "android.intent.action.dashcamservice" -n com.android.car.dashcam.service/com.android.car.dashcam.service.CarDashcamService
+**Build in gradle**
+From aaos unbundled project root
+`./gradlew assemble`
 
-Note:
-EVS must be configured and EVS Service must be running for Dashcam to run.
+4. Install
+
+* After building, install both the service and the app that uses the service.
+
+**mma**
+
+* adb install -r out/target/product/seahawk/system/priv-app/DashcamService/DashcamService.apk
+* adb install -r out/target/product/seahawk/system/priv-app/DashcamApp/DashcamApp.apk
+
+**Gradle**
+`adb install -r /out/aaos-apps-gradle-build/[apk to install]`
+
+6. Selinux
+   If SeLinux for EVS and other system service are not configured yet
+   `adb root && adb shell setenforce 0`
+
+7.Run service
+`adb shell am start-foreground-service -a "android.intent.action.dashcamservice" -n com.android.car.dashcam.service/com.android.car.dashcam.service.CarDashcamService`
 
 ## To land in a build:
 
-1.
-Add permissions vendor/auto/embedded/products/data/etc/Android.bp
+Add permissions from sideload section to blueprint file
+Example location: `vendor/auto/embedded/products/data/etc/Android.bp`
 
 ```bp
     prebuilt_etc {
@@ -153,151 +177,78 @@ Add permissions vendor/auto/embedded/products/data/etc/Android.bp
         filename_from_src: true,
     }
     prebuilt_etc {
-        name: "allowed_privapp_com.android.car.dashcam.app",
-        sub_dir: "permissions",
-        src: "com.android.car.dashcam.app.xml",
+        name: "default-permissions-com.android.car.dashcam",
+        sub_dir: "default-permissions",
+        src: "default-permissions-com.android.car.dashcam.xml",
         filename_from_src: true,
     }
 ```
 
-2.
-Add permissions file /vendor/products/data/etc/com.android.car.dashcam.service.xml
-
-```xml
-<permissions>
-    <privapp-permissions package="com.android.car.dashcam.service">
-        <permission name="android.permission.CAMERA" />
-        <permission name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
-        <permission name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-        <permission name="android.permission.POST_NOTIFICATIONS"/>
-        <permission name="android.permission.READ_EXTERNAL_STORAGE" />
-        <permission name="android.permission.SYSTEM_CAMERA" />
-        <permission name="android.permission.WRITE_EXTERNAL_STORAGE" />
-
-        <permission name="android.permission.FOREGROUND_SERVICE"/>
-        <permission name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"/>
-        <permission name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-        <permission name="android.permission.SCHEDULE_EXACT_ALARM"/>
-        <permission name="android.permission.START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
-        <permission name="android.permission.USE_EXACT_ALARM"/>
-
-        <permission name="android.car.permission.CONTROL_CAR_EVS_ACTIVITY"/>
-        <permission name="android.car.permission.MONITOR_CAR_EVS_STATUS"/>
-        <permission name="android.car.permission.REQUEST_CAR_EVS_ACTIVITY"/>
-        <permission name="android.car.permission.USE_CAR_EVS_CAMERA"/>
-
-        <permission name="android.car.permission.CAR_DRIVING_STATE" />
-        <permission name="android.car.permission.CAR_DYNAMICS_STATE" />
-        <permission name="android.car.permission.CAR_ENERGY"/>
-        <permission name="android.car.permission.CAR_ENERGY_PORTS" />
-        <permission name="android.car.permission.CAR_ENGINE_DETAILED" />
-        <permission name="android.car.permission.CAR_EXTERIOR_ENVIRONMENT"/>
-        <permission name="android.car.permission.CAR_INFO"/>
-        <permission name="android.car.permission.CAR_POWERTRAIN"/>
-        <permission name="android.car.permission.CAR_SPEED" />
-        <permission name="android.car.permission.CAR_VENDOR_EXTENSION" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_WINDOW"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_DOOR"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_SEAT"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_MIRROR"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_INFO"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_ENGINE"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_HVAC"/>
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_LIGHT"/>
-        <permission name="android.car.permission.PERMISSION_READ_STEERING_STATE" />
-        <permission name="android.car.permission.PERMISSION_READ_DISPLAY_UNITS" />
-        <permission name="android.car.permission.PRIVILEGED_CAR_INFO"/>
-        <permission name="android.car.permission.READ_ADAS_SETTINGS" />
-        <permission name="android.car.permission.READ_ADAS_STATES"/>
-        <permission name="android.car.permission.READ_CAR_STEERING" />
-        <permission name="android.car.permission.READ_CAR_VENDOR_PERMISSION_INFO" />
-        <permission name="android.car.permission.READ_DRIVER_MONITORING_SETTINGS" />
-        <permission name="android.car.permission.READ_DRIVER_MONITORING_STATES" />
-
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_1" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_2" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_3" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_4" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_5" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_6" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_7" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_8" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_9" />
-        <permission name="android.car.permission.GET_CAR_VENDOR_CATEGORY_10" />
-
-    </privapp-permissions>
-</permissions>
-```
-
-Add permissions file /vendor/products/data/etc/com.android.car.dashcam.app.xml
-
-```xml
-<permissions>
-    <privapp-permissions package="com.android.car.dashcam.app">
-        <permission name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-        <permission name="android.permission.READ_EXTERNAL_STORAGE" />
-        <permission name="android.permission.ACCESS_MEDIA_LOCATION" />
-        <permission name="android.permission.READ_MEDIA_IMAGES" />
-        <permission name="android.permission.READ_MEDIA_VIDEO" />
-    </privapp-permissions>
-</permissions>
-```
-
 3.
+
 Add permissions check in Dashcam-service Android.bp
+
 ```bp
     required: ["allowed_privapp_com.android.car.dashcam.service"],
 ```
 
-
 Add permissions check in Dashcam-app Android.bp
+
 ```bp
     required: ["allowed_privapp_com.android.car.dashcam.app"],
 ```
 
 4.
+
 Add to vendor/auto/embedded/products/car.mk
+
 ```mk
     DashcamService \
     DashcamApp \
 ```
 
 5.
+
 Optional, specify the users to install dashcam for.
 device/panasonic/seahawk/etc/sysconfig/preinstalled-packages-product-car-seahawk.xml
+
 ```xml
     <!-- Dashcam Service -->
-    <install-in-user-type package="com.android.car.dashcam.service">
-        <install-in user-type="FULL" />
-        <install-in user-type="SYSTEM" />
-    </install-in-user-type>
-    <!-- Dashcam App -->
-    <install-in-user-type package="com.android.car.dashcam.app">
-        <install-in user-type="FULL" />
-        <install-in user-type="SYSTEM" />
-    </install-in-user-type>
+<install-in-user-type package="com.android.car.dashcam.service">
+    <install-in user-type="FULL" />
+    <install-in user-type="SYSTEM" />
+</install-in-user-type><!-- Dashcam App -->
+<install-in-user-type package="com.android.car.dashcam.app">
+<install-in user-type="FULL" />
+<install-in user-type="SYSTEM" />
+</install-in-user-type>
 ```
 
-6.
-m
-aae flash
+6. Build and verify
 
-### Config
+* m
+* fastboot flashall
 
-Config is in dashcam-service/src/assets/config.xml
+## Config
+
+* Camera and trigger config is in dashcam-service/src/assets/config.xml
+* Service config is in dashcam-service/res/values/config.xml
 
 ### Recordings
-By default, recordings are landing in
-/mnt/user/10/emulated/10/Recordings/dashcam/
+
+* By default, recordings are stored in external storage under `recording/dashcam`
+* If no external is available and `internal_allowed` is set to true, then recordings are stored
+  in user 0 files directory from `Context#getFilesDir()`.
 
 ## AIDL
+
 AIDLs
-The aidls in /src are unstructured, the concrete classes in /src will be used when the compiler and
-    system is looking for stubs. There is no stubs generated for unstructured parcelable AIDLs, the
-    system looks for the concrete classes. Best use case when you want the backend to define the
-    parcelable without sharing the internal details. This is slightly error prone as the data can
-    change and it's possible clients are using the wrong definition. Once API is stable, AIDLs will
-    be moved to /aidl and converted to structured AIDLs.
+The aidls in /src are unstructured[^1], the concrete classes in /src will be used when the compiler
+and system is looking for stubs. There is no stubs generated for unstructured parcelable AIDLs,
+the system looks for the concrete classes.
+
+[^1]: Structured AIDL Parcelables are denoted by having fields, unstructured are empty, just a
+semicolon.
 
 ## Native
 
@@ -305,6 +256,8 @@ Native libraries are build alongside the soong or gradle builds and packaged in 
 
 ### OEM customization
 
-Modules dashcam-service/res/values/config.xml
-Camera and Trigger dashcam-service/src/assets/config.xml
-Or RROdashcam-service/src/assets/config.xml config_file with name of custom config file in assets folder.
+* Modules dashcam-service/res/values/config.xml
+* Camera and Trigger dashcam-service/src/assets/config.xml
+    * RRO dashcam-service/src/assets/config.xml config_file with name of custom config file in
+      assets
+      folder.

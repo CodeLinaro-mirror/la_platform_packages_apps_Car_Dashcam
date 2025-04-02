@@ -16,8 +16,12 @@
 
 package com.android.car.dashcam.source;
 
-/** Sensor source */
+/** Sensor source. Uses SensorId without prefix. */
 public interface SensorSource {
-    /** Returns unique ID of sensor */
-    long getSensorId();
+    /**
+     * Parses the numerical Id from the sensorId. Example SensorId {@code "evs:0"} will return "0"
+     */
+    static int parseId(String sensorId) {
+        return Integer.parseInt(sensorId.split(SensorGroup.DELINEATOR)[1]);
+    }
 }

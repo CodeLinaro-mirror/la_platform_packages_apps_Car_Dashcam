@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 
-    <xs:complexType name="prerollType">
+    <xs:complexType name="cameraConfigType">
         <xs:sequence>
             <xs:element
                 name="Camera"
@@ -12,13 +12,25 @@
 
     <xs:complexType name="cameraType">
         <xs:attribute
-            name="ID"
-            type="xs:integer"
+            name="id"
+            type="xs:string"
             use="required"/>
+        <xs:attribute
+            name="orientation"
+            use="required">
+            <xs:simpleType>
+                <xs:restriction base="xs:integer">
+                    <xs:minInclusive value="0"/>
+                    <xs:maxInclusive value="3"/>
+                </xs:restriction>
+            </xs:simpleType>
+        </xs:attribute>
         <xs:attribute
             name="prerollLengthMs"
             type="xs:integer"
             use="required" />
+        <xs:attribute name="width" type="xs:positiveInteger" />
+        <xs:attribute name="height" type="xs:positiveInteger" />
     </xs:complexType>
 
     <xs:complexType name="eventTriggersType">
@@ -40,17 +52,16 @@
             use="required" >
             <xs:simpleType>
                 <xs:restriction base="xs:string">
-                    <xs:pattern value="-?\s*\d+\s*(,\s*-?\s*\d+\s*)*"/>
+                    <xs:pattern value="[a-zA-Z0-9]+:[a-zA-Z0-9]+\s*(,\s*[a-zA-Z0-9]+:[a-zA-Z0-9]+)*"/>
                 </xs:restriction>
             </xs:simpleType>
         </xs:attribute>
-        <xs:attribute name="sensorType">
+        <xs:attribute
+            name="sensorPropertyID"
+            use="required" >
             <xs:simpleType>
                 <xs:restriction base="xs:string">
-                    <xs:enumeration value="VHAL" />
-                    <xs:enumeration value="COMPOSITE" />
-                    <xs:enumeration value="PERCEPTION" />
-                    <xs:enumeration value="SENSOR_MANAGER" />
+                    <xs:pattern value="(VHAL|SENSOR_MANAGER|COMPOSITE|PERCEPTION):[a-zA-Z0-9]+"/>
                 </xs:restriction>
             </xs:simpleType>
         </xs:attribute>
@@ -66,10 +77,6 @@
                 </xs:restriction>
             </xs:simpleType>
         </xs:attribute>
-        <xs:attribute
-            name="sensorPropertyID"
-            type="xs:string"
-            use="required" />
         <xs:attribute
             name="description"
             type="xs:string"
@@ -110,10 +117,10 @@
         <xs:complexType>
             <xs:sequence>
                 <xs:element
-                    name="Preroll"
-                    type="prerollType" />
+                    name="CameraConfig"
+                    type="cameraConfigType" />
                 <xs:element
-                    name="EventTriggers"
+                    name="EventConfig"
                     type="eventTriggersType" />
             </xs:sequence>
         </xs:complexType>

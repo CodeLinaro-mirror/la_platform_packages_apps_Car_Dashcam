@@ -5,7 +5,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *      http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -19,18 +19,22 @@ package com.android.car.dashcam.config;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Defines preroll for sensors */
-public class Preroll {
-    private List<ConfigCamera> mConfigCameras = new ArrayList<>();
+/** List of triggers */
+public class EventConfig {
+    private List<EventTrigger> mEventTriggersList = new ArrayList<>();
 
-    public Preroll() {
+    public EventConfig(List<EventTrigger> eventTriggers) {
+        this.mEventTriggersList = eventTriggers;
     }
 
-    public List<ConfigCamera> getCameras() {
-        return mConfigCameras;
+    public EventConfig() {
     }
 
-    public void setCameras(List<ConfigCamera> configCameras) {
-        this.mConfigCameras = configCameras;
+    public List<EventTrigger> getEventTriggers() {
+        return mEventTriggersList;
+    }
+
+    public void setEventTriggers(List<EventTrigger> eventTriggers) {
+        this.mEventTriggersList = eventTriggers;
     }
 }

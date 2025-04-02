@@ -5,7 +5,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *      http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -19,22 +19,18 @@ package com.android.car.dashcam.config;
 import java.util.ArrayList;
 import java.util.List;
 
-/** List of trigger */
-public class EventTriggers {
-    private List<EventTrigger> mEventTriggers = new ArrayList<>();
+/** Defines camera configuration */
+public class CameraConfig {
+    private List<Camera> mCameras = new ArrayList<>();
 
-    public EventTriggers(List<EventTrigger> eventTriggers) {
-        this.mEventTriggers = eventTriggers;
+    public CameraConfig() {
     }
 
-    public EventTriggers() {
+    public List<Camera> getCameras() {
+        return mCameras;
     }
 
-    public List<EventTrigger> getEventTriggers() {
-        return mEventTriggers;
-    }
-
-    public void setEventTriggers(List<EventTrigger> eventTriggers) {
-        this.mEventTriggers = eventTriggers;
+    public void setCameras(List<Camera> cameras) {
+        this.mCameras = cameras;
     }
 }

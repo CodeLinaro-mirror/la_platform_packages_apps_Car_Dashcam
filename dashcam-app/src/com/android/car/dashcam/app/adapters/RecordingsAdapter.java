@@ -49,7 +49,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -136,8 +135,8 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
             // Set checkbox visibility based on selection mode
             holder.mCheckbox.setVisibility(mMode == SELECT ? View.VISIBLE : View.GONE);
-            holder.mCheckbox.setOnCheckedChangeListener((buttonView, isChecked) ->
-                    toggleSelection(recording, isChecked));
+            holder.mCheckbox.setOnCheckedChangeListener(
+                    (buttonView, isChecked) -> toggleSelection(recording, isChecked));
             holder.mCheckbox.setChecked(mSelectedRecordings.contains(recording));
 
             // Handle item click
@@ -162,7 +161,7 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
         List<Recording> groupRecordings = mRecordingsUnfiltered.stream()
                 .filter(r -> r.getGroupId() == recording.getGroupId())
-                .toList();
+                .collect(Collectors.toList());
 
         if (groupRecordings.isEmpty()) {
             Log.w(TAG, "No recordings found for group ID: " + recording.getGroupId());
@@ -266,7 +265,7 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
                 Recording defaultRec = recordingsInGroup.stream().findFirst().orElse(null);
                 Recording lowestIdRecording = recordingsInGroup.stream()
                         .filter(rec -> rec.getThumbnailUri() != null)
-                        .min(Comparator.comparingLong(Recording::getSensorId))
+                        .min(Comparator.comparing(Recording::getSensorId))
                         .orElse(defaultRec);
                 if (lowestIdRecording != null) {
                     mRecordingsFiltered.add(lowestIdRecording);
@@ -326,7 +325,7 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
     private List<Recording> getGroupedRecordings(Recording recording) {
         return mRecordingsUnfiltered.stream()
                 .filter(r -> r.getGroupId() == recording.getGroupId())
-                .toList();
+                .collect(Collectors.toList());
     }
 
     public static class RecordingViewHolder extends RecyclerView.ViewHolder {

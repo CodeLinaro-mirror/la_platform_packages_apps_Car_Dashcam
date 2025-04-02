@@ -32,7 +32,7 @@ public class RecordingRequestBuilder {
 
     @RecordingSession
     private long mSessionId;
-    private List<Long> mSensorIds;
+    private List<String> mSensorIds;
     private Location mLocation = null;
     private TriggerDesc mTrigger;
     private RecordingLength mRecordingLength;
@@ -41,8 +41,7 @@ public class RecordingRequestBuilder {
             new RecordingRequestResultListener();
 
     /**
-     * Build a recording request. Converts Camera Name {@link
-     * com.android.car.dashcam.config.Camera.CameraType} string to camera type int.
+     * Build a recording request.
      *
      * @param trigger description of the trigger that started this recording.
      */
@@ -64,7 +63,7 @@ public class RecordingRequestBuilder {
      * Sets sensors to record.
      * @param sensorIds Ids of sensors to record.
      */
-    public RecordingRequestBuilder setSensorIds(List<Long> sensorIds) {
+    public RecordingRequestBuilder setSensorIds(List<String> sensorIds) {
         this.mSensorIds = sensorIds;
         return this;
     }

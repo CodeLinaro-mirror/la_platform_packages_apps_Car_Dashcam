@@ -16,8 +16,6 @@
 
 package com.android.car.dashcam.source.frame;
 
-import android.view.Surface;
-
 import androidx.annotation.IntDef;
 
 import com.android.car.dashcam.source.SensorSource;
@@ -43,19 +41,22 @@ public abstract class SensorFrameSource implements SensorSource {
     }
 
     @ProducerStatus
-    protected int mStatus = IDLE;
-    long mCameraType;
+    public int mStatus = IDLE;
+    /**
+     * Internally Sensor Frame Source uses the sensor Id without the source prefix, source prefix
+     * is not needed here, and this saves having to parse for every usage.
+     */
+    int mCameraId;
 
-    SensorFrameSource(long cameraType) {
-        this.mCameraType = cameraType;
+    SensorFrameSource(int sensorId) {
+        this.mCameraId = sensorId;
     }
 
-    @Override
-    public long getSensorId() {
-        return mCameraType;
+    public int getCameraId() {
+        return mCameraId;
     }
 
-    /** Return the status of source*/
+    /** Return the status of source */
     public @ProducerStatus int getStatus() {
         return mStatus;
     }
@@ -81,15 +82,18 @@ public abstract class SensorFrameSource implements SensorSource {
     /** Returns the width and height of frames returned by this source */
     public abstract int[] getResolution();
 
+    /** Returns the orientation of the camera sensor */
+    public abstract int getOrientation();
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
-        return getSensorId() == ((SensorFrameSource) o).getSensorId();
+        return getCameraId() == ((SensorFrameSource) o).getCameraId();
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(getClass(), getSensorId());
+        return Objects.hash(getClass(), getCameraId());
     }
 }

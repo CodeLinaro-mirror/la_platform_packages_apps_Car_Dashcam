@@ -5,7 +5,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *      http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -25,23 +25,14 @@ public class EventTrigger {
 
     private String mName;
     private String mDescription;
-    private final List<Long> mCameraIds;
-    private SensorType mSensorType;
+    private final List<String> mCameraIds;
     private SensorValueType mSensorValueType;
-    private int mPropertyID;
+    private String mSensorPropertyID;
     private ThresholdType mThresholdType;
     private String mThresholdValue;
     private String mThresholdExtra;
-    private int mRecordingLengthMs;
-    private int mTriggerCooldown;
-
-    public enum SensorType {
-        VHAL,
-        COMPOSITE,
-        PERCEPTION,
-        SENSOR_MANAGER,
-        MANUAL
-    }
+    private long mRecordingLengthMs;
+    private long mTriggerCooldown;
 
     public enum SensorValueType {
         INT,
@@ -67,16 +58,15 @@ public class EventTrigger {
         mCameraIds = new ArrayList<>();
     }
 
-    public EventTrigger(String name, String description, List<Long> mCameraIds,
-            SensorType sensorType, SensorValueType sensorValueType, int propertyID,
-            ThresholdType thresholdType, String thresholdValue, String thresholdExtra,
-            int recordingLengthMs, int triggerCooldown) {
+    public EventTrigger(String name, String description, List<String> cameraIds,
+                        SensorValueType sensorValueType, String sensorPropertyID,
+                        ThresholdType thresholdType, String thresholdValue, String thresholdExtra,
+                        int recordingLengthMs, int triggerCooldown) {
         this.mName = name;
         this.mDescription = description;
-        this.mCameraIds = mCameraIds;
-        this.mSensorType = sensorType;
+        this.mCameraIds = cameraIds;
         this.mSensorValueType = sensorValueType;
-        this.mPropertyID = propertyID;
+        this.mSensorPropertyID = sensorPropertyID;
         this.mThresholdType = thresholdType;
         this.mThresholdValue = thresholdValue;
         this.mThresholdExtra = thresholdExtra;
@@ -101,20 +91,12 @@ public class EventTrigger {
     }
 
     /** Add camera ID to list of camera IDs */
-    public void addCameraId(Long camera) {
+    public void addCameraId(String camera) {
         this.mCameraIds.add(camera);
     }
 
-    public List<Long> getCameraIds() {
+    public List<String> getCameraIds() {
         return new ArrayList<>(mCameraIds);
-    }
-
-    public SensorType getSensorType() {
-        return mSensorType;
-    }
-
-    public void setSensorType(SensorType sensorType) {
-        this.mSensorType = sensorType;
     }
 
     public SensorValueType getSensorValueType() {
@@ -125,12 +107,12 @@ public class EventTrigger {
         this.mSensorValueType = sensorValueType;
     }
 
-    public int getPropertyID() {
-        return mPropertyID;
+    public String getSensorPropertyID() {
+        return mSensorPropertyID;
     }
 
-    public void setPropertyID(int propertyID) {
-        this.mPropertyID = propertyID;
+    public void setSensorPropertyID(String sensorPropertyID) {
+        this.mSensorPropertyID = sensorPropertyID;
     }
 
     public ThresholdType getThresholdType() {
@@ -157,15 +139,15 @@ public class EventTrigger {
         this.mThresholdExtra = thresholdExtra;
     }
 
-    public int getRecordingLengthMs() {
+    public long getRecordingLengthMs() {
         return mRecordingLengthMs;
     }
 
-    public void setRecordingLength(int recordingLengthMs) {
+    public void setRecordingLengthMs(long recordingLengthMs) {
         this.mRecordingLengthMs = recordingLengthMs;
     }
 
-    public int getTriggerCooldown() {
+    public long getTriggerCooldown() {
         return mTriggerCooldown;
     }
 
@@ -176,8 +158,8 @@ public class EventTrigger {
     @Override
     public String toString() {
         return "EventTrigger{" + "name='" + mName + '\'' + ", cameras=" + Arrays.toString(
-                mCameraIds.toArray()) + ", sensorType=" + mSensorType + ", sensorValueType="
-                + mSensorValueType + ", propertyID=" + mPropertyID + ", thresholdType="
+                mCameraIds.toArray()) + ", sensorPropertyID='" + mSensorPropertyID + '\''
+                + ", sensorValueType=" + mSensorValueType + ", thresholdType="
                 + mThresholdType + ", thresholdValue='" + mThresholdValue + '\''
                 + ", thresholdExtra='" + mThresholdExtra + '\'' + ", recordingLength="
                 + mRecordingLengthMs + ", triggerCooldown=" + mTriggerCooldown + '}';

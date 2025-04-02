@@ -84,11 +84,11 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     };
 
     @Override
-    public int init(Context context, RecordingOrchestrator recordingOrchestrator,
-            String oemAppPackage) {
+    public int init(Context context, IStreamModule streamModule, String oemAppPackage) {
         this.mContext = context;
-        mRecordingOrchestrator = recordingOrchestrator;
-        recordingOrchestrator.setRecordingStateListener(mRecordingStateListener);
+        mRecordingOrchestrator = new RecordingOrchestrator(context, streamModule);
+        mRecordingOrchestrator.setRecordingStateListener(mRecordingStateListener);
+        mRecordingOrchestrator.init();
 
         HandlerThread ht = new HandlerThread("recorder");
         ht.start();
@@ -148,13 +148,15 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
 
         List<Long> results = new ArrayList<>();
 
-        // Temp sessionId until confirmed by recording module
+        // Temp sessionId until confirmed by recording module, this will be overwritten if there
+        // is already an ongoing session for the sensor.
         long tempSessionId = generateSessionId();
 
         //This is caller package if IPC otherwise it is dashcam service package.
         String clientPackage = getClientPackage();
 
         for (RecordingRequest request : recordingRequests) {
+            if (request == null || request.getSensorId() == null) continue;
             // Set session ID here, if an ongoing recording, orchestrator will return that sessionId
             request.setSessionId(tempSessionId);
             // Get confirmed sessionId, will be tempSessionId unless there is a current recording
@@ -171,8 +173,8 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     }
 
     @Override
-    public Recording stopRecording(long session) {
-        if (!isValidSessionId(session)) {
+    public Recording stopRecording(long sessionId) {
+        if (!isValidSessionId(sessionId)) {
             return null;
         }
 
@@ -180,11 +182,11 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
 
         String clientId = getClientPackage();
 
-        Recording recording = mRecordingOrchestrator.getActiveRecording(session);
+        Recording recording = mRecordingOrchestrator.getActiveRecording(sessionId);
 
         if (recording != null
                 && (recording.getClientId().equals(clientId) || clientId.equals(mOEMAppPackage))) {
-            return mRecordingOrchestrator.cancelRecordingRequest(session);
+            return mRecordingOrchestrator.cancelRecordingRequest(sessionId);
         } else {
             Log.w(TAG, "deleteRecording: Invalid clientId or invalid sessionId");
         }

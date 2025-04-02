@@ -17,6 +17,7 @@
 package com.android.car.dashcam.sink.frame;
 
 import android.hardware.DataSpace;
+import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.view.Surface;
@@ -24,23 +25,30 @@ import android.view.SurfaceControl;
 
 import androidx.annotation.NonNull;
 
+import java.util.Objects;
+import java.util.UUID;
+
 /** Wrapper for surface */
 public class OutputSurface implements Parcelable {
 
     private Surface mSurface;
     private SurfaceControl mSurfaceControl;
-    private int mWidth;
-    private int mHeight;
+    private final int mWidth;
+    private final int mHeight;
+    private final String mUuid;
 
     public OutputSurface(SurfaceControl surfaceControl, int width, int height) {
         mSurfaceControl = surfaceControl;
         mWidth = width;
         mHeight = height;
         mSurface = new Surface(surfaceControl);
+        mUuid = UUID.randomUUID().toString();
 
         // Set the buffer size using a transaction
         try (SurfaceControl.Transaction transaction = new SurfaceControl.Transaction()) {
-            transaction.setDataSpace(mSurfaceControl, DataSpace.DATASPACE_SRGB);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                transaction.setDataSpace(mSurfaceControl, DataSpace.DATASPACE_SRGB);
+            }
             transaction.setBufferSize(mSurfaceControl, width, height);
             transaction.apply();
         }
@@ -51,7 +59,7 @@ public class OutputSurface implements Parcelable {
         mWidth = in.readInt();
         mHeight = in.readInt();
         mSurface = new Surface(mSurfaceControl);
-
+        mUuid = in.readString();
         // Set the buffer size when rebuilding from Parcel
         try (SurfaceControl.Transaction transaction = new SurfaceControl.Transaction()) {
             transaction.setDataSpace(mSurfaceControl, DataSpace.DATASPACE_SRGB);
@@ -81,6 +89,7 @@ public class OutputSurface implements Parcelable {
         mSurfaceControl.writeToParcel(dest, flags);
         dest.writeInt(mWidth);
         dest.writeInt(mHeight);
+        dest.writeString(mUuid);
     }
 
     @Override
@@ -98,5 +107,18 @@ public class OutputSurface implements Parcelable {
             mSurfaceControl.release();
             mSurfaceControl = null;
         }
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        OutputSurface that = (OutputSurface) o;
+        return Objects.equals(mUuid, that.mUuid);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(mUuid);
     }
 }

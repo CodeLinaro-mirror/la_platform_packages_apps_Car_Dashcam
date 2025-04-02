@@ -48,11 +48,9 @@ public final class Recording implements Parcelable {
     private transient M3u8PlaylistWriter mPlaylistWriter;
     private final RecordingLength mRecordingLength;
     private transient String mClientId;
-    private final long mSensorId;
+    private final String mSensorId;
     /* This file keeps the current state of the recording object. This is done purposely to
-     *  ensure we never lose recording state even in a catastrophic failure. No, it does not make
-     *  more sense to have the playlist file logic outside of the data class, no it will be
-     *  simpler or a better pattern or have less complexity - leave it alone.
+     *  ensure we never lose recording state even in a catastrophic failure.
      */
     private String mM3u8File;
     private String mThumbnailUri;
@@ -64,7 +62,7 @@ public final class Recording implements Parcelable {
     // Time stamp to event name of triggers for this recording.
     private final Map<Long, String> mEventMap;
 
-    public Recording(long sensorId, String clientId, @Nullable String thumbnailUri,
+    public Recording(String sensorId, String clientId, @Nullable String thumbnailUri,
             @Nullable String m3u8File, long startTimestampMs, String resolution,
             long segmentLengthMs, RecordingLength recordingLength, String videoCodec,
             int videoBitrate, @Nullable Location location, long sessionId, long groupId,
@@ -102,7 +100,7 @@ public final class Recording implements Parcelable {
         this.mRecordedSegmentMap = segmentMap == null ? new HashMap<>() : segmentMap;
         mRecordingLength = in.readParcelable(RecordingLength.class.getClassLoader(),
                 RecordingLength.class);
-        mSensorId = in.readLong();
+        mSensorId = in.readString();
         mM3u8File = in.readString();
         mThumbnailUri = in.readString();
         mResolution = in.readString();
@@ -143,7 +141,7 @@ public final class Recording implements Parcelable {
         dest.writeLong(mEndTimestampMs);
         dest.writeMap(mRecordedSegmentMap);
         dest.writeParcelable(mRecordingLength, flags);
-        dest.writeLong(mSensorId);
+        dest.writeString(mSensorId);
         dest.writeString(mM3u8File);
         dest.writeString(mThumbnailUri);
         dest.writeString(mResolution);
@@ -269,7 +267,7 @@ public final class Recording implements Parcelable {
         return mRecordingLength;
     }
 
-    public long getSensorId() {
+    public String getSensorId() {
         return mSensorId;
     }
 
@@ -328,7 +326,7 @@ public final class Recording implements Parcelable {
         Recording recording = (Recording) o;
         return mSessionId == recording.mSessionId
                 && mGroupId == recording.mGroupId
-                && mSensorId == recording.mSensorId;
+                && mSensorId.equals(recording.mSensorId);
     }
 
     @Override

@@ -20,31 +20,30 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
-import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Data source for a SensorManager sensor */
-public class SensorManagerDataSource extends SensorDataSource implements SensorEventListener {
+public class SensorManagerDataSource extends SensorDataSource<List<Float>>
+        implements SensorEventListener {
     SensorManager mSensorManager;
     Sensor mSensor;
 
-    public SensorManagerDataSource(SensorManager sensorManager, long sensorId) {
-        super((int) sensorId);
+    public SensorManagerDataSource(SensorManager sensorManager, int sensorType) {
+        super(sensorType);
         this.mSensorManager = sensorManager;
-        mSensor = sensorManager.getDefaultSensor((int) sensorId, true);
-        Log.v("SensorManagerDataSource", "mSensor: " + mSensor);
+        mSensor = sensorManager.getDefaultSensor(sensorType, true);
         mSensorManager.registerListener(this, mSensor, SensorManager.SENSOR_DELAY_UI);
     }
 
     @Override
-    public void addSensorDataCallback(SensorDataCallback callback) {
+    public void addSensorDataCallback(SensorDataCallback<List<Float>> callback) {
         this.mSensorDataCallbacks.add(callback);
     }
 
     @Override
-    public void removeSensorDataCallback(SensorDataCallback callback) {
+    public void removeSensorDataCallback(SensorDataCallback<List<Float>> callback) {
         this.mSensorDataCallbacks.remove(callback);
     }
 

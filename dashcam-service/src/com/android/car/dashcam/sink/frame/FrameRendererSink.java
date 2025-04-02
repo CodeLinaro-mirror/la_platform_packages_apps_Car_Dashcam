@@ -30,10 +30,11 @@ public class FrameRendererSink extends FrameSink {
     public static final String TAG = FrameRendererSink.class.getSimpleName();
     IFrameRenderer mFrameRenderer;
     SensorFrameCallback mSensorFrameCallback;
+    Surface mSurface;
 
     public FrameRendererSink(@NonNull Surface surface, SensorFrameSource sensorFrameSource) {
         super(sensorFrameSource);
-
+        mSurface = surface;
         if (!surface.isValid()) {
             throw new IllegalArgumentException("Surface is null");
         }
@@ -79,6 +80,7 @@ public class FrameRendererSink extends FrameSink {
     @Override
     public void cleanup() {
         mFrameRenderer.cleanup();
+        mSurface.release();
     }
 
     @Override

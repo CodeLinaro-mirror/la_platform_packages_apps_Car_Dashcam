@@ -29,6 +29,7 @@ import com.android.car.dashcam.m3u8lib.elements.ProgramDateTime;
 import com.android.car.dashcam.m3u8lib.elements.StreamInfo;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingLength;
+import com.android.car.dashcam.source.frame.CameraDescription;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -75,10 +76,9 @@ public class M3u8PlaylistReader {
             }
 
             Custom cameraElement = playlist.getCustomElement("EXT-X-CAMERA-TYPE");
-            long cameraType = 0;
+            String cameraType = CameraDescription.NO_SENSOR;
             if (cameraElement != null) {
-                cameraType = Long.parseLong(
-                        cameraElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE));
+                cameraType = cameraElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE);
             }
 
             Custom snapshotElement = playlist.getCustomElement("EXT-X-SNAPSHOT-URI");

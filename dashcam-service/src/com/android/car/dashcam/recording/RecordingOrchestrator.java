@@ -37,7 +37,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.android.car.dashcam.config.Config;
-import com.android.car.dashcam.config.ConfigCamera;
+import com.android.car.dashcam.config.Camera;
 import com.android.car.dashcam.config.ConfigReader;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistWriter;
@@ -83,11 +83,12 @@ public class RecordingOrchestrator {
     private static final String TAG = RecordingOrchestrator.class.getSimpleName();
     private static final int PREROLL_SESSION_ID = 0;
     private static final long PREROLL_GROUP_ID = 0;
-    private static final Long DEFAULT_PREROLL_LENGTH_MS = 15_000L;
     private static final Long DEFAULT_SEGMENT_LENGTH_MS = 5_000L;
+    private static final Long DEFAULT_PREROLL_LENGTH_MS = 10_000L;
+
     private static final String ENCODING = "video/avc";
     private static final String FILE_TIME_FORMAT = "yyyyMMddHHmmssSSS";
-    private long mSegmentLengthMs = 5_000; // 5 seconds
+    private long mSegmentLengthMs = DEFAULT_SEGMENT_LENGTH_MS;
     private long mMaxStorageUsageBytes = 500 * 1024 * 1024; // 500 MB
     private long mFileAgeThresholdMs = 7 * 24 * 60 * 60 * 1000; // 7 days
     private static final int LOOP_WHAT = 80085;
@@ -102,19 +103,15 @@ public class RecordingOrchestrator {
     /** Maps a recording to the request that started the recording */
     private final Map<Recording, RecordingRequest> mRecordingToRequestsMap = new HashMap<>();
     private RecordingStateListener mRecordingStateListener;
-    private final List<SensorGroup> mSensorGroups;
 
     /**
      * Recording Orchestrator that handles pre roll and recordings for default RecordingService
      *
      * @param context       Context for grabbing config xml.
-     * @param sensorGroups  List of groups supported by Stream Service.
      * @param streamService Stream service implementation.
      */
-    public RecordingOrchestrator(Context context, List<SensorGroup> sensorGroups,
-            IStreamModule streamService) {
+    public RecordingOrchestrator(Context context, IStreamModule streamService) {
         this.mContext = context;
-        this.mSensorGroups = sensorGroups;
         this.mStreamService = streamService;
 
         HandlerThread ht = new HandlerThread("RecordingOrchestrator");
@@ -140,8 +137,7 @@ public class RecordingOrchestrator {
 
         setDefaults(mContext);
 
-        Config config = loadConfig();
-        buildSupportedCameras(config);
+        buildSupportedCameras();
 
         RecordingState initialState = createInitialRecordingState(null);
         notifyRecordingState(initialState, GLOBAL_CLIENT, STATE_READY);
@@ -153,30 +149,27 @@ public class RecordingOrchestrator {
     private void setDefaults(@NonNull Context context) {
         int maxAgeDays = context.getResources().getInteger(R.integer.max_age_days);
         mFileAgeThresholdMs = maxAgeDays * 24L * 60 * 60 * 1000; //Days to ms
-        int segmentLengthSecs = context.getResources().getInteger(R.integer.segment_length_seconds);
+        long segmentLengthSecs =
+                context.getResources().getInteger(R.integer.segment_length_seconds);
         mSegmentLengthMs = segmentLengthSecs * 1000L; //seconds to ms
+        if (mSegmentLengthMs == 0L) {
+            mSegmentLengthMs = DEFAULT_SEGMENT_LENGTH_MS;
+        }
         int maxStorageMb = context.getResources().getInteger(R.integer.max_storage_mb);
         mMaxStorageUsageBytes = maxStorageMb * 1024L * 1024L; // mb to bytes
     }
 
     private Config loadConfig() {
-        Config config = ConfigReader.readConfig(mContext);
-
-        if (config == null) {
-            Log.w(TAG, "No configuration found ");
-            return null;
-        }
-
         return ConfigReader.readConfig(mContext);
     }
 
-    private void buildSupportedCameras(@Nullable Config config) {
+    private void buildSupportedCameras() {
         List<CameraDescription> cameras = mStreamService.getSupportedCameraDescriptions();
-        cameras.forEach(it -> buildSink(it, config));
+        cameras.forEach(this::buildSink);
     }
 
-    private void buildSink(CameraDescription camera, Config config) {
-        long prerollLengthMs = getPreroll(config, camera);
+    private void buildSink(CameraDescription camera) {
+        long prerollLengthMs = getPreroll(loadConfig(), camera);
 
         RecordingState state = createInitialRecordingState(camera);
 
@@ -194,9 +187,7 @@ public class RecordingOrchestrator {
         }
 
         FrameRecorderSink sink = getSink(camera, file);
-        int default_segments = (int) (DEFAULT_PREROLL_LENGTH_MS / DEFAULT_SEGMENT_LENGTH_MS);
-
-        int segments = Math.max((int) (mSegmentLengthMs / prerollLengthMs), default_segments);
+        int segments = (int) (prerollLengthMs / mSegmentLengthMs) + 1;
 
         CameraRecordingState cameraRecordingState =
                 new CameraRecordingState(camera,
@@ -207,28 +198,36 @@ public class RecordingOrchestrator {
         mCameraStateMap.put(camera, cameraRecordingState);
     }
 
-    private long getPreroll(Config prerollConfig, CameraDescription camera) {
+    private void errorSink(CameraRecordingState cameraRecordingState) {
+        cameraRecordingState.setIsInErrorState(true);
+        cameraRecordingState.setRecorderSink(null);
 
-        if (prerollConfig == null || prerollConfig.getPreroll() == null) {
-            Log.w(TAG, "No preroll configuration found in config");
-            return DEFAULT_PREROLL_LENGTH_MS;
+        List<Recording> recordingsForCamera =
+                new ArrayList<>(cameraRecordingState.getActiveRecordings());
+
+        for (int i = 0; i < recordingsForCamera.size(); i++) {
+            cancelRecordingRequest(recordingsForCamera.get(i).getSessionId());
         }
 
-        return prerollConfig.getPreroll().getCameras().stream()
-                .filter(it -> it.getCameraId().equals(camera.getSensorId()))
+        cameraRecordingState.getActiveRecordings().clear();
+    }
+
+    private long getPreroll(Config cameraConfig, CameraDescription camera) {
+        return cameraConfig.getCameraConfig().getCameras().stream()
+                .filter(it -> it.getId().equals(camera.getSensorId()))
                 .findAny()
                 .filter(Objects::nonNull)
-                .map(ConfigCamera::getPrerollLengthMs)
+                .map(Camera::getPrerollLengthMs)
                 .orElse(DEFAULT_PREROLL_LENGTH_MS);
     }
 
     private FrameRecorderSink getSink(CameraDescription camera, File initialFile) {
         // Set up source and sink and start recording.
         SensorFrameSource sensorSource = (SensorFrameSource) getSource(camera.getSensorId(),
-                mSensorGroups);
+                mStreamService.getSensorGroups());
 
         if (sensorSource == null) {
-            Log.e(TAG, "buildSink-> Failed to get source: " + camera.getName());
+            Log.e(TAG, "buildSink-> Failed to get source: " + camera.getSensorId());
             //Camera not supported, stop trying to build, add to error list
             return null;
         }
@@ -251,7 +250,8 @@ public class RecordingOrchestrator {
 
     private RecordingState createInitialRecordingState(@Nullable CameraDescription camera) {
         return new RecordingState(PREROLL_SESSION_ID, PREROLL_GROUP_ID,
-                camera != null ? camera.getSensorId() : -1, null, STATE_READY);
+                camera != null ? camera.getSensorId() : CameraDescription.NO_SENSOR,
+                null, STATE_READY);
     }
 
     /** Returns true if the sink is present and running, otherwise returns false and rebuilds */
@@ -266,35 +266,13 @@ public class RecordingOrchestrator {
             cameraRecordingState.setRebuildCount(rebuilds);
 
             if (rebuilds >= REBUILD_LIMIT) {
-                //We reached limit, let's remove camera and cancel requests
-                cameraRecordingState.setIsInErrorState(true);
-                cameraRecordingState.setRecorderSink(null);
-
-                List<Recording> recordingsForCamera =
-                        new ArrayList<>(cameraRecordingState.getActiveRecordings());
-
-                for (int i = 0; i < recordingsForCamera.size(); i++) {
-                    cancelRecordingRequest(recordingsForCamera.get(i).getSessionId());
-                }
-
-                cameraRecordingState.getActiveRecordings().clear();
+                errorSink(cameraRecordingState);
             } else {
-                File file;
-                try {
-                    file = getFileForSegment(camera);
-                } catch (IOException e) {
-                    Log.e(TAG, "Failed to create initial recording file, aborting");
-                    return false;
-                }
-
                 // Stop current bad sink.
                 if (cameraRecordingState.getRecorderSink() != null) {
                     cameraRecordingState.getRecorderSink().stop();
                 }
-
-                // Start new sink.
-                FrameRecorderSink sink = getSink(camera, file);
-                cameraRecordingState.setRecorderSink(sink);
+                buildSink(camera);
             }
 
             return false;
@@ -304,7 +282,7 @@ public class RecordingOrchestrator {
     /** Main recording loop. */
     private void onNewSegments() {
         for (CameraRecordingState cameraRecordingState : mCameraStateMap.values()) {
-            //TODO: Check if camera is enabled.
+            //TODO: Check if camera is enabled from clients
             if (cameraRecordingState.isInErrorState()) continue;
 
             if (checkAndRebuildSinkIfNeeded(cameraRecordingState)) {
@@ -443,7 +421,7 @@ public class RecordingOrchestrator {
             notifyRecordingState(cameraRecordingState.getRecordingState(),
                     RecordingState.GLOBAL_CLIENT, STATE_FINISHED);
 
-            if (request != null) {
+            if (request != null && request.getRecordingRequestResultListener() != null) {
                 try {
                     request.getRecordingRequestResultListener().onResult(recording, null);
                 } catch (RemoteException remoteException) {
@@ -495,14 +473,17 @@ public class RecordingOrchestrator {
      * @return the recording session
      */
     public long handleNewRecordingRequest(@NonNull RecordingRequest request, String clientId) {
+        if (request.getSensorId() == null) return ErrorStatus.INVALID_SENSOR;
+
         CameraDescription camera;
         camera = mStreamService.getCameraDescription(request.getSensorId());
         CameraRecordingState cameraRecordingState = mCameraStateMap.get(camera);
 
-        // Check if the requested camera is supported.
+        // Check if the requested camera is supported and running
         if (camera == null
                 || cameraRecordingState == null
-                || cameraRecordingState.isInErrorState()) {
+                || cameraRecordingState.isInErrorState()
+                || !cameraRecordingState.getRecorderSink().isRunning()) {
             Log.w(TAG, "Recording request camera not supported");
             return STATE_UNAVAILABLE; // Camera not supported
         }
@@ -688,7 +669,6 @@ public class RecordingOrchestrator {
 
     /** Cancels RecordingRequest for the specified session Id */
     public Recording cancelRecordingRequest(@RecordingSession long sessionId) {
-
         Optional<Recording> completedRecording = mRecordingToRequestsMap.keySet()
                 .stream()
                 .filter((it) -> it.getSessionId() == sessionId)
@@ -889,8 +869,8 @@ public class RecordingOrchestrator {
             }
 
             // empty state to just trigger a UI refresh on delete.
-            RecordingState state = new RecordingState(PREROLL_SESSION_ID, -1, -1, null,
-                    RecordingState.STATE_DELETE);
+            RecordingState state = new RecordingState(PREROLL_SESSION_ID, -1,
+                    CameraDescription.NO_SENSOR, null, RecordingState.STATE_DELETE);
 
             notifyRecordingState(state, recording.getClientId(), RecordingState.STATE_DELETE);
         }
@@ -983,8 +963,8 @@ public class RecordingOrchestrator {
         }
 
         // empty state to just trigger a UI refresh on delete.
-        RecordingState state = new RecordingState(PREROLL_SESSION_ID, -1, -1, null,
-                RecordingState.STATE_DELETE);
+        RecordingState state = new RecordingState(PREROLL_SESSION_ID, -1,
+                CameraDescription.NO_SENSOR, null, RecordingState.STATE_DELETE);
 
         notifyRecordingState(state, recording.getClientId(), RecordingState.STATE_DELETE);
 
@@ -1288,7 +1268,7 @@ public class RecordingOrchestrator {
     }
 
     /** Searches all passed in sensorGroups for supplied sensorId. */
-    private SensorSource getSource(long sensorId, List<SensorGroup> sensorGroups) {
+    private SensorSource getSource(String sensorId, List<SensorGroup> sensorGroups) {
         // Find source group with ID.
         Optional<SensorGroup> sensorGroup = SensorUtils.getSensorGroupForId(sensorId, sensorGroups);
 
@@ -1301,11 +1281,5 @@ public class RecordingOrchestrator {
         }
 
         return sensorSource;
-    }
-
-    /** Searches all passed in sensorGroups for supplied sensorId. */
-    private SensorGroup getSourceGroup(long sensorId, List<SensorGroup> sensorGroups) {
-        Optional<SensorGroup> sensorGroup = SensorUtils.getSensorGroupForId(sensorId, sensorGroups);
-        return sensorGroup.orElse(null);
     }
 }

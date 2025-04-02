@@ -16,6 +16,7 @@
 
 package com.android.car.dashcam.service;
 
+import android.car.Car;
 import android.content.Context;
 
 import com.android.car.dashcam.sink.frame.OutputSurface;
@@ -35,9 +36,9 @@ public interface IStreamModule {
      * Initializes the stream module.
      *
      * @param context      The Context to check permissions.
-     * @param sensorGroups The frame-producing sensor groups.
+     * @param car          Car service
      */
-    int init(Context context, List<SensorGroup> sensorGroups);
+    int init(Context context, Car car);
 
     /**
      * Returns a list of supported camera descriptions.
@@ -52,7 +53,7 @@ public interface IStreamModule {
      * @param sensorId The sensor ID of the camera.
      * @return The camera description.
      */
-    CameraDescription getCameraDescription(long sensorId);
+    CameraDescription getCameraDescription(String sensorId);
 
     /**
      * Returns the camera description for the given sensor name.
@@ -76,41 +77,41 @@ public interface IStreamModule {
      * @param cameraId      The type of the camera.
      * @param sessionId     The session ID.
      */
-    void previewStartCameraSurface(OutputSurface outputSurface, long cameraId, long sessionId);
+    void previewStartCameraSurface(OutputSurface outputSurface, String cameraId, long sessionId);
 
     /**
      * Stops previewing the camera stream.
-     *
+     * @param outputSurface The surface to stop display the preview.
      * @param cameraId   The type of the camera.
      * @param sessionId  The session ID.
      */
-    void previewStopCameraSurface(long cameraId, long sessionId);
+    void previewStopCameraSurface(OutputSurface outputSurface, String cameraId, long sessionId);
 
     /**
      * Sets the callback to receive camera frames.
      *
-     * @param cameraId The type of the camera.
+     * @param cameraId   The type of the camera.
      * @param sessionId  The session ID.
      * @param callback   The callback to receive frames.
      */
-    void setStreamCallback(long cameraId, long sessionId, ISensorFrameCallback callback);
+    void setStreamCallback(String cameraId, long sessionId, ISensorFrameCallback callback);
 
     /**
      * Removes the callback for receiving camera frames.
      *
-     * @param cameraId The type of the camera.
+     * @param cameraId   The type of the camera.
      * @param sessionId  The session ID.
      * @param callback   The callback to remove.
      */
-    void removeStreamCallback(long cameraId, long sessionId, ISensorFrameCallback callback);
+    void removeStreamCallback(String cameraId, long sessionId, ISensorFrameCallback callback);
 
     /**
      * Stops the camera stream.
      *
-     * @param cameraId The type of the camera.
+     * @param cameraId   The type of the camera.
      * @param sessionId  The session ID.
      */
-    void stopStream(long cameraId, long sessionId);
+    void stopStream(String cameraId, long sessionId);
 
     /**
      * Starts the camera stream.
@@ -118,7 +119,7 @@ public interface IStreamModule {
      * @param cameraId The type of the camera.
      * @param sessionId  The session ID.
      */
-    void startStream(long cameraId, long sessionId);
+    void startStream(String cameraId, long sessionId);
 
     /**
      * Registers a callback to receive periodic snapshots from a camera.
@@ -136,4 +137,9 @@ public interface IStreamModule {
      * @return The result of the cancellation.
      */
     int cancelSnapshotRequest(long snapshotSessionId);
+
+    /**
+     * Returns the list of active sensor groups for this module.
+     */
+    List<SensorGroup> getSensorGroups();
 }

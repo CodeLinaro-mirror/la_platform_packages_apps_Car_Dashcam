@@ -20,7 +20,7 @@ import android.car.hardware.CarPropertyValue;
 import android.car.hardware.property.CarPropertyManager;
 
 /** Data source for a VHAL sensor */
-public class VHALSensorDataSource extends SensorDataSource {
+public class VHALSensorDataSource<T> extends SensorDataSource<T> {
     CarPropertyManager mCarPropertyManager;
 
     CarPropertyManager.CarPropertyEventCallback mCallback =
@@ -28,7 +28,7 @@ public class VHALSensorDataSource extends SensorDataSource {
                 @Override
                 public void onChangeEvent(CarPropertyValue value) {
                     if (value.getStatus() != CarPropertyValue.STATUS_AVAILABLE) return;
-                    mSensorDataCallbacks.forEach(it -> it.onNextValue(value.getValue()));
+                    mSensorDataCallbacks.forEach(it -> it.onNextValue((T)value.getValue()));
                 }
 
                 @Override
@@ -37,20 +37,20 @@ public class VHALSensorDataSource extends SensorDataSource {
                 }
             };
 
-    public VHALSensorDataSource(CarPropertyManager carPropertyManager, long propertyId,
+    public VHALSensorDataSource(CarPropertyManager carPropertyManager, int propertyId,
             float sampleRate) {
         super(propertyId);
         mCarPropertyManager = carPropertyManager;
-        mCarPropertyManager.registerCallback(mCallback, (int) propertyId, sampleRate);
+        mCarPropertyManager.registerCallback(mCallback, propertyId, sampleRate);
     }
 
     @Override
-    public void addSensorDataCallback(SensorDataCallback callback) {
+    public void addSensorDataCallback(SensorDataCallback<T> callback) {
         this.mSensorDataCallbacks.add(callback);
     }
 
     @Override
-    public void removeSensorDataCallback(SensorDataCallback callback) {
+    public void removeSensorDataCallback(SensorDataCallback<T> callback) {
         this.mSensorDataCallbacks.remove(callback);
     }
 

@@ -62,6 +62,7 @@ public class PreviewController extends Controller {
     private long mCurrentTimeMs;
     private Runnable mCounterRunnable;
     private final Handler mHandler;
+    private OutputSurface mOutputSurface;
 
     public PreviewController(ViewGroup container,
             CameraPickerController cameraPickerController, HeaderController headerController,
@@ -111,10 +112,10 @@ public class PreviewController extends Controller {
 
         int colorBackgroundRes = R.color.surface_container_high;
         int iconTint = R.color.on_secondary_container;
-        Drawable clipsIcon =  ResourcesCompat.getDrawable(mContainer.getResources(),
+        Drawable clipsIcon = ResourcesCompat.getDrawable(mContainer.getResources(),
                 R.drawable.ic_nav_history, null);
-        String clipsString =  mContainer.getResources().getString(R.string.nav_label_clips);
-        Drawable settingsIcon =  ResourcesCompat.getDrawable(mContainer.getResources(),
+        String clipsString = mContainer.getResources().getString(R.string.nav_label_clips);
+        Drawable settingsIcon = ResourcesCompat.getDrawable(mContainer.getResources(),
                 R.drawable.ic_nav_settings, null);
 
         mHeaderController.setStartHeaderNavIconAndText(colorBackgroundRes, clipsIcon, iconTint,
@@ -207,13 +208,14 @@ public class PreviewController extends Controller {
                 .inflate(R.layout.item_surface, mMainSurfaceViewContainer, false);
         mMainSurfaceViewContainer.addView(mMainSurfaceView);
 
-        mMainSurfaceView.getHolder().addCallback(new SurfaceHolder.Callback(){
+
+        mMainSurfaceView.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override
             public void surfaceCreated(@NonNull SurfaceHolder holder) {
                 holder.setFixedSize(width, height);
-                mDashcamViewModel.startPreview(
-                        new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height),
-                        camera);
+                mOutputSurface =
+                        new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height);
+                mDashcamViewModel.startPreview(mOutputSurface, camera);
             }
 
             @Override
@@ -222,15 +224,13 @@ public class PreviewController extends Controller {
                     holder.setFixedSize(width, height);
                 }
 
-                mDashcamViewModel.stopPreview(camera);
-                mDashcamViewModel.startPreview(
-                        new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height),
-                        camera);
+                mDashcamViewModel.stopPreview(mOutputSurface, camera);
+                mDashcamViewModel.startPreview(mOutputSurface, camera);
             }
 
             @Override
             public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-                mDashcamViewModel.stopPreview(camera);
+                mDashcamViewModel.stopPreview(mOutputSurface, camera);
             }
         });
     }
@@ -239,7 +239,8 @@ public class PreviewController extends Controller {
         mCameraPickerController.updateCameraState(selectedCamera, SELECTED);
 
         // Stop all previews.
-        mDashcamViewModel.getEnabledCameras().forEach(mDashcamViewModel::stopPreview);
+        mDashcamViewModel.getEnabledCameras().forEach(camera ->
+                mDashcamViewModel.stopPreview(mOutputSurface, camera));
 
         mDashcamViewModel.setSelectedCamera(selectedCamera);
 
@@ -324,7 +325,7 @@ public class PreviewController extends Controller {
     @Override
     public void cleanup() {
         for (CameraDescription camera : mDashcamViewModel.getCameras()) {
-            mDashcamViewModel.stopPreview(camera);
+            mDashcamViewModel.stopPreview(mOutputSurface, camera);
         }
 
         release();
@@ -339,7 +340,7 @@ public class PreviewController extends Controller {
             mMainSurfaceView.getHolder().getSurface().release();
         }
 
-        mDashcamViewModel.stopPreview(mDashcamViewModel.getSelectedCamera());
+        mDashcamViewModel.stopPreview(mOutputSurface, mDashcamViewModel.getSelectedCamera());
         mMainSurfaceViewContainer.removeAllViews();
         mSmallPreviewController.cleanup();
     }

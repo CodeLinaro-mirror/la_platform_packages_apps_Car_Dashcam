@@ -117,7 +117,7 @@ interface ICarDashcamServiceApi1 {
      * @param sensorId The sensor ID.
      * @return The camera description.
      */
-    CameraDescription getCameraDescription(long sensorId);
+    CameraDescription getCameraDescription(String sensorId);
 
     /**
      * Gets the camera description for the given sensor name.
@@ -138,54 +138,56 @@ interface ICarDashcamServiceApi1 {
      * Starts previewing the camera on the given surface.
      *
      * @param outputSurface The surface to preview on.
-     * @param cameraId    The camera Id.
+     * @param sensorId      The camera Id.
      * @param sessionId     The session ID.
      */
-    oneway void previewStartCameraSurface(in OutputSurface outputSurface, long cameraId,
+    oneway void previewStartCameraSurface(in OutputSurface outputSurface, String sensorId,
             long sessionId);
 
     /**
      * Stops previewing the camera on the given surface.
-     *
-     * @param cameraId The camera Id.
+
+     * @param outputSurface The surface to preview stop.
+     * @param sensorId The camera Id.
      * @param sessionId  The session ID.
      */
-    oneway void previewStopCameraSurface(long cameraId, long sessionId);
+    oneway void previewStopCameraSurface(in OutputSurface outputSurface, String sensorId,
+            long sessionId);
 
     /**
      * Sets the stream callback for the given camera and session.
      *
-     * @param cameraId The camera Id.
+     * @param sensorId The camera Id.
      * @param sessionId  The session ID.
      * @param callback   The callback to receive sensor frames.
      */
-    oneway void setStreamCallback(long cameraId, long sessionId, in ISensorFrameCallback callback);
+    oneway void setStreamCallback(String sensorId, long sessionId, in ISensorFrameCallback callback);
 
     /**
      * Removes the stream callback for the given camera and session.
      *
-     * @param cameraId   The camera Id.
+     * @param sensorId   The camera Id.
      * @param sessionId  The session ID.
      * @param callback   The callback to remove.
      */
-    oneway void removeStreamCallback(long cameraId, long sessionId,
+    oneway void removeStreamCallback(String sensorId, long sessionId,
             in ISensorFrameCallback callback);
 
     /**
      * Stops the stream for the given camera and session.
      *
-     * @param cameraId The camera Id.
+     * @param sensorId The camera Id.
      * @param sessionId  The session ID.
      */
-    oneway void stopStream(long cameraId, long sessionId);
+    oneway void stopStream(String sensorId, long sessionId);
 
     /**
      * Starts the stream for the given camera and session.
      *
-     * @param cameraId The camera Id.
+     * @param sensorId The camera Id.
      * @param sessionId  The session ID.
      */
-    oneway void startStream(long cameraId, long sessionId);
+    oneway void startStream(String sensorId, long sessionId);
 
     /**
      * Registers a callback to receive periodic snapshots from a camera.

@@ -82,8 +82,9 @@ public class DashcamViewModel extends AndroidViewModel {
     private final MutableLiveData<List<Recording>> mRecordings = new MutableLiveData<>(
             new ArrayList<>());
     private final MutableLiveData<RecordingState> mRecordingState = new MutableLiveData<>(
-            new RecordingState(-1L, -1L, -1L, null, RecordingState.STATE_READY));
-    private final Map<Long, RecordingState> mRecordingStateMap = new HashMap<>();
+            new RecordingState(-1L, -1L, CameraDescription.NO_SENSOR, null,
+                    RecordingState.STATE_READY));
+    private final Map<String, RecordingState> mRecordingStateMap = new HashMap<>();
     private final MutableLiveData<PlaybackState> mPlaybackState = new MutableLiveData<>(
             new PlaybackState());
     private final MutableLiveData<Recording> mPlayingRecordingLiveData =
@@ -95,7 +96,7 @@ public class DashcamViewModel extends AndroidViewModel {
     RecordingStateListener mRecordingStateListener = new RecordingStateListener() {
         @Override
         public void onStateUpdate(RecordingState state) {
-            mRecordingStateMap.put(state.getCameraId(), state);
+            mRecordingStateMap.put(state.getSensorId(), state);
             mRecordingState.postValue(state);
             if (state.getState() == RecordingState.STATE_FINISHED
                     || state.getState() == RecordingState.STATE_DELETE) {
@@ -184,9 +185,9 @@ public class DashcamViewModel extends AndroidViewModel {
     }
 
     /** returns the camera with the provided ID */
-    public CameraDescription getCamera(long cameraId) {
+    public CameraDescription getCamera(String cameraId) {
         return getCameras().stream()
-                .filter(it -> it.getSensorId() == cameraId)
+                .filter(it -> it.getSensorId().equals(cameraId))
                 .findFirst()
                 .orElse(null);
     }
@@ -213,6 +214,11 @@ public class DashcamViewModel extends AndroidViewModel {
             return;
         }
 
+        if(outputSurface == null) {
+            Log.w(TAG, "No outputSurface selected to start preview");
+            return;
+        }
+
         int result = this.mDashcamManager.startCameraPreview(outputSurface,
                 camera.getSensorId(),
                 mStreamSessionId);
@@ -223,18 +229,19 @@ public class DashcamViewModel extends AndroidViewModel {
     }
 
     /** Stops preview started with startPreview */
-    public void stopPreview(CameraDescription cameraDescription) {
+    public void stopPreview(OutputSurface outputSurface, CameraDescription cameraDescription) {
         if (cameraDescription == null) return;
+        if(outputSurface == null) return;
 
-        int result = this.mDashcamManager.stopCameraPreview(cameraDescription.getSensorId(),
-                mStreamSessionId);
+        int result = this.mDashcamManager.stopCameraPreview(outputSurface,
+                cameraDescription.getSensorId(), mStreamSessionId);
         if (result != DashcamManager.ERROR_NONE) {
             Log.w(TAG, "stopPreview failed-> " + result);
         }
     }
 
     /** Starts a manual recording returns the sessionID associated with the recording */
-    public List<Long> startRecording(List<Long> cameraIds, RecordingLength length) {
+    public List<Long> startRecording(List<String> cameraIds, RecordingLength length) {
 
         TriggerDesc triggerDesc = TriggerDesc.createManualTrigger(getApplication(), cameraIds);
 

@@ -22,11 +22,15 @@ import android.hardware.camera2.CameraManager;
 import android.os.Build;
 import android.util.Log;
 
+import com.android.car.dashcam.config.Camera;
+import com.android.car.dashcam.config.Config;
+import com.android.car.dashcam.source.SensorGroup;
 import com.android.car.dashcam.source.SensorSource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -37,61 +41,73 @@ import java.util.stream.Collectors;
 public class Camera2SensorFrameGroup extends SensorFrameGroup {
 
     private static final String TAG = Camera2SensorFrameGroup.class.getSimpleName();
+    private final static String PREFIX = "camera2";
     private final CameraManager mCameraManager;
-    private final static ConcurrentHashMap<Long, SensorFrameSource> mCameraTypeToProducerMap =
+    private final Config mConfig;
+    private final ConcurrentHashMap<String, SensorFrameSource> mCameraTypeToProducerMap =
             new ConcurrentHashMap<>();
 
-    public Camera2SensorFrameGroup(CameraManager cameraManager) {
+    public Camera2SensorFrameGroup(CameraManager cameraManager, Config config) {
         mCameraManager = cameraManager;
+        mConfig = config;
     }
 
     @Override
-    public SensorSource getOrCreate(long sensorId) {
-        try {
-            List<Long> supportedIds = Arrays.stream(getSupportedIds())
-                    .boxed()
-                    .collect(Collectors.toList());
-            if (!supportedIds.contains(sensorId)) return null;
+    public SensorSource getOrCreate(String sensorId) {
+        List<String> supportedIds = Arrays.stream(getSupportedIds())
+                .collect(Collectors.toList());
 
-            return mCameraTypeToProducerMap.computeIfAbsent(sensorId,
-                    cameraId -> new Camera2SensorFrameSource(mCameraManager, cameraId));
-        } catch (IllegalStateException | IllegalArgumentException | SecurityException e) {
-            Log.e(TAG, "Exception configuring Camera2: " + e);
-            return null;
+        if (!supportedIds.contains(sensorId)) return null;
+
+        SensorFrameSource sensorDataProducer = mCameraTypeToProducerMap.get(sensorId);
+
+        if (sensorDataProducer == null) {
+            Camera configCamera =
+                    mConfig.getCameraConfig().getCameras().stream()
+                            .filter(camera -> camera.getId().equals(sensorId)).
+                            findAny()
+                            .orElse(null);
+            sensorDataProducer =
+                    new Camera2SensorFrameSource(mCameraManager, String.valueOf(parseId(sensorId)),
+                            configCamera);
+            mCameraTypeToProducerMap.put(sensorId, sensorDataProducer);
         }
+
+        return sensorDataProducer;
     }
 
     @Override
-    public long[] getMemberIds() {
+    public String[] getMemberIds() {
         if (mCameraManager == null) {
             Log.e(TAG, "mCameraManager == null");
-            return new long[0];
+            return new String[0];
         }
 
-        return mCameraTypeToProducerMap.keySet().stream().mapToLong(Long::longValue).toArray();
+        return mCameraTypeToProducerMap.keySet().stream()
+                .collect(Collectors.toUnmodifiableList())
+                .toArray(new String[0]);
     }
 
     @Override
-    public long[] getSupportedIds() {
-        List<Long> supportedIds = new ArrayList<>();
+    public String[] getSupportedIds() {
+        List<String> supportedTypes = new ArrayList<>();
+
+        List<String> configuredCameraIds = mConfig.getCameraConfig().getCameras().stream()
+                .map(camera -> camera.getId().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toList());
 
         try {
-            for (String cameraIdStr : mCameraManager.getCameraIdList()) {
-                long cameraId;
-                try {
-                    cameraId = Long.parseLong(cameraIdStr);
-                } catch (NumberFormatException e) {
-                    Log.e(TAG, "Camera ID is not a number: " + cameraIdStr + ", skipping.");
-                    continue;
+            for (String cameraId : mCameraManager.getCameraIdList()) {
+                String sensorId = buildSensorId(cameraId);
+                if (configuredCameraIds.contains(sensorId)) {
+                    supportedTypes.add(sensorId);
                 }
-
-                supportedIds.add(cameraId);
             }
         } catch (CameraAccessException e) {
             Log.e(TAG, "Error getting camera characteristics", e);
         }
 
-        return supportedIds.stream().mapToLong(Long::longValue).toArray();
+        return supportedTypes.toArray(new String[0]);
     }
 
     @Override
@@ -100,16 +116,13 @@ public class Camera2SensorFrameGroup extends SensorFrameGroup {
     }
 
     @Override
-    public String getSensorName(long sensorId) {
-        if (sensorId < 0) {
-            return "Unknown";
-        }
-
+    public String getSensorName(String sensorId) {
+        int cameraId = parseId(sensorId);
         try {
             CameraCharacteristics characteristics =
-                    mCameraManager.getCameraCharacteristics(String.valueOf(sensorId));
+                    mCameraManager.getCameraCharacteristics(String.valueOf(cameraId));
 
-            int[] automotiveLensFacingArray = null;
+            int[] automotiveLensFacingArray;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 automotiveLensFacingArray =
                         characteristics.get(CameraCharacteristics.AUTOMOTIVE_LENS_FACING);
@@ -122,7 +135,7 @@ public class Camera2SensorFrameGroup extends SensorFrameGroup {
             if (lensFacing != null) {
                 return getLensFacingString(lensFacing);
             } else {
-                return "Camera " + sensorId; // Fallback to camera ID
+                return "Camera " + cameraId; // Fallback to camera ID
             }
 
         } catch (CameraAccessException | IllegalArgumentException e) {
@@ -222,5 +235,10 @@ public class Camera2SensorFrameGroup extends SensorFrameGroup {
             case CameraCharacteristics.LENS_FACING_EXTERNAL -> "External";
             default -> "Unknown";
         };
+    }
+
+    @Override
+    public String getPrefix() {
+        return PREFIX;
     }
 }
