@@ -184,10 +184,6 @@ public class RecordingOrchestrator {
 
         RecordingState state = createInitialRecordingState(camera);
 
-        if (mRecordingStateListener != null) {
-            mRecordingStateListener.onStateUpdate(state);
-        }
-
         // Create initial file
         File file;
         try {
@@ -203,8 +199,12 @@ public class RecordingOrchestrator {
         CameraRecordingState cameraRecordingState =
                 new CameraRecordingState(camera,
                         segments,
-                        createInitialRecordingState(camera),
+                        state,
                         sink);
+
+        if (mRecordingStateListener != null) {
+            mRecordingStateListener.onStateUpdate(state);
+        }
 
         mCameraStateMap.put(camera, cameraRecordingState);
     }
@@ -282,6 +282,8 @@ public class RecordingOrchestrator {
                 // Stop current bad sink.
                 if (cameraRecordingState.getRecorderSink() != null) {
                     cameraRecordingState.getRecorderSink().stop();
+                    cameraRecordingState.getRecorderSink().cleanup();
+                    cameraRecordingState.setRecorderSink(null);
                 }
                 buildSink(camera);
             }
@@ -506,7 +508,7 @@ public class RecordingOrchestrator {
                 || cameraRecordingState.isInErrorState()
                 || !cameraRecordingState.getRecorderSink().isRunning()) {
             Log.w(TAG, "Recording request camera not supported");
-            return STATE_UNAVAILABLE; // Camera not supported
+            return ErrorStatus.SENSOR_UNAVAILABLE; // Camera not supported
         }
 
         // Grab all recordings ongoing for this camera.
@@ -526,6 +528,7 @@ public class RecordingOrchestrator {
         // Active recording means we have a recording for same camera same client.
         if (activeRecording != null && mRecordingToRequestsMap.containsKey(activeRecording)) {
             activeRequest = mRecordingToRequestsMap.get(activeRecording);
+            // Overwrite SessionId since we already have a recording.
             activeRequest.setSessionId(activeRecording.getSessionId());
             calculateNewRecordingTime(activeRequest, request);
         } else {
@@ -718,6 +721,8 @@ public class RecordingOrchestrator {
 
     /** Cancels RecordingRequest for the specified session Id */
     public Recording cancelRecordingRequest(@RecordingSession long sessionId) {
+        // SessionId should be unique for each camera recording. GroupId groups different camera
+        //  recordings into a multi camera recording.
         Optional<Recording> completedRecording = mRecordingToRequestsMap.keySet()
                 .stream()
                 .filter((it) -> it.getSessionId() == sessionId)
@@ -734,7 +739,6 @@ public class RecordingOrchestrator {
                 Log.w(TAG, "RecordingRequestResultListener null state for session");
                 return completedRecording.get();
             }
-
             // State is handled here.
             completeRecording(cameraRecordingState, completedRecording.get());
         }

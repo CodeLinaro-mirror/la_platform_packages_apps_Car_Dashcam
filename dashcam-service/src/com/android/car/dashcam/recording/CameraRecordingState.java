@@ -23,8 +23,7 @@ import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.utils.FixedSizeCircularList;
 
 import java.io.File;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 public class CameraRecordingState {
     private final CameraDescription mCameraDescription;
@@ -32,7 +31,7 @@ public class CameraRecordingState {
     private final FixedSizeCircularList<File> mCurrentRecordingFiles;
     //TODO: Map this to clientId
     private RecordingState mRecordingState;
-    private final Set<Recording> mActiveRecordings;
+    private final CopyOnWriteArraySet<Recording> mActiveRecordings;
     private FrameRecorderSink mRecorderSink;
     private boolean mIsInErrorState;
     private int mRebuildCount;
@@ -46,7 +45,7 @@ public class CameraRecordingState {
         this.mCurrentRecordingFiles =
                 new FixedSizeCircularList<>(segments);
         this.mRecordingState = recordingState;
-        this.mActiveRecordings = new HashSet<>();
+        this.mActiveRecordings = new CopyOnWriteArraySet<>();
         this.mRecorderSink = recorderSink;
         this.mIsInErrorState = false;
         this.mRebuildCount = 0;
@@ -74,7 +73,7 @@ public class CameraRecordingState {
     }
 
     @NonNull
-    public Set<Recording> getActiveRecordings() {
+    public CopyOnWriteArraySet<Recording> getActiveRecordings() {
         return mActiveRecordings;
     }
 

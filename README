@@ -1,47 +1,91 @@
+<!--
+ * Copyright 2025 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+  -->
+
 # Reference for Dashcam
+
+## Getting Started
+
+### External
+Dashcam is available as part of unbundled codebase, which can be accessed from
+**ub-automotive-master** branch.
+
+```shell
+mkdir ub-automotive-master && cd ub-automotive-master
+repo init -u https://android.googlesource.com/platform/manifest -b ub-automotive-master
+repo sync -cq
+```
+See [Integration guide]([https://source.android.com/docs/automotive/unbundled_apps/integration]) for more info about unbundled and Google source.
+
+### Internal
+Unbundled codebase from development(internal) branch **car-apps-dev**. This branch is internal
+to Google and is used for Dashcam development.
+
+```shell
+mkdir car-apps-dev && cd car-apps-dev
+repo init -u sso://googleplex-android.git.corp.google.com/platform/manifest -b car-apps-dev -g car-apps-gradle && repo sync -cq
+```
 
 ## Build
 
 ### Gradle
 
-* Download [aaos unbundled apps]((https://source.android.com/docs/automotive/unbundled_apps))
+In Android Studio, import the following gradle file:
 
-### From unbundled aaos project root
+`packages/apps/Car/libs/aaos-apps-gradle-project/build.gradle`
 
-* ./gradlew :dashcam-service:assemble
-* ./gradlew :dashcam-app:assemble
-  *Note: Check if gradle build is signed(Soong build will always be signed correctly)*
+This is the main gradle project with all unbundled apps including Dashcam. Build the project using
+gradle.
 
+```shell
+./gradlew :dashcam-service:assemble
+./gradlew :dashcam-app:assemble
+```
+Output in `out/aaos-apps-gradle-build/dashcam-[module]`
+
+**Note**: All the gradle tasks are run via aaos-apps-gradle-project as Dashcam are submodules of 
+main gradle project.
+
+**Note**: Check if gradle build is signed(Soong build will always be signed correctly)*
 ```commandline
 keytool -printcert -jarfile [dashcam.apk]
 ```
-
-* If gradle doesn't sign, sign with `build/target/product/security/platform` or your platform certs
-
+If gradle doesn't sign, sign with `build/target/product/security/platform` or your platform certs
 ```commandline
 apksigner sign --ks [keystore] --ks-key-alias [alias] [dashcam.apk]
 ```
 
 ### Soong
 
-* mma DashcamService
-* mmma DashcamApp
+```shell
+. build/env
+lunch [build_target]
+mma DashcamService
+mma DashcamApp
+````
+Output in `out/target/product/[build_target]/system/priv-app/Dashcam`
 
-## Project Structure
+## Install
 
-* **Dashcam-service:** Facade over Stream, Recording, and Trigger modules.
-* **Dashcam-manager:** Connects to DashcamService, exposes API to client.
-* **Dashcam-app:** Client using DashcamManager as a reference.
+### Sideload Instructions
 
-## Sideload Instructions
+#### Add permission file to device:
+   `/etc/permissions/allowed_privapp_com.android.car.dashcam.xml`
 
-1. Add permission file to device:
-   `/etc/permissions/allowed_privapp_com.android.car.dashcam`
-
-`allowed_privapp_com.android.car.dashcam`
-
+allowed_privapp_com.android.car.dashcam.xml
 ```xml
-
 <permissions>
     <privapp-permissions package="com.android.car.dashcam.service">
         <permission name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -116,11 +160,11 @@ apksigner sign --ks [keystore] --ks-key-alias [alias] [dashcam.apk]
 </permissions>
 ```
 
-2. Add pregrant file to device
-   `/etc/permissions/default-permissions-com.android.car.dashcam`
+#### Add pregrant file to device
+   `/etc/permissions/default-permissions-com.android.car.dashcam.xml`
 
+default-permissions-com.android.car.dashcam.xml
 ```xml
-
 <exceptions>
     <exception package="com.android.car.dashcam.service">
         <!-- Pregrant the CAMERA permission to the dashcam
@@ -132,41 +176,30 @@ apksigner sign --ks [keystore] --ks-key-alias [alias] [dashcam.apk]
 </exceptions>
 ```
 
-3. Build
+#### Install APKS
+After building, install both the service and the app that uses the service.
 
-**Build individual modules in soong**
+**soong**
 
-* mma DashcamService
-* mma DashcamManager-lib //Manager lib
-* mma DashcamApp //Reference/test app
-* mma m3u8lib // m3u8 library
+```commandline
+adb install -r out/target/product/seahawk/system/priv-app/DashcamService/DashcamService.apk
+adb install -r out/target/product/seahawk/system/priv-app/DashcamApp/DashcamApp.apk
+```
 
-**Build in gradle**
-From aaos unbundled project root
-`./gradlew assemble`
-
-4. Install
-
-* After building, install both the service and the app that uses the service.
-
-**mma**
-
-* adb install -r out/target/product/seahawk/system/priv-app/DashcamService/DashcamService.apk
-* adb install -r out/target/product/seahawk/system/priv-app/DashcamApp/DashcamApp.apk
 
 **Gradle**
 `adb install -r /out/aaos-apps-gradle-build/[apk to install]`
 
-6. Selinux
+#### Selinux
    If SeLinux for EVS and other system service are not configured yet
    `adb root && adb shell setenforce 0`
 
-7.Run service
+#### Run service
 `adb shell am start-foreground-service -a "android.intent.action.dashcamservice" -n com.android.car.dashcam.service/com.android.car.dashcam.service.CarDashcamService`
 
-## To land in a build:
+### To land in a build
 
-Add permissions from sideload section to blueprint file
+#### Add permissions from sideload section to blueprint file
 Example location: `vendor/auto/embedded/products/data/etc/Android.bp`
 
 ```bp
@@ -184,63 +217,63 @@ Example location: `vendor/auto/embedded/products/data/etc/Android.bp`
     }
 ```
 
-3.
-
-Add permissions check in Dashcam-service Android.bp
+#### Add permissions check in Dashcam-service Android.bp
 
 ```bp
     required: ["allowed_privapp_com.android.car.dashcam.service"],
 ```
 
-Add permissions check in Dashcam-app Android.bp
+#### Add permissions check in Dashcam-app Android.bp
 
 ```bp
     required: ["allowed_privapp_com.android.car.dashcam.app"],
 ```
-
-4.
-
-Add to vendor/auto/embedded/products/car.mk
+#### Add to vendor/auto/embedded/products/car.mk
 
 ```mk
     DashcamService \
     DashcamApp \
 ```
-
-5.
-
-Optional, specify the users to install dashcam for.
-device/panasonic/seahawk/etc/sysconfig/preinstalled-packages-product-car-seahawk.xml
+#### Specify the users to install dashcam for.
+device/[OEM]/[PRODUCT]/etc/sysconfig/preinstalled-packages-product-car-seahawk.xml
 
 ```xml
-    <!-- Dashcam Service -->
+<!-- Dashcam Service -->
 <install-in-user-type package="com.android.car.dashcam.service">
     <install-in user-type="FULL" />
     <install-in user-type="SYSTEM" />
 </install-in-user-type><!-- Dashcam App -->
 <install-in-user-type package="com.android.car.dashcam.app">
-<install-in user-type="FULL" />
-<install-in user-type="SYSTEM" />
+    <install-in user-type="FULL" />
+    <install-in user-type="SYSTEM" />
 </install-in-user-type>
 ```
 
-6. Build and verify
+#### Build and verify
 
-* m
-* fastboot flashall
+```commandline
+m
+fastboot flashall
+```
 
-## Config
+## Project Structure
+
+* **Dashcam-service:** Facade over Stream, Recording, and Trigger modules.
+* **Dashcam-manager:** Connects to DashcamService, exposes API to client.
+* **Dashcam-app:** Client using DashcamManager as a reference.
+
+### Config
 
 * Camera and trigger config is in dashcam-service/src/assets/config.xml
 * Service config is in dashcam-service/res/values/config.xml
 
 ### Recordings
 
-* By default, recordings are stored in external storage under `recording/dashcam`
+* By default, recordings are stored in external storage under `recordings/dashcam`
 * If no external is available and `internal_allowed` is set to true, then recordings are stored
-  in user 0 files directory from `Context#getFilesDir()`.
+  in user files directory from `Context#getFilesDir()`.
 
-## AIDL
+### AIDL
 
 AIDLs
 The aidls in /src are unstructured[^1], the concrete classes in /src will be used when the compiler
@@ -250,14 +283,13 @@ the system looks for the concrete classes.
 [^1]: Structured AIDL Parcelables are denoted by having fields, unstructured are empty, just a
 semicolon.
 
-## Native
+### Native
 
 Native libraries are build alongside the soong or gradle builds and packaged in the apk file.
 
-### OEM customization
+## OEM customization
 
 * Modules dashcam-service/res/values/config.xml
 * Camera and Trigger dashcam-service/src/assets/config.xml
     * RRO dashcam-service/src/assets/config.xml config_file with name of custom config file in
-      assets
-      folder.
+      assets folder.

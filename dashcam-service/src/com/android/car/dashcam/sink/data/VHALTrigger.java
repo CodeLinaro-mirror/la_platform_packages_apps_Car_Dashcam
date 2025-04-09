@@ -59,8 +59,7 @@ public class VHALTrigger<T> extends Trigger<T> implements SensorDataCallback<T> 
         if (getEvaluator().evaluateNextValue(value, mReckoner)) {
             try {
                 long[] results = mTriggerDispatcher.dispatch(this);
-                if (Arrays.stream(results).anyMatch(
-                        it -> it == ErrorStatus.INVALID_SERVICE || it == ErrorStatus.RECORDING)) {
+                if (Arrays.stream(results).anyMatch(it -> it < ErrorStatus.NO_ERROR)) {
                     Log.v(TAG, "VHAL recording failed: " + Arrays.toString(results));
                 }
             } catch (RemoteException e) {

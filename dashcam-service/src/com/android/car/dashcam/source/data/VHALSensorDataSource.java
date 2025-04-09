@@ -18,9 +18,13 @@ package com.android.car.dashcam.source.data;
 
 import android.car.hardware.CarPropertyValue;
 import android.car.hardware.property.CarPropertyManager;
+import android.util.Log;
+
+import java.util.List;
 
 /** Data source for a VHAL sensor */
 public class VHALSensorDataSource<T> extends SensorDataSource<T> {
+    private static final String TAG = VHALSensorDataSource.class.getSimpleName();
     CarPropertyManager mCarPropertyManager;
 
     CarPropertyManager.CarPropertyEventCallback mCallback =
@@ -28,7 +32,15 @@ public class VHALSensorDataSource<T> extends SensorDataSource<T> {
                 @Override
                 public void onChangeEvent(CarPropertyValue value) {
                     if (value.getStatus() != CarPropertyValue.STATUS_AVAILABLE) return;
-                    mSensorDataCallbacks.forEach(it -> it.onNextValue((T)value.getValue()));
+                    for (SensorDataCallback<T> callback : mSensorDataCallbacks) {
+                        try {
+                            callback.onNextValue((T) value.getValue());
+                        } catch (Exception e) {
+                            Log.e(TAG, "SensorDataCallback " + callback.getClass().getSimpleName()
+                                    + " failed", e);
+                            mSensorDataCallbacks.remove(callback);
+                        }
+                    }
                 }
 
                 @Override
@@ -46,12 +58,16 @@ public class VHALSensorDataSource<T> extends SensorDataSource<T> {
 
     @Override
     public void addSensorDataCallback(SensorDataCallback<T> callback) {
-        this.mSensorDataCallbacks.add(callback);
+        if (callback != null) {
+            this.mSensorDataCallbacks.add(callback);
+        }
     }
 
     @Override
     public void removeSensorDataCallback(SensorDataCallback<T> callback) {
-        this.mSensorDataCallbacks.remove(callback);
+        if (callback != null) {
+            this.mSensorDataCallbacks.remove(callback);
+        }
     }
 
     @Override

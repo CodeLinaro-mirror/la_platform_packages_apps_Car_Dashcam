@@ -44,7 +44,7 @@ public interface SensorGroup {
      */
     String[] getSupportedIds();
 
-    /** Returns the name of the group, e.g. SensorManager, EVS */
+    /** Returns the name of the group, e.g. Sensor Manager, EVS */
     String getSensorGroupName();
 
     /** Returns the name of the sensor */

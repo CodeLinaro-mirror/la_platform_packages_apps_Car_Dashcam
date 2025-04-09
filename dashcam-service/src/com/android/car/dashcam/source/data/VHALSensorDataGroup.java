@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 public class VHALSensorDataGroup extends SensorDataGroup {
     private static final String TAG = VHALSensorDataGroup.class.getSimpleName();
     private final static String PREFIX = "vhal";
-    private static final int DESIRED_SAMPLE_RATE = 30;
+    private static final int DESIRED_SAMPLE_RATE = 10;
     private final CarPropertyManager mCarPropertyManager;
     ConcurrentHashMap<String, SensorDataSource<?>> mPropertySensorMap = new ConcurrentHashMap<>();
 
@@ -73,7 +73,7 @@ public class VHALSensorDataGroup extends SensorDataGroup {
             return null;
         }
 
-        //Sample rate of 0 means continuous and we need to query. Not implemented!
+        //Sample rate of 0 means continuous and we need to query.
         float sampleRate = Math.max(config.getMinSampleRate(), DESIRED_SAMPLE_RATE);
         sampleRate = Math.min(sampleRate, config.getMaxSampleRate());
 

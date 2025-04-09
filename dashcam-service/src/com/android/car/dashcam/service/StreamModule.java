@@ -25,7 +25,6 @@ import android.os.HandlerThread;
 import android.os.RemoteException;
 import android.util.Log;
 
-import com.android.car.dashcam.config.Camera;
 import com.android.car.dashcam.config.Config;
 import com.android.car.dashcam.config.ConfigReader;
 import com.android.car.dashcam.sink.frame.FrameRendererSink;
@@ -50,7 +49,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -130,17 +128,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
                 .flatMap(group -> Arrays.stream(group.getSupportedIds()))
                 .collect(Collectors.toList());
 
-        Config config = ConfigReader.readConfig(mContext);
-
         for (String sensorId : ids) {
-            Optional<Camera> cameraOptional = config.getCameraConfig().getCameras().stream()
-                    .filter(cam -> cam.getId().equalsIgnoreCase(sensorId))
-                    .findFirst();
-            if (cameraOptional.isEmpty()) {
-                Log.w(TAG, "Could not find camera config for ID: " + sensorId);
-                continue;
-            }
-
             SensorGroup group = getSourceGroup(sensorId, mSensorFrameGroups);
             SensorFrameSource source = (SensorFrameSource) getSource(sensorId, mSensorFrameGroups);
 
@@ -164,15 +152,6 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         SensorFrameSource source = (SensorFrameSource) getSource(sensorId, mSensorFrameGroups);
 
         if (group == null || source == null) return null;
-
-        Config config = ConfigReader.readConfig(mContext);
-        Optional<Camera> cameraOptional = config.getCameraConfig().getCameras().stream()
-                .filter(cam -> cam.getId().equalsIgnoreCase(sensorId))
-                .findFirst();
-        if (cameraOptional.isEmpty()) {
-            Log.w(TAG, "Could not find camera config for ID: " + sensorId);
-            return null;
-        }
 
         String name = group.getSensorName(sensorId);
         String sourceName = group.getSensorGroupName();
@@ -211,8 +190,10 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
                 sessionId, k -> new HashMap<>());
 
         if (sinksForSession.containsKey(outputSurface)) {
+            sinksForSession.get(outputSurface).stop();
             sinksForSession.get(outputSurface).cleanup();
         }
+
         sinksForSession.put(outputSurface, sink);
         sink.start();
     }
@@ -227,11 +208,11 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         Map<OutputSurface, FrameSink> sinksForSession = mSessionOutputSinks.computeIfAbsent(
                 sessionId, k -> new HashMap<>());
 
-        FrameSink sinksForOutput = sinksForSession.get(outputSurface);
+        FrameSink sinkForOutput = sinksForSession.get(outputSurface);
 
-        if (sinksForOutput != null) {
-            sinksForOutput.stop();
-            sinksForOutput.cleanup();
+        if (sinkForOutput != null) {
+            sinkForOutput.stop();
+            sinkForOutput.cleanup();
         }
 
         sinksForSession.remove(outputSurface);

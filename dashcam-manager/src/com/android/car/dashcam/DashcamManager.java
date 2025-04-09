@@ -407,7 +407,7 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public long startRecordings(RecordingRequest recordingRequest) {
+    public long startRecording(RecordingRequest recordingRequest) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }

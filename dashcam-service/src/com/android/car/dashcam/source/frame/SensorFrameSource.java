@@ -21,6 +21,7 @@ import androidx.annotation.IntDef;
 import com.android.car.dashcam.source.SensorSource;
 
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 /** Provides frames from a sensor source */
 public abstract class SensorFrameSource implements SensorSource {
@@ -47,6 +48,8 @@ public abstract class SensorFrameSource implements SensorSource {
      * is not needed here, and this saves having to parse for every usage.
      */
     int mCameraId;
+    final CopyOnWriteArraySet<ISensorFrameCallback> mSensorFrameCallbacks =
+            new CopyOnWriteArraySet<>();
 
     SensorFrameSource(int sensorId) {
         this.mCameraId = sensorId;

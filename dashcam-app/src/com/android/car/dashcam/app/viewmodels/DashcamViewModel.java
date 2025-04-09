@@ -28,7 +28,6 @@ import android.net.Uri;
 import android.os.storage.StorageVolume;
 import android.util.Log;
 import android.util.Pair;
-import android.view.Surface;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
@@ -242,7 +241,6 @@ public class DashcamViewModel extends AndroidViewModel {
 
     /** Starts a manual recording returns the sessionID associated with the recording */
     public List<Long> startRecording(List<String> cameraIds, RecordingLength length) {
-
         TriggerDesc triggerDesc = TriggerDesc.createManualTrigger(getApplication(), cameraIds);
 
         Location location = null;

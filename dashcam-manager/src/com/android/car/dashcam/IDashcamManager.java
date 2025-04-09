@@ -32,7 +32,6 @@ import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.SensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -260,7 +259,7 @@ public interface IDashcamManager {
      * @param recordingRequest The request containing recording parameters.
      * @return The session ID of the recording, or {@link ServiceError} if an error occurs.
      */
-    long startRecordings(RecordingRequest recordingRequest);
+    long startRecording(RecordingRequest recordingRequest);
 
     /**
      * Starts multiple recordings based on the provided list of  {@link RecordingRequest} objects.

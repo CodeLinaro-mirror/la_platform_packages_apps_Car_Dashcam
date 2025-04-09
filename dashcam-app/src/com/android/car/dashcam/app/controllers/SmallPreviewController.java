@@ -48,8 +48,6 @@ import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.frame.CameraDescription;
 
-import java.io.FileInputStream;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -184,7 +182,6 @@ public class SmallPreviewController extends Controller {
                     CameraDescription camera = mDashcamViewModel.getCamera(recording.getSensorId());
                     CameraPreviewState state = mCameraToStateMap.computeIfAbsent(camera,
                             (key) -> new CameraPreviewState());
-
                     state.setFocused(true);
                     setRowState(state);
                 });
@@ -192,7 +189,6 @@ public class SmallPreviewController extends Controller {
 
         mDashcamViewModel.observeRecordingState().observe(mLifecycleOwner,
                 recordingState -> {
-
                     CameraDescription cameraDescription =
                             mDashcamViewModel.getCamera(recordingState.getSensorId());
                     @RecordingState.State int recState = recordingState.getState();

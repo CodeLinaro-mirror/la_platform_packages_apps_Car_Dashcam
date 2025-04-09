@@ -44,7 +44,6 @@ class Camera2SensorFrameSource(
 ) : SensorFrameSource(Integer.parseInt(cameraId)) {
 
     private var mSize: Size? = null
-    private val mSensorFrameCallbacks: MutableSet<ISensorFrameCallback>
     private var mCameraDevice: CameraDevice? = null
     private var mCaptureSession: CameraCaptureSession? = null
     private var mRequestBuilder: CaptureRequest.Builder? = null
@@ -114,7 +113,6 @@ class Camera2SensorFrameSource(
         backgroundThread.start()
         mBackgroundHandler = Handler(backgroundThread.looper)
         mHandlerExecutor = ThreadUtils.getHandlerExecutor(mBackgroundHandler)
-        mSensorFrameCallbacks = HashSet()
     }
 
     override fun isRunning(): Boolean = mStatus > IDLE
@@ -163,7 +161,7 @@ class Camera2SensorFrameSource(
         mSize?.let { intArrayOf(it.width, it.height) }
             ?: intArrayOf(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
 
-    override fun getOrientation(): Int  = cameraConfig?.orientation ?: 0
+    override fun getOrientation(): Int = cameraConfig?.orientation ?: 0
 
     private fun openCamera() {
         if (mStatus != IDLE) {
@@ -212,8 +210,6 @@ class Camera2SensorFrameSource(
                 .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
                 ?.outputFormats
         val imageFormat = Camera2Utils.findCompatibleFormat(supportedFormats)
-
-
 
         mSize =
             Camera2Utils.getOptimalSize(
@@ -294,7 +290,7 @@ class Camera2SensorFrameSource(
                 mCaptureSession?.setRepeatingRequest(it, null, mBackgroundHandler)
             }
                 ?: run {
-                    Log.e(TAG, "startRecording: mCaptureSession is null")
+                    Log.w(TAG, "startRecording: mCaptureSession is null")
                     transitionTo(ERROR)
                 }
         } catch (e: CameraAccessException) {
@@ -314,8 +310,7 @@ class Camera2SensorFrameSource(
                             System.currentTimeMillis(),
                         )
                         .use {
-                            val concurrentProofCopy = mSensorFrameCallbacks.toList()
-                            for (callback in concurrentProofCopy) {
+                            for (callback in mSensorFrameCallbacks) {
                                 try {
                                     callback.onNewFrame(it)
                                 } catch (e: RemoteException) {

@@ -268,6 +268,8 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
                 triggerDesc.getMonitoringSensorId(), mSensorGroups);
 
         if (sensorDataSource == null) {
+            Log.w(TAG,
+                    "SM PropertyID: " + triggerDesc.getMonitoringSensorId() + " not supported.");
             return;
         }
         SensorManagerTrigger<Number> trigger = new SensorManagerTrigger<>(clientId, triggerDesc,

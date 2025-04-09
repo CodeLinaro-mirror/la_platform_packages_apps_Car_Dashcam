@@ -18,13 +18,12 @@ package com.android.car.dashcam.source.data;
 
 import com.android.car.dashcam.source.SensorSource;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 /** Base class for Sensor that generate data */
 public abstract class SensorDataSource<T> implements SensorSource {
-    List<SensorDataCallback<T>> mSensorDataCallbacks = new ArrayList<>();
+    CopyOnWriteArraySet<SensorDataCallback<T>> mSensorDataCallbacks = new CopyOnWriteArraySet<>();
     /**
      * Internally Sensor Data Source uses the sensor Id without the source prefix, source prefix
      * is not needed here, and this saves having to parse for every usage.

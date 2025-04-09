@@ -35,8 +35,7 @@
     <StorageConfig
         maxUsageMegabytes="-1"
         maxUsagePercentage="85"
-        maxAgeHoursBeforePrune="168"
-    />
+        maxAgeHoursBeforePrune="168" />
     <CameraConfig>
         <Camera
             id="evs:0"
@@ -154,17 +153,17 @@
             thresholdValue="2" />
         <EventTrigger
             name="HIGH_REV"
-            cameras="evs:2, evs:0"
+            cameras="evs:2, evs:0, camera2:0, camera2:1"
             sensorPropertyID="VHAL:291504901"
             description="RPM sensor"
             recordingLengthMs="15000"
             sensorValueType="FLOAT"
-            thresholdType="AVERAGE"
+            thresholdType="PEAK"
             thresholdExtra="5"
             thresholdValue="3000" />
         <EventTrigger
             name="SWERVE"
-            cameras="evs:2, evs:3, evs:4, evs:0"
+            cameras="evs:2, evs:3, evs:4, evs:0, camera2:0, camera2:1"
             sensorPropertyID="VHAL:291504649"
             description="Steering angle sensor"
             recordingLengthMs="15000"
@@ -173,7 +172,7 @@
             thresholdValue="100.0" />
         <EventTrigger
             name="IMU"
-            cameras="evs:2, evs:3, evs:4, evs:0"
+            cameras="evs:2, evs:3, evs:4, evs:0, camera2:0, camera2:1"
             sensorPropertyID="SENSOR_MANAGER:1"
             description="Accelerometer sensor"
             recordingLengthMs="10000"

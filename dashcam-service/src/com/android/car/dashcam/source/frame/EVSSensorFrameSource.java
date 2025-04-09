@@ -29,11 +29,6 @@ import androidx.annotation.NonNull;
 
 import com.android.car.dashcam.config.Camera;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.locks.ReentrantLock;
@@ -46,8 +41,6 @@ public class EVSSensorFrameSource extends SensorFrameSource {
     private final Camera mCameraConfig;
     private static final int DEFAULT_WIDTH = 1920;
     private static final int DEFAULT_HEIGHT = 1080;
-    private final Set<ISensorFrameCallback> mSensorFrameCallbacks =
-            Collections.<ISensorFrameCallback>synchronizedSet(new HashSet<>());
     private final ExecutorService mCallbackExecutor = Executors.newFixedThreadPool(3);
     private final IBinder mToken;
     private final ReentrantLock mLock = new ReentrantLock(true);
@@ -62,17 +55,15 @@ public class EVSSensorFrameSource extends SensorFrameSource {
                     if (event == FRAME_EVENT_OTHER_ERRORS || event == FRAME_EVENT_STREAM_STOPPED) {
                         mStatus = IDLE;
                     }
-                    List<ISensorFrameCallback> callbacksToRemove =
-                            Collections.synchronizedList(new ArrayList<ISensorFrameCallback>());
+
                     for (ISensorFrameCallback callback : mSensorFrameCallbacks) {
                         try {
                             callback.onStreamEvent(event);
                         } catch (RemoteException e) {
                             Log.e(TAG, "Error delivering event", e);
-                            callbacksToRemove.add(callback);
+                            mSensorFrameCallbacks.remove(callback);
                         }
                     }
-                    callbacksToRemove.forEach(mSensorFrameCallbacks::remove);
 
                     mLock.unlock();
                 }
@@ -81,21 +72,15 @@ public class EVSSensorFrameSource extends SensorFrameSource {
                 public void onNewFrame(@NonNull CarEvsBufferDescriptor buffer) {
                     mLock.lock();
 
-                    ArrayList<ISensorFrameCallback> callbacksToRemove =
-                            new ArrayList<ISensorFrameCallback>();
-
-                    //Clients to this callback should not unregister in response to a frame, we
-                    // will get concurrent modification exceptions.
                     for (ISensorFrameCallback callback : mSensorFrameCallbacks) {
                         try {
                             callback.onNewFrame(SensorFrameDescriptor.fromEvsBuffDesc(buffer));
                         } catch (RemoteException e) {
                             Log.e(TAG, "Error delivering frame to callback", e);
-                            callbacksToRemove.add(callback); // Mark the callback for removal
+                            mSensorFrameCallbacks.remove(callback);
                         }
                     }
 
-                    callbacksToRemove.forEach(mSensorFrameCallbacks::remove);
                     mLock.unlock();
 
                     //We made copies of all frames - so we can clean up the EVS now.

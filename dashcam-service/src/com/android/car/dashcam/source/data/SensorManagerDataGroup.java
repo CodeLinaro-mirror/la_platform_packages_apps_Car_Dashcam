@@ -19,6 +19,7 @@ package com.android.car.dashcam.source.data;
 import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
+import android.os.Handler;
 
 import com.android.car.dashcam.source.SensorSource;
 
@@ -48,7 +49,8 @@ public class SensorManagerDataGroup extends SensorDataGroup {
         int sensorType = parseId(sensorId);
 
         if (sensorDataProducer == null) {
-            sensorDataProducer = new SensorManagerDataSource(mSensorManager, sensorType);
+            sensorDataProducer = new SensorManagerDataSource(mSensorManager, sensorType,
+                    new Handler(mContext.getMainLooper()));
             mSensorIdToSourceMap.put(sensorId, sensorDataProducer);
         }
 
