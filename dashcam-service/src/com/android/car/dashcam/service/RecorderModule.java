@@ -249,28 +249,65 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     }
 
     @Override
-    public void deleteRecording(Recording recording,
+    public void deleteRecording(Recording recordingFromClient,
             @Nullable IRecordingDeleteResultListener listener) {
         checkPermission();
 
-        String clientId = getClientPackage();
+        String callingClientPackage = getClientPackage();
+        if (recordingFromClient == null) {
+            Log.w(TAG, "deleteRecording called with null recording object.");
+            notifyDeleteResult(listener, false);
+            return;
+        }
 
-        //We need a better check here, client can spoof the clientId
-        if (isValidClientId(recording.getClientId(), clientId)) {
+        // Validate if the client is allowed to delete this recording
+        // We need a better check here, client can spoof the clientId.
+        if (!isValidClientId(recordingFromClient.getClientId(), callingClientPackage)) {
+            Log.w(TAG, "deleteRecording: Invalid clientId. Client '" + callingClientPackage
+                    + "' tried to delete recording for '" + recordingFromClient.getClientId()
+                    + "'");
+            notifyDeleteResult(listener, false);
+            return;
+        }
+
+        long sessionIdToDelete = recordingFromClient.getSessionId();
+        List<Recording> recordings = mRecordingOrchestrator.getAllRecordings();
+        // Find the original Recording object using the sessionId
+        Recording originalRecordingToDelete = null;
+        for (Recording recording : recordings) {
+            if (recording.getSessionId() == sessionIdToDelete) {
+                originalRecordingToDelete = recording;
+                break;
+            }
+        }
+
+        if (originalRecordingToDelete == null) {
+            Log.e(TAG, "Could not find original recording with sessionId: " + sessionIdToDelete
+                    + " in orchestrator's list. Cannot delete.");
+            notifyDeleteResult(listener, false);
+            return;
+        }
+
+        // Now call the orchestrator with the Recording object containing actual file paths
+        final Recording finalRecordingForDeletion = originalRecordingToDelete;
+        mHandler.post(() -> {
+            boolean result = mRecordingOrchestrator.deleteRecording(finalRecordingForDeletion);
+            Log.i(TAG, "Deletion result for sessionId " + sessionIdToDelete + ": " + result);
+            notifyDeleteResult(listener, result);
+        });
+    }
+
+    // Helper to notify listener on the correct handler
+    private void notifyDeleteResult(@Nullable IRecordingDeleteResultListener listener,
+            boolean success) {
+        if (listener != null) {
             mHandler.post(() -> {
-                boolean result = mRecordingOrchestrator.deleteRecording(recording);
-                if (listener != null) {
-                    mHandler.post(() -> {
-                        try {
-                            listener.onDeleteResult(result);
-                        } catch (RemoteException e) {
-                            Log.w(TAG, "deleteRecording callback RemoteException: " + e);
-                        }
-                    });
+                try {
+                    listener.onDeleteResult(success);
+                } catch (RemoteException e) {
+                    Log.w(TAG, "deleteRecording callback RemoteException: " + e);
                 }
             });
-        } else {
-            Log.w(TAG, "deleteRecording: Invalid clientId");
         }
     }
 
