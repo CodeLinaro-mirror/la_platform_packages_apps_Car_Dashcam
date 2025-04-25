@@ -105,10 +105,11 @@
     <string name="welcome_body_storage_found">Storage found, ready to start</string>
     <string name="welcome_body_connecting">Connecting to cameras</string>
     <string name="welcome_button">Start Dashcam</string>
-    <string name="error_header_generic">DashCam Error %1$s</string>
-    <string name="error_body_generic">"We have encountered an unrecoverable error, please restart
-        Dashcam.\n%1$s"</string>
-    <string name="error_button_generic">Restart</string>
+    <string name="error_header_generic">Dashcam Error</string>
+    <string name="error_body_generic">"We have encountered an error, attempting to recover"</string>
+    <string name="error_header_unrecoverable">Dashcam Error %1$s</string>
+    <string name="error_body_unrecoverable">"We have encountered an unrecoverable error, please restart Dashcam.\n%1$s"</string>
+    <string name="error_button_unrecoverable">Restart</string>
     <string name="error_header_storage">Welcome to Dashcam</string>
     <string name="error_body_storage">To set up, you need to connect a removable external storage device.</string>
     <string name="error_button_storage">Set up now</string>

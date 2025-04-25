@@ -74,7 +74,7 @@ import java.util.stream.Collectors;
 public final class DashcamManager implements IDashcamManager {
     public static final String TAG = DashcamManager.class.getSimpleName();
     private static final int RETRY_MAX = 10;
-    private static final long RETRY_TIMEOUT = 25L;
+    private static final long RETRY_TIMEOUT_MS = 100L;
     private static final String ACTION = "android.car.intent.action.dashcam.dashcam_service_api1";
     private static final String PACKAGE = "com.android.car.dashcam.service";
     private final Context mContext;
@@ -118,7 +118,7 @@ public final class DashcamManager implements IDashcamManager {
                 return;
             }
             mServiceConnectRetryCount++;
-            mHandler.postDelayed(() -> connectToService(), RETRY_TIMEOUT);
+            mHandler.postDelayed(() -> connectToService(), RETRY_TIMEOUT_MS);
         }
 
         @Override
@@ -127,6 +127,7 @@ public final class DashcamManager implements IDashcamManager {
             sCarDashcamService = ICarDashcamServiceApi1.Stub.asInterface(iBinder);
             updateState(CONNECTED, null, ERROR_NONE);
             updateIfReady();
+            mServiceConnectRetryCount = 0;
         }
 
         @Override
@@ -144,7 +145,6 @@ public final class DashcamManager implements IDashcamManager {
         dashcamServiceIntent.setPackage(PACKAGE);
 
         updateState(CONNECTING, null, ERROR_NONE);
-
         boolean canBind = mContext.bindService(dashcamServiceIntent, mServiceConnection,
                 Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
 

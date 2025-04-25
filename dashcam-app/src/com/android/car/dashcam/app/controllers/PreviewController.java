@@ -134,7 +134,8 @@ public class PreviewController extends Controller {
         mDashcamViewModel.createStreamSession();
 
         // Start with the front camera selected, if available
-        CameraDescription firstCamera = mDashcamViewModel.getEnabledCameras().get(0);
+        CameraDescription firstCamera = mDashcamViewModel.getEnabledCameras().isEmpty() ? null :
+                mDashcamViewModel.getEnabledCameras().get(0);
         mDashcamViewModel.setSelectedCamera(mDashcamViewModel.getEnabledCameras()
                 .stream()
                 .filter(it -> it.getName().toLowerCase(Locale.ROOT).contains(START_CAMERA_POSITION))

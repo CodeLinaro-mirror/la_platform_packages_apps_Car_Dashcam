@@ -463,10 +463,12 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="eject_dialog_title"/>
       <item type="string" name="error_body_generic"/>
       <item type="string" name="error_body_storage"/>
-      <item type="string" name="error_button_generic"/>
+      <item type="string" name="error_body_unrecoverable"/>
       <item type="string" name="error_button_storage"/>
+      <item type="string" name="error_button_unrecoverable"/>
       <item type="string" name="error_header_generic"/>
       <item type="string" name="error_header_storage"/>
+      <item type="string" name="error_header_unrecoverable"/>
       <item type="string" name="label_state_recording_accessed"/>
       <item type="string" name="label_state_recording_deleted"/>
       <item type="string" name="label_state_recording_error"/>

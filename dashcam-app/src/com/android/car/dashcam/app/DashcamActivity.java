@@ -85,6 +85,7 @@ public class DashcamActivity extends Hilt_DashcamActivity {
     private HeaderController mHeaderController;
     private View mMessageView;
     private AlertDialog mDialog;
+    private boolean mIsSetup = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -125,7 +126,7 @@ public class DashcamActivity extends Hilt_DashcamActivity {
     }
 
     private void setup() {
-
+        mIsSetup = true;
         mRecordButtonController = new RecordButtonController(findViewById(R.id.record_button_view),
                 mDashcamViewModel, this);
         mNavController = new NavController(findViewById(R.id.nav_bar_view), mDashcamViewModel,
@@ -314,13 +315,23 @@ public class DashcamActivity extends Hilt_DashcamActivity {
 
     private void handleConnectionState(
             IDashcamManager.ServiceConnectionState serviceConnectionState) {
-        if (serviceConnectionState.isReady()) {
-            setup();
-        }
-
         if (serviceConnectionState.hasError()) {
-            showError(serviceConnectionState.getErrorCode(),
-                    serviceConnectionState.getErrorMessage());
+            if (serviceConnectionState.getErrorCode() == IDashcamManager.ERROR_DISCONNECTED) {
+                showError(serviceConnectionState.getErrorCode(),
+                        serviceConnectionState.getErrorMessage());
+                mDashcamViewModel.initDashcamManager(this::handleConnectionState);
+            } else {
+                showUnrecoverableError(serviceConnectionState.getErrorCode(),
+                        serviceConnectionState.getErrorMessage());
+            }
+        } else if (serviceConnectionState.isReady()) {
+            // Check if we have setup previously.
+            if (!mIsSetup) {
+                setup();
+            } else {
+                // Clear error and resume.
+                checkStorage();
+            }
         }
     }
 
@@ -396,11 +407,21 @@ public class DashcamActivity extends Hilt_DashcamActivity {
             mNavController.setNavState(MESSAGE_VIEW);
         }
         Button button = mMessageView.findViewById(R.id.message_button);
+        button.setVisibility(View.GONE);
+        displayMessage(R.string.error_header_generic, new Integer[]{errorCode},
+                R.string.error_body_generic, new String[]{errorMessage}, -1);
+    }
+
+    private void showUnrecoverableError(int errorCode, String errorMessage) {
+        if (mNavController != null){
+            mNavController.setNavState(MESSAGE_VIEW);
+        }
+        Button button = mMessageView.findViewById(R.id.message_button);
         button.setVisibility(View.VISIBLE);
         button.setOnClickListener(v -> restartApp(this));
-        displayMessage(R.string.error_header_generic, new Integer[]{errorCode},
-                R.string.error_body_generic, new String[]{errorMessage},
-                R.string.error_button_generic);
+        displayMessage(R.string.error_header_unrecoverable, new Integer[]{errorCode},
+                R.string.error_body_unrecoverable, new String[]{errorMessage},
+                R.string.error_button_unrecoverable);
     }
 
     private void showNoStorageDialog() {

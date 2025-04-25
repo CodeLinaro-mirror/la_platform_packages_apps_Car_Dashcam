@@ -100,6 +100,7 @@
     <uses-permission android:name="android.car.permission.USE_DASHCAM_RECORDER" />
     <uses-permission android:name="android.car.permission.USE_DASHCAM_STREAM" />
     <uses-permission android:name="android.car.permission.USE_DASHCAM_TRIGGERS" />
+    <uses-permission android:name="android.car.permission.USE_DASHCAM_SERVICE" />
 
     <application
         android:label="@string/dashcam_label"
@@ -130,8 +131,8 @@
             android:name="com.android.car.dashcam.service.CarDashcamService"
             android:exported="true"
             android:foregroundServiceType="camera"
-            android:launchMode="singleInstance"
-            android:permission="android.car.permission.USE_DASHCAM_SERVICE">
+            android:permission="android.car.permission.USE_DASHCAM_SERVICE"
+            android:process=":remoteDashcamService">
             <intent-filter>
                 <action android:name="android.car.intent.action.dashcam.dashcam_service_api1" />
             </intent-filter>

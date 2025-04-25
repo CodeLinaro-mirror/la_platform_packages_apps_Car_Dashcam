@@ -64,6 +64,9 @@ public final class CarDashcamService extends Service {
     private static final String NOTIFICATION_CHANNEL_NAME = "Dashcam";
     public static final String CATEGORY_CAR_WARNING = "car_warning";
     public static final String CATEGORY_CAR_INFORMATION = "car_information";
+    private IStreamModule mStreamModule;
+    private IRecorderModule mRecorderModule;
+    private ITriggerModule mTriggerModule;
 
     @IntDef(value = {UN_INIT, INITING, INITED, ERROR})
     public @interface InitState {
@@ -87,7 +90,7 @@ public final class CarDashcamService extends Service {
     private RecordingState mCurrentRecordingState = new RecordingState(-1, -1,
             CameraDescription.NO_SENSOR, null, RecordingState.STATE_UNAVAILABLE);
 
-    private CarDashcamServiceApi1 mCarDashcamServiceApi;
+    private static CarDashcamServiceApi1 mCarDashcamServiceApi;
 
     public CarDashcamService() {
         super();
@@ -200,7 +203,7 @@ public final class CarDashcamService extends Service {
         sInitStateStreamService = INITING;
         Log.d(TAG, "init Stream module");
 
-        IStreamModule mStreamModule = instantiateModule(streamComponentName);
+        mStreamModule = instantiateModule(streamComponentName);
         if (mStreamModule == null) {
             Log.e(TAG, "Stream module failed to instantiate, using default");
             sInitStateStreamService = ERROR;
@@ -214,7 +217,7 @@ public final class CarDashcamService extends Service {
         sInitStateRecorderService = INITING;
         Log.d(TAG, "init recording module");
 
-        IRecorderModule mRecorderModule = instantiateModule(recordingComponentName);
+        mRecorderModule = instantiateModule(recordingComponentName);
         if (mRecorderModule == null) {
             Log.e(TAG, "Recording module failed to instantiate, using default");
             mRecorderModule = new RecorderModule();
@@ -238,7 +241,7 @@ public final class CarDashcamService extends Service {
         sInitStateTriggerService = INITING;
         Log.d(TAG, "init trigger module");
 
-        ITriggerModule mTriggerModule = instantiateModule(triggerComponentName);
+        mTriggerModule = instantiateModule(triggerComponentName);
         if (mTriggerModule == null) {
             Log.e(TAG, "Trigger module failed to instantiate, using default");
             mTriggerModule = new TriggerModule();
@@ -339,10 +342,28 @@ public final class CarDashcamService extends Service {
 
     @Override
     public void onDestroy() {
-        super.onDestroy();
-        if (mCar != null) {
-            mCar.disconnect();
+        if (sIsForeground) {
+            stopForeground(true);
+            sIsForeground = false;
         }
+
+        if (mStreamModule != null) mStreamModule = null;
+        if (mRecorderModule != null) mRecorderModule = null;
+        if (mTriggerModule != null) mTriggerModule = null;
+
+        if (mCar != null) {
+            Log.d(TAG, "Disconnecting from Car service.");
+            mCar.disconnect();
+            mCar = null;
+        }
+
+        sInitStateCar = UN_INIT;
+        sInitStateStreamService = UN_INIT;
+        sInitStateRecorderService = UN_INIT;
+        sInitStateTriggerService = UN_INIT;
+        mCarDashcamServiceApi = null;
+
+        super.onDestroy();
     }
 
     private boolean isValidComponentName(@Nullable ComponentName componentName) {

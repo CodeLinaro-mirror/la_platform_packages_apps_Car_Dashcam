@@ -82,7 +82,7 @@ public interface IDashcamManager {
      */
     class ServiceConnectionState {
         private @ServiceConnectionStatus int mServiceStatus = NOT_CONNECTED;
-        private int mErrorCode = 0;
+        private @ServiceError int mErrorCode = 0;
         private String mErrorMessage = "";
 
         public ServiceConnectionState() {}
@@ -102,11 +102,11 @@ public interface IDashcamManager {
             return mServiceStatus;
         }
 
-        public void setErrorCode(int errorCode) {
+        public void setErrorCode(@ServiceError int errorCode) {
             mErrorCode = errorCode;
         }
 
-        public int getErrorCode() {
+        public @ServiceError int getErrorCode() {
             return mErrorCode;
         }
 
