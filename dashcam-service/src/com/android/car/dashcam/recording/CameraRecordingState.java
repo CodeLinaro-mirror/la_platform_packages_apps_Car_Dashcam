@@ -28,6 +28,9 @@ import java.util.concurrent.CopyOnWriteArraySet;
 public class CameraRecordingState {
     private final CameraDescription mCameraDescription;
     private final FixedSizeCircularList<File> mPrerollQueue;
+    /** This is used to maintain a history of files in the case we have several recordings in a
+     * row, we won't have a proper pre roll history, so we will dip into this list.
+     * TODO: Replace pre roll with this. */
     private final FixedSizeCircularList<File> mCurrentRecordingFiles;
     //TODO: Map this to clientId
     private RecordingState mRecordingState;
