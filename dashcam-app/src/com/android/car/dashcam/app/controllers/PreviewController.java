@@ -255,19 +255,46 @@ public class PreviewController extends Controller {
         setupSmallPreviews();
     }
 
-    private void onRecordingStateChanged(RecordingState recordingState) {
-        List<RecordingState> states = mDashcamViewModel.getRecordingStates();
-        boolean isRecording =
-                states.stream().anyMatch(it -> it.getState() == RecordingState.STATE_RECORDING);
-        if (recordingState.getState() == RecordingState.STATE_RECORDING) {
-            if (mHeaderText != null) mHeaderText.setVisibility(View.VISIBLE);
-            startCounting(recordingState);
+    private void onRecordingStateChanged(RecordingState individualCameraState) {
+        List<RecordingState> allCameraStates = mDashcamViewModel.getRecordingStates();
+        boolean isAnyCameraActuallyRecording = false;
+        RecordingState activeRecordingSampleForTimer = null;
+
+        if (allCameraStates != null) {
+            for (RecordingState rs : allCameraStates) {
+                if (rs.getState() == RecordingState.STATE_RECORDING) {
+                    isAnyCameraActuallyRecording = true;
+                    if (individualCameraState.getSensorId() != null &&
+                            individualCameraState.getSensorId().equals(rs.getSensorId()) &&
+                            individualCameraState.getState() == RecordingState.STATE_RECORDING) {
+                        activeRecordingSampleForTimer = individualCameraState;
+                    } else if (activeRecordingSampleForTimer == null) {
+                        activeRecordingSampleForTimer = rs;
+                    }
+                }
+            }
+        }
+
+        if (!isAnyCameraActuallyRecording
+                && individualCameraState.getState() == RecordingState.STATE_RECORDING) {
+            isAnyCameraActuallyRecording = true;
+            activeRecordingSampleForTimer = individualCameraState;
+        }
+
+        if (isAnyCameraActuallyRecording) {
+            if (mHeaderText != null) {
+                mHeaderText.setVisibility(View.VISIBLE);
+            }
+            startCounting(activeRecordingSampleForTimer);
         } else {
-            if (mHeaderText != null) mHeaderText.setVisibility(View.GONE);
-            if (!isRecording) stopCounting();
+            if (mHeaderText != null) {
+                mHeaderText.setVisibility(View.GONE);
+            }
+            if (mIsCounting) {
+                stopCounting();
+            }
         }
     }
-
     private void startCounting(RecordingState recordingState) {
         if (mIsCounting) return;
 
@@ -325,8 +352,10 @@ public class PreviewController extends Controller {
      */
     @Override
     public void cleanup() {
-        for (CameraDescription camera : mDashcamViewModel.getCameras()) {
-            mDashcamViewModel.stopPreview(mOutputSurface, camera);
+        if (mDashcamViewModel.getCameras() != null) {
+            for (CameraDescription camera : mDashcamViewModel.getCameras()) {
+                mDashcamViewModel.stopPreview(mOutputSurface, camera);
+            }
         }
 
         release();

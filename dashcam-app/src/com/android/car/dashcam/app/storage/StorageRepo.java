@@ -42,6 +42,9 @@ public class StorageRepo implements IStorageRepository {
     private static final String TAG = StorageRepo.class.getSimpleName();
     private static final String DEFAULT_VOLUME_LABEL = "NODE NAME";
 
+    public static final int STORAGE_NONE_FOUND = 0;
+    public static final int STORAGE_INTERNAL_ONLY = -1;
+
     @Override
     public List<Storage> getRemovableStorageDevices(Context context) {
         List<Storage> storageDevices = new ArrayList<>();
@@ -97,7 +100,7 @@ public class StorageRepo implements IStorageRepository {
             storageDevices.add(
                     new Storage(name, Storage.formatBytes(usedSpace),
                             Storage.formatBytes(totalSpace),
-                            findLatestM3u8ModificationTime(internalStorage),
+                            STORAGE_INTERNAL_ONLY,
                             internalStorage, null));
         }
 
@@ -175,7 +178,7 @@ public class StorageRepo implements IStorageRepository {
         long latestModificationTime = 0;
 
         if (!storageDirectory.isDirectory()) {
-            return 0; // Not a directory, cannot search for .m3u8 files
+            return STORAGE_NONE_FOUND; // Not a directory, cannot search for .m3u8 files
         }
 
         File[] files = storageDirectory.listFiles();

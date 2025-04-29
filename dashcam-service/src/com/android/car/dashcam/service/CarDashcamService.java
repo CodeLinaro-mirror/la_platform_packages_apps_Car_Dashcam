@@ -39,13 +39,15 @@ import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
+import com.android.car.dashcam.recording.IRecordingStateListener;
 import com.android.car.dashcam.recording.RecordingStateListener;
 import com.android.car.dashcam.recording.RecordingState;
-import com.android.car.dashcam.source.frame.CameraDescription;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Facade service that binds to Stream, Recording, and Trigger services and hands off their
@@ -58,7 +60,8 @@ public final class CarDashcamService extends Service {
     private static final String TAG = CarDashcamService.class.getSimpleName();
     private static final String ACTION_RECORDING_TRIGGERED =
             "com.android.car.dashcam.app.ACTION_RECORDING_TRIGGERED";
-    private int mNotificationId = 1;
+    private final int DASHCAM_STATUS_NOTIFICATION_ID = 80085;
+    private final int DASHCAM_FOREGROUND_NOTIFICATION_ID = 80084;
     private static final String NOTIFICATION_CHANNEL_ID_HIGH = "android.car.dashcam.service.high";
     private static final String NOTIFICATION_CHANNEL_ID_LOW = "android.car.dashcam.service.low";
     private static final String NOTIFICATION_CHANNEL_NAME = "Dashcam";
@@ -87,10 +90,71 @@ public final class CarDashcamService extends Service {
     private static boolean sIsForeground = false;
     private Car mCar;
     private NotificationManager mNotificationManager;
-    private RecordingState mCurrentRecordingState = new RecordingState(-1, -1,
-            CameraDescription.NO_SENSOR, null, RecordingState.STATE_UNAVAILABLE);
-
     private static CarDashcamServiceApi1 mCarDashcamServiceApi;
+
+    private final IRecordingStateListener mRecordingStateListener = new RecordingStateListener() {
+        private RecordingState mRecordingState;
+        private RecordingState mErrorState;
+        private RecordingState mUnavailableState;
+        private final Map<String, RecordingState> mCameraStates = new ConcurrentHashMap<>();
+        private int mCurrentAggregateNotificationState = RecordingState.STATE_UNAVAILABLE;
+
+        private synchronized void updateAggregateNotificationState() {
+            int newAggregateState = RecordingState.STATE_READY;
+            boolean anyRecording = false;
+            boolean anyError = false;
+            boolean anyUnavailable = false;
+
+            if (mCameraStates.isEmpty()) {
+                newAggregateState = RecordingState.STATE_UNAVAILABLE;
+            } else {
+                for (RecordingState cameraState : mCameraStates.values()) {
+                    if (cameraState.getState() == RecordingState.STATE_RECORDING) {
+                        mRecordingState = cameraState;
+                        anyRecording = true;
+                        break;
+                    }
+                    if (cameraState.getState() == RecordingState.STATE_ERROR) {
+                        mErrorState = cameraState;
+                        anyError = true;
+                    }
+                    if (cameraState.getState() == RecordingState.STATE_UNAVAILABLE) {
+                        mUnavailableState = cameraState;
+                        anyUnavailable = true;
+                    }
+                }
+            }
+
+            if (anyRecording) {
+                newAggregateState = RecordingState.STATE_RECORDING;
+            } else if (anyError) {
+                newAggregateState = RecordingState.STATE_ERROR;
+            } else if (anyUnavailable && mCameraStates.values().stream().allMatch(
+                    s -> s.getState() == RecordingState.STATE_UNAVAILABLE)) {
+                newAggregateState = RecordingState.STATE_UNAVAILABLE;
+            }
+
+            if (newAggregateState != mCurrentAggregateNotificationState) {
+                if (newAggregateState == RecordingState.STATE_RECORDING) {
+                    updateNotification(mRecordingState);
+                } else if (newAggregateState == RecordingState.STATE_ERROR) {
+                    updateNotification(mErrorState);
+                } else if (newAggregateState == RecordingState.STATE_UNAVAILABLE){
+                    updateNotification(mUnavailableState);
+                }
+                mCurrentAggregateNotificationState = newAggregateState;
+            }
+        }
+
+        @Override
+        public void onStateUpdate(RecordingState newState) {
+            if (newState == null || newState.getSensorId() == null) {
+                return;
+            }
+            mCameraStates.put(newState.getSensorId(), newState);
+            updateAggregateNotificationState();
+        }
+    };
 
     public CarDashcamService() {
         super();
@@ -144,10 +208,10 @@ public final class CarDashcamService extends Service {
                 .build();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(mNotificationId++, notification,
+            startForeground(DASHCAM_FOREGROUND_NOTIFICATION_ID, notification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
         } else {
-            startForeground(mNotificationId, notification);
+            startForeground(DASHCAM_FOREGROUND_NOTIFICATION_ID, notification);
         }
 
         sIsForeground = true;
@@ -226,16 +290,7 @@ public final class CarDashcamService extends Service {
         int recordingResult = mRecorderModule.init(this, mStreamModule, mClientAppPackage);
         if (recordingResult >= 0) sInitStateRecorderService = INITED;
         //TODO recover from failed init.
-        mRecorderModule.addRecordingStateListener(new RecordingStateListener() {
-            @Override
-            public void onStateUpdate(RecordingState state) {
-                if (state.getState() == mCurrentRecordingState.getState()) {
-                    return;
-                }
-                mCurrentRecordingState = state;
-                updateNotification(state);
-            }
-        });
+        mRecorderModule.addRecordingStateListener(mRecordingStateListener);
 
         String triggerComponentName = getResources().getString(R.string.trigger_module);
         sInitStateTriggerService = INITING;
@@ -276,6 +331,7 @@ public final class CarDashcamService extends Service {
     }
 
     private void updateNotification(RecordingState state) {
+        if (state == null) return;
 
         String newTitle = getResources().getString(R.string.notification_default_title);
         String newText = getResources().getString(R.string.notification_ready_text);
@@ -320,10 +376,8 @@ public final class CarDashcamService extends Service {
                 .setContentIntent(pendingIntent)
                 .build();
 
-        //Remove all previous notifications - we only hit this method if new status.
-        mNotificationManager.cancelAll();
-
-        mNotificationManager.notify(mNotificationId++, notification);
+        mNotificationManager.cancel(DASHCAM_STATUS_NOTIFICATION_ID);
+        mNotificationManager.notify(DASHCAM_STATUS_NOTIFICATION_ID, notification);
     }
 
     private PendingIntent createPendingIntent(Context context) {
@@ -362,6 +416,8 @@ public final class CarDashcamService extends Service {
         sInitStateRecorderService = UN_INIT;
         sInitStateTriggerService = UN_INIT;
         mCarDashcamServiceApi = null;
+
+        mNotificationManager.cancel(DASHCAM_STATUS_NOTIFICATION_ID);
 
         super.onDestroy();
     }

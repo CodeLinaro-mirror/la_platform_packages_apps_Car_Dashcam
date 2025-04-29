@@ -50,7 +50,7 @@ public class RecordingState implements Parcelable {
     @Retention(RetentionPolicy.SOURCE)
     public @interface State {
     }
-    public static final String GLOBAL_CLIENT = "global_client";
+    public static final String GLOBAL_CLIENT = "GLOBAL_CLIENT";
 
     /** 0 indicated preroll recording. */
     //TODO: Make a list, we can have more than one recording session per camera.
@@ -150,10 +150,10 @@ public class RecordingState implements Parcelable {
         this.mTrigger = trigger;
     }
 
-    public int getState() {
+    public @RecordingSession int getState() {
         return mState;
     }
-    public void setState(int state) {
+    public void setState(@RecordingSession int state) {
         this.mState = state;
     }
 

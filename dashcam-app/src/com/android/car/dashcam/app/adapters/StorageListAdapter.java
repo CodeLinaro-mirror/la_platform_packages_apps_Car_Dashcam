@@ -16,6 +16,9 @@
 
 package com.android.car.dashcam.app.adapters;
 
+import static com.android.car.dashcam.app.storage.StorageRepo.STORAGE_INTERNAL_ONLY;
+import static com.android.car.dashcam.app.storage.StorageRepo.STORAGE_NONE_FOUND;
+
 import android.annotation.SuppressLint;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -64,18 +67,19 @@ public class StorageListAdapter extends RecyclerView.Adapter<StorageListAdapter.
         holder.mStorageSpace.setText(
                 holder.itemView.getContext().getString(R.string.settings_storage_space,
                         storage.getUsedSpace(), storage.getTotalSpace()));
-        if (storage.getLastUsedMs() > 0) {
+        if (storage.getLastUsedMs() > STORAGE_NONE_FOUND) {
             SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",
                     Locale.getDefault());
             String lastUsed = dateFormat.format(storage.getLastUsedMs());
             holder.mLastUsed.setText(
                     holder.itemView.getContext().getString(R.string.settings_storage_last_used,
                             lastUsed));
-        } else {
+        } else if (storage.getLastUsedMs() == STORAGE_NONE_FOUND){
             holder.mLastUsed.setText(holder.itemView.getContext().getString(
                     R.string.settings_storage_last_used_never));
+        } else if (storage.getLastUsedMs() == STORAGE_INTERNAL_ONLY) {
+            // Do nothing, we can't know when internal was last written to since it's private.
         }
-
 
         holder.mEjectButton.setOnClickListener(v -> {
             if (mEjectListener != null) {

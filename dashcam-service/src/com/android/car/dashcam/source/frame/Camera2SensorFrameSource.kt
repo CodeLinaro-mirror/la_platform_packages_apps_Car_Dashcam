@@ -78,9 +78,27 @@ class Camera2SensorFrameSource(
                 mCameraOpenCloseLock.release()
                 Log.w(TAG, "StateCallback-> Camera error: $error, ID: $cameraId")
                 when (error) {
-                    ERROR_CAMERA_IN_USE -> transitionTo(RECOVERING)
-                    ERROR_MAX_CAMERAS_IN_USE -> transitionTo(ERROR)
-                    else -> {}
+                    ERROR_CAMERA_IN_USE,
+                    ERROR_MAX_CAMERAS_IN_USE -> {
+                        Log.e(TAG, "Max cameras in use for ID: $cameraId")
+                    }
+                    ERROR_CAMERA_DEVICE,
+                    ERROR_CAMERA_SERVICE,
+                    ERROR_CAMERA_DISABLED -> {
+                        Log.e(
+                            TAG,
+                            "Fatal camera error $error for ID: $cameraId. " +
+                                "Transitioning to permanent ERROR.",
+                        )
+                    }
+
+                    else -> {
+                        Log.w(
+                            TAG,
+                            "Unhandled camera error $error for ID: $cameraId. " +
+                                "May lead to onDisconnected.",
+                        )
+                    }
                 }
             }
 
