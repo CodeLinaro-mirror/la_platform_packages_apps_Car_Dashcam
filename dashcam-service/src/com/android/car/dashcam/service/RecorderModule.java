@@ -85,14 +85,16 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
 
     @Override
     public int init(Context context, IStreamModule streamModule, String oemAppPackage) {
-        this.mContext = context;
-        mRecordingOrchestrator = new RecordingOrchestrator(context, streamModule);
-        mRecordingOrchestrator.setRecordingStateListener(mRecordingStateListener);
-        mRecordingOrchestrator.init();
-
         HandlerThread ht = new HandlerThread("recorder");
         ht.start();
         mHandler = new Handler(ht.getLooper());
+
+        this.mContext = context;
+        mRecordingOrchestrator = new RecordingOrchestrator(context, streamModule);
+        mRecordingOrchestrator.setRecordingStateListener(mRecordingStateListener);
+        // Init is blocking on pruning recordings.
+        mHandler.post(() -> mRecordingOrchestrator.init());
+
 
         this.mOEMAppPackage = oemAppPackage;
 
@@ -106,7 +108,7 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     private void checkAndRestart() {
         if (!mRecordingOrchestrator.isRunning()) {
             Log.e(TAG, "checkAndRestart -> mRecordingOrchestrator not running! Restarting");
-            mRecordingOrchestrator.restart();
+            mHandler.post(() -> mRecordingOrchestrator.restart());
         }
         mHandler.postDelayed(this::checkAndRestart, 30_000L);
     }

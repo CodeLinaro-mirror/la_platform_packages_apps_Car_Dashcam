@@ -121,7 +121,10 @@ public class RecordingOrchestrator {
         mHandler = new Handler(ht.getLooper());
     }
 
-    /** Initializes the recording orchestrator */
+    /**
+     * Initializes the recording orchestrator
+     * This method is blocking
+     */
     public void init() {
         calculateInitialStorageUsage();
         closeOutRecordings();
@@ -292,7 +295,9 @@ public class RecordingOrchestrator {
         }
     }
 
-    /** Main recording loop. */
+    /**
+     * Main recording loop.
+     */
     private void onNewSegments() {
         for (CameraRecordingState cameraRecordingState : mCameraStateMap.values()) {
             //TODO: Check if camera is enabled from clients
@@ -346,9 +351,11 @@ public class RecordingOrchestrator {
 
         //Clean up recordings if needed.
        while (isStorageOverLimit(getExternalFileLocation())) {
-           if (!deleteOldestRecording()) {
-               Log.w(TAG, "Failed to delete oldest recording");
-               break;
+           try {
+               // This is blocking but we have to prune or we can't record.
+               pruneRecordings();
+           } catch (IOException e) {
+               Log.w(TAG, "Failed to prune recordings while making new segment!");
            }
        }
 
@@ -394,6 +401,7 @@ public class RecordingOrchestrator {
                         }
 
                         // We pruned recordings before, now prune segments
+                        // This is blocking but we have to prune or we can't record.
                         while (isStorageOverLimit(getExternalFileLocation())) {
                             if (!deleteOldestSegments(activeRecording)){
                                 Log.w(TAG, "Failed to delete oldest recording");
@@ -407,28 +415,34 @@ public class RecordingOrchestrator {
                     }
                 }
             } else {
-                // Update the pre roll.
-                FixedSizeCircularList<File> queueFiles = cameraRecordingState.getPrerollQueue();
+                updatePreroll(cameraRecordingState, file);
+            }
+        }
+    }
 
-                // FixedSizeCircularList returns the overflow if present
-                File overflowFile = queueFiles.add(file);
+    private void updatePreroll(CameraRecordingState cameraRecordingState, File file) {
+        RecordingState recordingState = cameraRecordingState.getRecordingState();
 
-                if (overflowFile != null) {
-                    long size = overflowFile.length();
-                    try {
-                       if(FileUtils.deleteFile(overflowFile)) {
-                           subtractFromTally(size);
-                       } else {
-                           Log.e(TAG, "Failed to delete queue file");
-                       }
-                    } catch (IOException e) {
-                        Log.e(TAG, "Failed to delete queue file");
-                        notifyRecordingState(recordingState, GLOBAL_CLIENT,
-                                STATE_ERROR);
-                        // We gotta crash otherwise on disk buffer will fill up storage.
-                        throw new RuntimeException(e);
-                    }
+        // Update the pre roll.
+        FixedSizeCircularList<File> queueFiles = cameraRecordingState.getPrerollQueue();
+
+        // FixedSizeCircularList returns the overflow if present
+        File overflowFile = queueFiles.add(file);
+
+        if (overflowFile != null) {
+            long size = overflowFile.length();
+            try {
+                if(FileUtils.deleteFile(overflowFile)) {
+                    subtractFromTally(size);
+                } else {
+                    Log.e(TAG, "Failed to delete queue file");
                 }
+            } catch (IOException e) {
+                Log.e(TAG, "Failed to delete queue file");
+                notifyRecordingState(recordingState, RecordingState.GLOBAL_CLIENT,
+                        STATE_ERROR);
+                // We gotta crash otherwise on disk buffer will fill up storage.
+                throw new RuntimeException(e);
             }
         }
     }
@@ -480,19 +494,12 @@ public class RecordingOrchestrator {
      * up as it is confusing.
      */
     private void notifyRecordingState(RecordingState recordingState, String clientId,
-            int stateUpdate) {
-        String oldClientId = recordingState.getClientId();
-        int oldState = recordingState.getState();
-
+            @RecordingState.State int state) {
         recordingState.setClientId(clientId);
-        recordingState.setState(stateUpdate);
-
+        recordingState.setState(state);
         if (mRecordingStateListener != null) {
             mRecordingStateListener.onStateUpdate(recordingState);
         }
-
-        recordingState.setState(oldState);
-        recordingState.setClientId(oldClientId);
     }
 
     /**
@@ -528,16 +535,31 @@ public class RecordingOrchestrator {
                 .findAny()
                 .orElse(null);
 
-        RecordingRequest activeRequest = request;
+        RecordingRequest activeRequest = mRecordingToRequestsMap.get(activeRecording);
+        if(activeRecording == null || !activeRecording.isActive()) {
+            activeRequest = request;
+        }
 
+        updateOrCreateNewRecording(clientId, activeRequest, activeRecording, cameraRecordingState);
+
+        notifyRecordingState(cameraRecordingState.getRecordingState(), clientId, STATE_RECORDING);
+
+        // Return either the previous session if same trigger, or the new session if new recording.
+        return activeRequest.getSessionId();
+    }
+
+    // Given a new recording request, update or create a new recording. If previous recording
+    // exists we update the previous recording with the new trigger and recording length and
+    // update the ongoing sessionId.
+    private void updateOrCreateNewRecording(String clientId, RecordingRequest request,
+            @Nullable Recording activeRecording, CameraRecordingState cameraRecordingState) {
         long newReqTimestamp = request.getTimeStamp();
 
         // Active recording means we have a recording for same camera same client.
         if (activeRecording != null && mRecordingToRequestsMap.containsKey(activeRecording)) {
-            activeRequest = mRecordingToRequestsMap.get(activeRecording);
             // Overwrite SessionId since we already have a recording.
-            activeRequest.setSessionId(activeRecording.getSessionId());
-            calculateNewRecordingTime(activeRequest, request);
+            request.setSessionId(activeRecording.getSessionId());
+            calculateNewRecordingTime(request, request);
         } else {
             // We do not have an ongoing recording the same camera and client, so we make a new one.
             activeRecording = buildNewRecording(cameraRecordingState, request, clientId);
@@ -545,20 +567,21 @@ public class RecordingOrchestrator {
         }
 
         // Update the state - eventually the state will be mapped to client
-        cameraRecordingState.getRecordingState().setSessionId(activeRequest.getSessionId());
+        cameraRecordingState.getRecordingState().setSessionId(request.getSessionId());
         cameraRecordingState.getRecordingState().setGroupId(activeRecording.getGroupId());
         cameraRecordingState.getRecordingState().setState(STATE_RECORDING);
 
         // Trigger is always updated to the latest trigger, we can make this a set/list instead.
-        cameraRecordingState.getRecordingState().setTrigger(activeRequest.getTrigger());
+        cameraRecordingState.getRecordingState().setTrigger(request.getTrigger());
         cameraRecordingState.getRecordingState().setClientId(clientId);
 
-        activeRecording.setSessionId(activeRequest.getSessionId());
-        activeRecording.setLocation(activeRequest.getLocation());
+        // Update the active recording.
+        activeRecording.setSessionId(request.getSessionId());
+        activeRecording.setLocation(request.getLocation());
         activeRecording.setClientId(clientId);
 
-        //Write the meta data element for use in timelines, more fine-tuned that just segments.
-        String triggerName = activeRequest.getTrigger().getTriggerName();
+        //Write the meta data element for use in timelines, more fine-tuned than just segments.
+        String triggerName = request.getTrigger().getTriggerName();
         try {
             activeRecording.addEvent(triggerName, newReqTimestamp);
         } catch (IOException e) {
@@ -566,12 +589,7 @@ public class RecordingOrchestrator {
         }
 
         // Add mapping between recording and request
-        mRecordingToRequestsMap.put(activeRecording, activeRequest);
-
-        notifyRecordingState(cameraRecordingState.getRecordingState(), clientId, STATE_RECORDING);
-
-        // Return either the previous session if same trigger, or the new session if new recording.
-        return activeRequest.getSessionId();
+        mRecordingToRequestsMap.put(activeRecording, request);
     }
 
     private void calculateNewRecordingTime(RecordingRequest activeRequest,
@@ -1118,7 +1136,10 @@ public class RecordingOrchestrator {
         }
     }
 
-    /** Deletes files older than age threshold and then oldest files until at or under max size */
+    /**
+     * Deletes files older than age threshold and then oldest files until at or under max size
+     * This method is blocking on file deletes.
+     */
     private void pruneRecordings() throws IOException {
         Instant now = Instant.now();
         long currentTime = now.toEpochMilli();
@@ -1179,7 +1200,10 @@ public class RecordingOrchestrator {
         }
     }
 
-    /** Removes mp4 files that are not contained in a m3u8, most likely old pre roll */
+    /**
+     * Removes mp4 files that are not contained in a m3u8, most likely old pre roll
+     * This method is blocking.
+     */
     private void pruneOrphanedMP4Files() throws IOException {
         File storageDirectory = getExternalFileLocation();
 
@@ -1252,14 +1276,20 @@ public class RecordingOrchestrator {
         return mHandler != null && mHandler.hasMessages(LOOP_WHAT) && hasSinks;
     }
 
-    /** Restart the recordings. */
+    /**
+     * Restart the recordings.
+     * This is blocking on cleaning up and initing.
+     */
     public void restart() {
         Log.w(TAG, "restart called, this means something went down and we are recovering...");
         cleanup();
         init();
     }
 
-    /** Cleanup recorder */
+    /**
+     * Cleanup recorder
+     * This method is blocking on file clean up.
+     */
     public void cleanup() {
         mHandler.getLooper().quit();
         mRecordingToRequestsMap.clear();
