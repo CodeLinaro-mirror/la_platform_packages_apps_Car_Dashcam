@@ -19,6 +19,7 @@ package com.android.car.dashcam.sink.frame;
 import androidx.annotation.NonNull;
 
 import com.android.car.dashcam.sink.SensorSink;
+import com.android.car.dashcam.source.ThumbnailCallback;
 import com.android.car.dashcam.source.frame.SensorFrameSource;
 
 import java.util.Objects;

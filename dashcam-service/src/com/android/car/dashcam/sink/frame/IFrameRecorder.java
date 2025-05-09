@@ -19,6 +19,7 @@ package com.android.car.dashcam.sink.frame;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
 
+import com.android.car.dashcam.source.ThumbnailCallback;
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 
 /**

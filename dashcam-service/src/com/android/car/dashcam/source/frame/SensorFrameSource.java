@@ -19,12 +19,13 @@ package com.android.car.dashcam.source.frame;
 import androidx.annotation.IntDef;
 
 import com.android.car.dashcam.source.SensorSource;
+import com.android.car.dashcam.source.ThumbnailCapturer;
 
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 /** Provides frames from a sensor source */
-public abstract class SensorFrameSource implements SensorSource {
+public abstract class SensorFrameSource extends ThumbnailCapturer implements SensorSource {
 
     public static final int ERROR = -2;
     public static final int RECOVERING = -1;

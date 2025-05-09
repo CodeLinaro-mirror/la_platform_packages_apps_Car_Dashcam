@@ -31,6 +31,7 @@ import android.util.Size
 import android.view.Surface
 import com.android.car.dashcam.config.Camera
 import com.android.car.dashcam.utils.Camera2Utils
+import com.android.car.dashcam.utils.FrameUtils
 import com.android.car.dashcam.utils.ThreadUtils
 import java.util.concurrent.Executor
 import java.util.concurrent.Semaphore
@@ -328,6 +329,18 @@ class Camera2SensorFrameSource(
                             System.currentTimeMillis(),
                         )
                         .use {
+                            if (mShouldCaptureThumbnail) {
+                                val copiedHwBuffer =
+                                    FrameUtils.createHardwareBufferFromHardwareBuffer(
+                                        it.hardwareBuffer
+                                    )
+                                if (copiedHwBuffer != null) {
+                                    captureThumbnailFromBuffer(copiedHwBuffer)
+                                    copiedHwBuffer.close()
+                                }
+                                mShouldCaptureThumbnail = false
+                            }
+
                             for (callback in mSensorFrameCallbacks) {
                                 try {
                                     callback.onNewFrame(it)

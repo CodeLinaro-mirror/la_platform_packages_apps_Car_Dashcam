@@ -16,27 +16,29 @@
 
 package com.android.car.dashcam.sink.frame;
 
-import android.graphics.Bitmap;
 import android.hardware.HardwareBuffer;
 import android.util.Log;
 import android.view.Surface;
 
+import com.android.car.dashcam.source.ThumbnailCallback;
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
+import com.android.car.dashcam.source.frame.SensorFrameSource;
 import com.android.car.dashcam.utils.FrameUtils;
 
-import java.nio.ByteBuffer;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Renders a frame to a surface using public Android APIs
  */
-public class FrameRenderer extends ThumbnailCapturer implements IFrameRenderer {
+public class FrameRenderer implements IFrameRenderer {
     private static final String TAG = FrameRenderer.class.getSimpleName();
+    private final SensorFrameSource mFrameSource;
     Surface mInputSurface;
     ReentrantLock mLock = new ReentrantLock();
     private boolean mShouldRender;
 
-    public FrameRenderer(Surface surface) {
+    public FrameRenderer(SensorFrameSource source, Surface surface) {
+        mFrameSource = source;
         mInputSurface = surface;
     }
 
@@ -51,17 +53,6 @@ public class FrameRenderer extends ThumbnailCapturer implements IFrameRenderer {
         if (mShouldRender && mInputSurface.isValid()) {
             renderHardwareBufferToSurface(buffer.getHardwareBuffer(), mInputSurface);
         }
-
-        if (mShouldCaptureThumbnail) {
-            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBuffer(
-                    buffer.getHardwareBuffer());
-            if (copiedHwBuffer != null) {
-                captureThumbnailFromBuffer(copiedHwBuffer);
-                copiedHwBuffer.close();
-            }
-            mShouldCaptureThumbnail = false;
-        }
-
     } finally {
         mLock.unlock();
     }
@@ -113,7 +104,6 @@ public class FrameRenderer extends ThumbnailCapturer implements IFrameRenderer {
 
     @Override
     public void captureThumbnail(ThumbnailCallback thumbnailCallback) {
-        this.mThumbnailCallback = thumbnailCallback;
-        this.mShouldCaptureThumbnail = true;
+        mFrameSource.captureThumbnail(thumbnailCallback);
     }
 }

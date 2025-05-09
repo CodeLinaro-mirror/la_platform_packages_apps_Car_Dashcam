@@ -18,6 +18,7 @@ package com.android.car.dashcam.sink.frame;
 
 import android.util.Log;
 
+import com.android.car.dashcam.source.ThumbnailCallback;
 import com.android.car.dashcam.source.frame.SensorFrameCallback;
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.source.frame.SensorFrameSource;
@@ -36,7 +37,7 @@ public class FrameRecorderSink extends FrameSink {
     public FrameRecorderSink(SensorFrameSource sensorFrameSource, File videoFile, int frameRate) {
         super(sensorFrameSource, frameRate);
         this.mFile = videoFile;
-        this.mFrameRecorder = new FrameRecorder(videoFile, frameRate);
+        this.mFrameRecorder = new FrameRecorder(sensorFrameSource, videoFile, frameRate);
 
         mSensorFrameCallback = new SensorFrameCallback() {
             @Override
@@ -76,7 +77,7 @@ public class FrameRecorderSink extends FrameSink {
         mFile = file;
         IFrameRecorder prevFrameRecorder = mFrameRecorder;
         prevFrameRecorder.cleanup();
-        this.mFrameRecorder = new FrameRecorder(file, mFrameRate);
+        this.mFrameRecorder = new FrameRecorder(mSensorFrameSource, file, mFrameRate);
         mFrameRecorder.start();
         return prevFile;
     }

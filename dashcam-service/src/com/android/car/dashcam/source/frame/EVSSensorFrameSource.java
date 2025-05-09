@@ -21,6 +21,7 @@ import static com.android.car.dashcam.source.frame.SensorFrameCallback.FRAME_EVE
 
 import android.car.evs.CarEvsBufferDescriptor;
 import android.car.evs.CarEvsManager;
+import android.hardware.HardwareBuffer;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.util.Log;
@@ -28,6 +29,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import com.android.car.dashcam.config.Camera;
+import com.android.car.dashcam.utils.FrameUtils;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -72,6 +74,17 @@ public class EVSSensorFrameSource extends SensorFrameSource {
                 public void onNewFrame(@NonNull CarEvsBufferDescriptor buffer) {
                     mLock.lock();
 
+                    if (mShouldCaptureThumbnail) {
+                        HardwareBuffer copiedHwBuffer =
+                                FrameUtils.createHardwareBufferFromHardwareBuffer(
+                                        buffer.getHardwareBuffer());
+                        if (copiedHwBuffer != null) {
+                            captureThumbnailFromBuffer(copiedHwBuffer);
+                            copiedHwBuffer.close();
+                        }
+                        mShouldCaptureThumbnail = false;
+                    }
+
                     for (ISensorFrameCallback callback : mSensorFrameCallbacks) {
                         try {
                             callback.onNewFrame(SensorFrameDescriptor.fromEvsBuffDesc(buffer));
@@ -83,7 +96,7 @@ public class EVSSensorFrameSource extends SensorFrameSource {
 
                     mLock.unlock();
 
-                    //We made copies of all frames - so we can clean up the EVS now.
+                    // We made copies of all frames - so we can clean up the EVS now.
                     releaseFrameEVS(buffer);
                 }
             };
@@ -157,7 +170,9 @@ public class EVSSensorFrameSource extends SensorFrameSource {
     }
 
     private void releaseFrameEVS(CarEvsBufferDescriptor frame) {
-        if (frame == null) return;
+        if (frame == null) {
+            return;
+        }
         try {
             this.mCarEvsManager.returnFrameBuffer(frame);
         } catch (Exception e) {

@@ -19,6 +19,7 @@ import android.view.Surface;
 
 import androidx.annotation.NonNull;
 
+import com.android.car.dashcam.source.ThumbnailCallback;
 import com.android.car.dashcam.source.frame.SensorFrameCallback;
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.source.frame.SensorFrameSource;
@@ -44,7 +45,7 @@ public class FrameRendererSink extends FrameSink {
                 Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                 Surface.CHANGE_FRAME_RATE_ALWAYS);
 
-        this.mFrameRenderer = new FrameRenderer(surface);
+        this.mFrameRenderer = new FrameRenderer(sensorFrameSource, surface);
 
         mSensorFrameCallback = new SensorFrameCallback() {
             @Override

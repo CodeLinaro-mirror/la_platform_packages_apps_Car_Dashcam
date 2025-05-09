@@ -27,7 +27,9 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import com.android.car.dashcam.source.ThumbnailCallback;
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
+import com.android.car.dashcam.source.frame.SensorFrameSource;
 import com.android.car.dashcam.utils.FrameUtils;
 import com.android.car.dashcam.utils.VideoEncoderUtils;
 
@@ -40,7 +42,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * Records frames to a file.
  * Use onNewFrame to pass in new frames.
  */
-public class FrameRecorder  extends ThumbnailCapturer implements IFrameRecorder {
+public class FrameRecorder implements IFrameRecorder {
 
     private static final String TAG = FrameRecorder.class.getSimpleName();
     private final File mVideoFile;
@@ -49,6 +51,7 @@ public class FrameRecorder  extends ThumbnailCapturer implements IFrameRecorder 
     private final ReentrantLock mLock = new ReentrantLock(true);
     private final HandlerThread mHandlerThread;
     private final int mFrameRate;
+    private final SensorFrameSource mSensorFrameSource;
     private int mWidth, mHeight;
     private MediaMuxer mMuxer;
     private MediaCodec mCodec;
@@ -208,15 +211,16 @@ public class FrameRecorder  extends ThumbnailCapturer implements IFrameRecorder 
      *
      * @param videoFile to save frames to.
      */
-    public FrameRecorder(File videoFile, int frameRate) {
-        this.mVideoFile = videoFile;
+    public FrameRecorder(SensorFrameSource source, File videoFile, int frameRate) {
+        mSensorFrameSource = source;
+        mVideoFile = videoFile;
         mHandlerThread = new HandlerThread("FrameRecorderThread");
         mHandlerThread.start();
         mHandler = new Handler(mHandlerThread.getLooper());
 
         mFrameBufferPool = new FrameBufferPool(3);
 
-        this.mFrameRate = frameRate;
+        mFrameRate = frameRate;
     }
 
     private void setupCodec() {
@@ -267,16 +271,6 @@ public class FrameRecorder  extends ThumbnailCapturer implements IFrameRecorder 
                 Log.e(TAG, "Failed to copy bb into hwb");
             }
         }
-
-        if (mShouldCaptureThumbnail) {
-            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBuffer(
-                    buffer.getHardwareBuffer());
-            if (copiedHwBuffer != null) {
-                captureThumbnailFromBuffer(copiedHwBuffer);
-                copiedHwBuffer.close();
-            }
-            mShouldCaptureThumbnail = false;
-        }
     }
 
     private long getPresentationTimeUs(SensorFrameDescriptor frameData) {
@@ -321,7 +315,6 @@ public class FrameRecorder  extends ThumbnailCapturer implements IFrameRecorder 
 
     @Override
     public void captureThumbnail(ThumbnailCallback thumbnailCallback) {
-        this.mThumbnailCallback = thumbnailCallback;
-        this.mShouldCaptureThumbnail = true;
+        mSensorFrameSource.captureThumbnail(thumbnailCallback);
     }
 }

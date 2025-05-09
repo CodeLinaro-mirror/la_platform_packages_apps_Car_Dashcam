@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.car.dashcam.sink.frame;
+package com.android.car.dashcam.source;
 
 import android.graphics.Bitmap;
 import android.hardware.HardwareBuffer;
@@ -25,9 +25,20 @@ import java.nio.ByteBuffer;
 
 public abstract class ThumbnailCapturer {
     ThumbnailCallback mThumbnailCallback = null;
-    boolean mShouldCaptureThumbnail = false;
+    protected boolean mShouldCaptureThumbnail = false;
 
-    void captureThumbnailFromBuffer(HardwareBuffer hardwareBuffer) {
+    /**
+     * Sets a thumbnail callback, will give the next frame as a thumbnail
+     */
+    public void captureThumbnail(ThumbnailCallback thumbnailCallback) {
+        mShouldCaptureThumbnail = thumbnailCallback != null;
+        mThumbnailCallback = thumbnailCallback;
+    }
+
+    /**
+     * Captures thumbnail from provided hardware buffer
+     */
+    protected void captureThumbnailFromBuffer(HardwareBuffer hardwareBuffer) {
         try (hardwareBuffer) {
             if (mThumbnailCallback == null) return;
 

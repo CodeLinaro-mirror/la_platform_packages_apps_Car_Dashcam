@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.car.dashcam.sink.frame;
+package com.android.car.dashcam.source;
 
 import android.graphics.Bitmap;
 

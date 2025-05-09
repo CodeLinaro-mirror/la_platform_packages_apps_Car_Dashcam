@@ -16,6 +16,7 @@
 
 package com.android.car.dashcam.sink.frame;
 
+import com.android.car.dashcam.source.ThumbnailCallback;
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 
 /**
