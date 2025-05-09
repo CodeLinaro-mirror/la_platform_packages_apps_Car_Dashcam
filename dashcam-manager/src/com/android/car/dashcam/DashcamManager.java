@@ -48,7 +48,6 @@ import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.SnapshotCallback;
 import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
-import com.android.car.dashcam.source.frame.SensorFrameCallback;
 import com.android.car.dashcam.utils.ShareUtils;
 import com.android.car.dashcam.utils.VideoUtils;
 
@@ -251,86 +250,6 @@ public final class DashcamManager implements IDashcamManager {
 
         try {
             sCarDashcamService.previewStopCameraSurface(outputSurface, sensorId, sessionId);
-            return ERROR_NONE;
-        } catch (RemoteException exception) {
-            return ERROR_REMOTE_ERROR;
-        }
-    }
-
-    @Override
-    public int setVideoStreamCallback(String sensorId, long sessionId,
-            @NonNull SensorFrameCallback streamCallback) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        try {
-            sCarDashcamService.setStreamCallback(sensorId, sessionId, streamCallback);
-            return ERROR_NONE;
-        } catch (RemoteException exception) {
-            return ERROR_REMOTE_ERROR;
-        }
-    }
-
-    @Override
-    public int removeVideoStreamCallback(String sensorId, long sessionId,
-            @NonNull SensorFrameCallback streamCallback) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        try {
-            sCarDashcamService.removeStreamCallback(sensorId, sessionId,
-                    streamCallback);
-            return ERROR_NONE;
-        } catch (RemoteException exception) {
-            return ERROR_REMOTE_ERROR;
-        }
-    }
-
-    @Override
-    public int startVideoStream(String sensorId, long sessionId) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        try {
-            sCarDashcamService.startStream(sensorId, sessionId);
-            return ERROR_NONE;
-        } catch (RemoteException exception) {
-            return ERROR_REMOTE_ERROR;
-        }
-    }
-
-    @Override
-    public int stopAllVideoStreams(long sessionId) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        try {
-            if (sCarDashcamService.getSupportedCameraDescriptions().isEmpty()) {
-                return SensorFrameCallback.ERROR_UNAVAILABLE;
-            }
-
-            List<CameraDescription> cameras = sCarDashcamService.getSupportedCameraDescriptions();
-            for (CameraDescription camera : cameras) {
-                stopVideoStream(camera.getSensorId(), sessionId);
-            }
-            return ERROR_NONE;
-        } catch (RemoteException exception) {
-            return ERROR_REMOTE_ERROR;
-        }
-    }
-
-    @Override
-    public int stopVideoStream(String sensorId, long sessionId) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        try {
-            sCarDashcamService.stopStream(sensorId, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;

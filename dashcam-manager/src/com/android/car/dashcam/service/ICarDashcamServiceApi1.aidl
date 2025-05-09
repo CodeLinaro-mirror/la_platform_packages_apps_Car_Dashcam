@@ -155,41 +155,6 @@ interface ICarDashcamServiceApi1 {
             long sessionId);
 
     /**
-     * Sets the stream callback for the given camera and session.
-     *
-     * @param sensorId The camera Id.
-     * @param sessionId  The session ID.
-     * @param callback   The callback to receive sensor frames.
-     */
-    oneway void setStreamCallback(String sensorId, long sessionId, in ISensorFrameCallback callback);
-
-    /**
-     * Removes the stream callback for the given camera and session.
-     *
-     * @param sensorId   The camera Id.
-     * @param sessionId  The session ID.
-     * @param callback   The callback to remove.
-     */
-    oneway void removeStreamCallback(String sensorId, long sessionId,
-            in ISensorFrameCallback callback);
-
-    /**
-     * Stops the stream for the given camera and session.
-     *
-     * @param sensorId The camera Id.
-     * @param sessionId  The session ID.
-     */
-    oneway void stopStream(String sensorId, long sessionId);
-
-    /**
-     * Starts the stream for the given camera and session.
-     *
-     * @param sensorId The camera Id.
-     * @param sessionId  The session ID.
-     */
-    oneway void startStream(String sensorId, long sessionId);
-
-    /**
      * Registers a callback to receive periodic snapshots from a camera.
      *
      * @param request Snapshot request.

@@ -37,7 +37,6 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.android.car.dashcam.recording.Recording;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -260,7 +259,7 @@ public class RecordingPlayer {
         mMediaPlayer.setSurface(mSurface);
 
         mMediaPlayer.setOnPreparedListener(mediaPlayer -> {
-            if (currSegmentOffset != 0) {
+            if (currSegmentOffset > 0) {
                 mediaPlayer.seekTo(Math.toIntExact(currSegmentOffset));
             }
             mediaPlayer.start();

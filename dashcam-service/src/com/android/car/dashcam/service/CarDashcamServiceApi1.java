@@ -28,7 +28,6 @@ import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.ISnapshotCallback;
 import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
-import com.android.car.dashcam.source.frame.ISensorFrameCallback;
 import com.android.car.dashcam.utils.ExternalStorageUtils;
 
 import java.util.List;
@@ -128,28 +127,6 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     public void previewStopCameraSurface(OutputSurface outputSurface, String sensorId,
             long sessionId) throws RemoteException {
         mStreamModule.previewStopCameraSurface(outputSurface, sensorId, sessionId);
-    }
-
-    @Override
-    public void setStreamCallback(String sensorId, long sessionId, ISensorFrameCallback callback)
-            throws RemoteException {
-        mStreamModule.setStreamCallback(sensorId, sessionId, callback);
-    }
-
-    @Override
-    public void removeStreamCallback(String sensorId, long sessionId, ISensorFrameCallback callback)
-            throws RemoteException {
-        mStreamModule.removeStreamCallback(sensorId, sessionId, callback);
-    }
-
-    @Override
-    public void stopStream(String sensorId, long sessionId) throws RemoteException {
-        mStreamModule.stopStream(sensorId, sessionId);
-    }
-
-    @Override
-    public void startStream(String sensorId, long sessionId) throws RemoteException {
-        mStreamModule.startStream(sensorId, sessionId);
     }
 
     @Override
