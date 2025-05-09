@@ -16,7 +16,6 @@
 
 package com.android.car.dashcam.sink.frame;
 
-import android.graphics.Bitmap;
 import android.hardware.HardwareBuffer;
 import android.media.MediaCodec;
 import android.media.MediaFormat;
@@ -49,6 +48,7 @@ public class FrameRecorder  extends ThumbnailCapturer implements IFrameRecorder 
     private final AtomicBoolean mShouldRecord = new AtomicBoolean(false);
     private final ReentrantLock mLock = new ReentrantLock(true);
     private final HandlerThread mHandlerThread;
+    private final int mFrameRate;
     private int mWidth, mHeight;
     private MediaMuxer mMuxer;
     private MediaCodec mCodec;
@@ -208,19 +208,21 @@ public class FrameRecorder  extends ThumbnailCapturer implements IFrameRecorder 
      *
      * @param videoFile to save frames to.
      */
-    public FrameRecorder(File videoFile) {
+    public FrameRecorder(File videoFile, int frameRate) {
         this.mVideoFile = videoFile;
         mHandlerThread = new HandlerThread("FrameRecorderThread");
         mHandlerThread.start();
         mHandler = new Handler(mHandlerThread.getLooper());
 
         mFrameBufferPool = new FrameBufferPool(3);
+
+        this.mFrameRate = frameRate;
     }
 
     private void setupCodec() {
         try {
             mVideoFormat = VideoEncoderUtils.getMediaFormat(CODEC, mWidth, mHeight, COLOR_SPACE,
-                    BIT_RATE, I_FRAME_S, FRAME_RATE);
+                    BIT_RATE, I_FRAME_S, mFrameRate);
 
             String codecName = VideoEncoderUtils.getPreferredCodec(CODEC, mVideoFormat);
 

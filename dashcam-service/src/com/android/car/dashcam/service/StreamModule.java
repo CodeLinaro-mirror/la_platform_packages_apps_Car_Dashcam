@@ -184,7 +184,8 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
             return;
         }
 
-        FrameRendererSink sink = new FrameRendererSink(outputSurface.getSurface(), source);
+        int fps = mContext.getResources().getInteger(R.integer.preview_frame_rate);
+        FrameRendererSink sink = new FrameRendererSink(outputSurface.getSurface(), source, fps);
 
         Map<OutputSurface, FrameSink> sinksForSession = mSessionOutputSinks.computeIfAbsent(
                 sessionId, k -> new HashMap<>());

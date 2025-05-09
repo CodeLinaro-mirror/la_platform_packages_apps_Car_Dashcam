@@ -26,6 +26,9 @@
     <bool name="boot_startup_enabled">false</bool>
     <bool name="notifications_on">true</bool>
 
+    <integer name="preview_frame_rate">24</integer>
+    <integer name="recording_frame_rate">30</integer>
+
     <!-- Sources -->
     <bool name="evs_enabled">true</bool>
     <bool name="camera2_enabled">true</bool>

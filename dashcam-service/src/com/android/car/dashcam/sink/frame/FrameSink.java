@@ -28,9 +28,12 @@ import java.util.Objects;
  * subclasses.
  */
 public abstract class FrameSink implements SensorSink {
+    public static final int INVALID_FRAME_RATE = -1;
     final SensorFrameSource mSensorFrameSource;
-    protected FrameSink(@NonNull SensorFrameSource sensorFrameSource) {
+    final int mFrameRate;
+    protected FrameSink(@NonNull SensorFrameSource sensorFrameSource, int frameRate) {
         this.mSensorFrameSource = sensorFrameSource;
+        this.mFrameRate = frameRate;
     }
 
     public SensorFrameSource getSource() {

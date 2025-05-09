@@ -58,7 +58,7 @@ public class FrameSnapshotSink extends FrameSink {
     };
 
     public FrameSnapshotSink(SensorFrameSource sensorFrameSource) {
-        super(sensorFrameSource);
+        super(sensorFrameSource, INVALID_FRAME_RATE);
         HandlerThread handlerThread = new HandlerThread("FrameSnapshotThread");
         handlerThread.start();
         mHandler = new Handler(handlerThread.getLooper());

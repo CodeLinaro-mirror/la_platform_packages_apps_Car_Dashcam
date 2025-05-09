@@ -32,14 +32,15 @@ public class FrameRendererSink extends FrameSink {
     SensorFrameCallback mSensorFrameCallback;
     Surface mSurface;
 
-    public FrameRendererSink(@NonNull Surface surface, SensorFrameSource sensorFrameSource) {
-        super(sensorFrameSource);
+    public FrameRendererSink(@NonNull Surface surface, SensorFrameSource sensorFrameSource,
+            int frameRate) {
+        super(sensorFrameSource, frameRate);
         mSurface = surface;
         if (!surface.isValid()) {
             throw new IllegalArgumentException("Surface is null");
         }
 
-        surface.setFrameRate(30,
+        surface.setFrameRate(frameRate,
                 Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                 Surface.CHANGE_FRAME_RATE_ALWAYS);
 

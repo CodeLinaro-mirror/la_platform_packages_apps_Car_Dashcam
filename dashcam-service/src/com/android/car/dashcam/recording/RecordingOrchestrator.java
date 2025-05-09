@@ -246,7 +246,8 @@ public class RecordingOrchestrator {
             return null;
         }
 
-        FrameRecorderSink sensorSink = new FrameRecorderSink(sensorSource, initialFile);
+        int fps = mContext.getResources().getInteger(R.integer.recording_frame_rate);
+        FrameRecorderSink sensorSink = new FrameRecorderSink(sensorSource, initialFile, fps);
         sensorSink.start();
 
         return sensorSink;
