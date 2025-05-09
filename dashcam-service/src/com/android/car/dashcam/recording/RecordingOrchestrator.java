@@ -35,8 +35,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.android.car.dashcam.config.Config;
 import com.android.car.dashcam.config.Camera;
+import com.android.car.dashcam.config.Config;
 import com.android.car.dashcam.config.ConfigReader;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistWriter;
