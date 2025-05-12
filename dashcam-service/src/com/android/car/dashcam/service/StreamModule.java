@@ -216,12 +216,6 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         }
 
         sinksForSession.remove(outputSurface);
-
-        //Only stop if there are no sinks set.
-        if (source != null && !source.inSinkAttached()) {
-            Log.v(TAG, "stopStream stopping cameraId: " + cameraId);
-            source.stop();
-        }
     }
 
     /**

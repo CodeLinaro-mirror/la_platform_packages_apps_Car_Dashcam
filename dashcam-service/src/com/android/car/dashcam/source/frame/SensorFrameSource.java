@@ -16,6 +16,8 @@
 
 package com.android.car.dashcam.source.frame;
 
+import android.view.Surface;
+
 import androidx.annotation.IntDef;
 
 import com.android.car.dashcam.source.SensorSource;
@@ -49,9 +51,7 @@ public abstract class SensorFrameSource extends ThumbnailCapturer implements Sen
      * is not needed here, and this saves having to parse for every usage.
      */
     int mCameraId;
-    final CopyOnWriteArraySet<ISensorFrameCallback> mSensorFrameCallbacks =
-            new CopyOnWriteArraySet<>();
-
+    final CopyOnWriteArraySet<Surface> mSurfaceSet = new CopyOnWriteArraySet<>();
     SensorFrameSource(int sensorId) {
         this.mCameraId = sensorId;
     }
@@ -74,11 +74,15 @@ public abstract class SensorFrameSource extends ThumbnailCapturer implements Sen
     /** Stops the frame acquisition process */
     public abstract void stop();
 
-    /** Add frame callback */
-    public abstract void addFrameCallback(ISensorFrameCallback callback);
+    /**
+     * Adds a surface to the source. The source writes frames to the surface
+     */
+    public abstract void addSurface(Surface surface);
 
-    /** Remove frame callback */
-    public abstract void removeFrameCallback(ISensorFrameCallback callback);
+    /**
+     * Remove surface from source.
+     */
+    public abstract void removeSurface(Surface surface);
 
     /** Checks if we have any sinks set up */
     public abstract boolean inSinkAttached();
@@ -99,5 +103,25 @@ public abstract class SensorFrameSource extends ThumbnailCapturer implements Sen
     @Override
     public int hashCode() {
         return Objects.hash(getClass(), getCameraId());
+    }
+
+    /**
+     * Converts an integer status code to its string representation for logging.
+     * @param status The status code.
+     * @return String representation of the status.
+     */
+    static String statusToString(@ProducerStatus int status) {
+        return switch (status) {
+            case ERROR -> "ERROR";
+            case RECOVERING -> "RECOVERING";
+            case IDLE -> "IDLE";
+            case CLOSING -> "CLOSING";
+            case OPENING -> "OPENING";
+            case OPENED -> "OPENED";
+            case CONFIGURING -> "CONFIGURING";
+            case CONFIGURED -> "CONFIGURED";
+            case ACTIVE -> "ACTIVE";
+            default -> "UNKNOWN_STATUS_" + status;
+        };
     }
 }

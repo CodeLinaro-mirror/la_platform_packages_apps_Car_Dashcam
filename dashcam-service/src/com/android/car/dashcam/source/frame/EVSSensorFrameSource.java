@@ -16,19 +16,17 @@
 
 package com.android.car.dashcam.source.frame;
 
-import static com.android.car.dashcam.source.frame.SensorFrameCallback.FRAME_EVENT_OTHER_ERRORS;
-import static com.android.car.dashcam.source.frame.SensorFrameCallback.FRAME_EVENT_STREAM_STOPPED;
-
 import android.car.evs.CarEvsBufferDescriptor;
 import android.car.evs.CarEvsManager;
 import android.hardware.HardwareBuffer;
 import android.os.IBinder;
-import android.os.RemoteException;
 import android.util.Log;
+import android.view.Surface;
 
 import androidx.annotation.NonNull;
 
 import com.android.car.dashcam.config.Camera;
+import com.android.car.dashcam.utils.EVSCameraUtils;
 import com.android.car.dashcam.utils.FrameUtils;
 
 import java.util.concurrent.ExecutorService;
@@ -54,17 +52,9 @@ public class EVSSensorFrameSource extends SensorFrameSource {
                     mLock.lock();
 
                     Log.v(TAG, "EVSSensorFrameSource -> onStreamEvent: " + event);
-                    if (event == FRAME_EVENT_OTHER_ERRORS || event == FRAME_EVENT_STREAM_STOPPED) {
+                    if (event == EVSCameraUtils.FRAME_EVENT_OTHER_ERRORS
+                            || event == EVSCameraUtils.FRAME_EVENT_STREAM_STOPPED) {
                         mStatus = IDLE;
-                    }
-
-                    for (ISensorFrameCallback callback : mSensorFrameCallbacks) {
-                        try {
-                            callback.onStreamEvent(event);
-                        } catch (RemoteException e) {
-                            Log.e(TAG, "Error delivering event", e);
-                            mSensorFrameCallbacks.remove(callback);
-                        }
                     }
 
                     mLock.unlock();
@@ -74,24 +64,36 @@ public class EVSSensorFrameSource extends SensorFrameSource {
                 public void onNewFrame(@NonNull CarEvsBufferDescriptor buffer) {
                     mLock.lock();
 
+                    if (buffer.getHardwareBuffer().isClosed()) {
+                        if (mShouldCaptureThumbnail) {
+                            captureThumbnailFromBuffer(null, 0);
+                        }
+                        mLock.unlock();
+                        return;
+                    }
+
                     if (mShouldCaptureThumbnail) {
                         HardwareBuffer copiedHwBuffer =
                                 FrameUtils.createHardwareBufferFromHardwareBuffer(
                                         buffer.getHardwareBuffer());
                         if (copiedHwBuffer != null) {
-                            captureThumbnailFromBuffer(copiedHwBuffer);
+                            captureThumbnailFromBuffer(copiedHwBuffer, getOrientation());
                             copiedHwBuffer.close();
                         }
                         mShouldCaptureThumbnail = false;
                     }
 
-                    for (ISensorFrameCallback callback : mSensorFrameCallbacks) {
-                        try {
-                            callback.onNewFrame(SensorFrameDescriptor.fromEvsBuffDesc(buffer));
-                        } catch (RemoteException e) {
-                            Log.e(TAG, "Error delivering frame to callback", e);
-                            mSensorFrameCallbacks.remove(callback);
+                    if (mSurfaceSet.isEmpty()) {
+                        mLock.unlock();
+                        return;
+                    }
+
+                    for (Surface surface : mSurfaceSet) {
+                        if (!surface.isValid()) {
+                            mSurfaceSet.remove(surface);
+                            continue;
                         }
+                        FrameUtils.copyRgbaBufferToSurface(buffer.getHardwareBuffer(), surface);
                     }
 
                     mLock.unlock();
@@ -135,26 +137,20 @@ public class EVSSensorFrameSource extends SensorFrameSource {
     }
 
     @Override
-    public void addFrameCallback(ISensorFrameCallback callback) {
-        mLock.lock();
-
-        this.mSensorFrameCallbacks.add(callback);
-
-        mLock.unlock();
+    public void addSurface(Surface surface) {
+        // TODO: Should we check if we are registered when first surface added?
+        mSurfaceSet.add(surface);
     }
 
     @Override
-    public void removeFrameCallback(ISensorFrameCallback callback) {
-        mLock.lock();
-
-        this.mSensorFrameCallbacks.remove(callback);
-
-        mLock.unlock();
+    public void removeSurface(Surface surface) {
+        // TODO: Should we unregister from frames when no surfaces?
+        mSurfaceSet.remove(surface);
     }
 
     @Override
     public boolean inSinkAttached() {
-        return !mSensorFrameCallbacks.isEmpty();
+        return !mSurfaceSet.isEmpty();
     }
 
     @Override

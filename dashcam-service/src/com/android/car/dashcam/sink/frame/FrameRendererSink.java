@@ -20,8 +20,6 @@ import android.view.Surface;
 import androidx.annotation.NonNull;
 
 import com.android.car.dashcam.source.ThumbnailCallback;
-import com.android.car.dashcam.source.frame.SensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.source.frame.SensorFrameSource;
 
 /**
@@ -30,48 +28,36 @@ import com.android.car.dashcam.source.frame.SensorFrameSource;
 public class FrameRendererSink extends FrameSink {
     public static final String TAG = FrameRendererSink.class.getSimpleName();
     IFrameRenderer mFrameRenderer;
-    SensorFrameCallback mSensorFrameCallback;
     Surface mSurface;
 
     public FrameRendererSink(@NonNull Surface surface, SensorFrameSource sensorFrameSource,
             int frameRate) {
         super(sensorFrameSource, frameRate);
         mSurface = surface;
+
         if (!surface.isValid()) {
             throw new IllegalArgumentException("Surface is null");
         }
 
-        surface.setFrameRate(frameRate,
-                Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
-                Surface.CHANGE_FRAME_RATE_ALWAYS);
-
         this.mFrameRenderer = new FrameRenderer(sensorFrameSource, surface);
-
-        mSensorFrameCallback = new SensorFrameCallback() {
-            @Override
-            public void onNewFrame(SensorFrameDescriptor buffer) {
-                mFrameRenderer.onNewFrameBuffer(buffer);
-            }
-        };
     }
 
     @Override
     public void start() {
-        mFrameRenderer.resumeRendering();
-        mSensorFrameSource.removeFrameCallback(mSensorFrameCallback);
-        mSensorFrameSource.addFrameCallback(mSensorFrameCallback);
-        mSensorFrameSource.start();
+        mFrameRenderer.startRendering();
+        if (!mSensorFrameSource.isRunning()) {
+            mSensorFrameSource.start();
+        }
     }
 
     @Override
     public void stop() {
         mFrameRenderer.stopRendering();
-        mSensorFrameSource.removeFrameCallback(mSensorFrameCallback);
     }
 
     @Override
     public void resume() {
-        mFrameRenderer.resumeRendering();
+        mFrameRenderer.startRendering();
     }
 
     @Override
@@ -87,6 +73,6 @@ public class FrameRendererSink extends FrameSink {
 
     @Override
     public void captureThumbnail(ThumbnailCallback thumbnailCallback) {
-        mFrameRenderer.captureThumbnail(thumbnailCallback);
+        mSensorFrameSource.captureThumbnail(thumbnailCallback);
     }
 }

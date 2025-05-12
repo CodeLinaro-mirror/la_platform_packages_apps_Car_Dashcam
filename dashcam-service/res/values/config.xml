@@ -26,6 +26,7 @@
     <bool name="boot_startup_enabled">false</bool>
     <bool name="notifications_on">true</bool>
 
+    <!-- Frame rates -->
     <integer name="preview_frame_rate">24</integer>
     <integer name="recording_frame_rate">30</integer>
 

@@ -23,8 +23,6 @@ import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.ISnapshotCallback;
 import com.android.car.dashcam.source.frame.CameraDescription;
-import com.android.car.dashcam.source.frame.ISensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.source.SnapshotRequest;
 
 import com.android.car.dashcam.sink.data.TriggerDesc;

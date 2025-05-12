@@ -16,11 +16,9 @@
 
 package com.android.car.dashcam.sink.frame;
 
-import android.util.Log;
+import android.view.Surface;
 
 import com.android.car.dashcam.source.ThumbnailCallback;
-import com.android.car.dashcam.source.frame.SensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.source.frame.SensorFrameSource;
 
 import java.io.File;
@@ -32,75 +30,49 @@ public class FrameRecorderSink extends FrameSink {
     public static final String TAG = FrameRecorderSink.class.getSimpleName();
     private File mFile;
     private IFrameRecorder mFrameRecorder;
-    SensorFrameCallback mSensorFrameCallback;
+    private Surface mSurface;
 
     public FrameRecorderSink(SensorFrameSource sensorFrameSource, File videoFile, int frameRate) {
         super(sensorFrameSource, frameRate);
-        this.mFile = videoFile;
-        this.mFrameRecorder = new FrameRecorder(sensorFrameSource, videoFile, frameRate);
+        mFile = videoFile;
+        setupRecorder(mFile);
+    }
 
-        mSensorFrameCallback = new SensorFrameCallback() {
-            @Override
-            public void onStreamEvent(int event) {
-                switch (event) {
-                    case SensorFrameCallback.FRAME_EVENT_STREAM_STOPPED:
-                    case SensorFrameCallback.FRAME_EVENT_OTHER_ERRORS:
-                        Log.e(TAG, "FRAME_EVENT_STREAM_STOPPED | FRAME_EVENT_OTHER_ERRORS");
-                        stop();
-                        start();
-                        break;
-                    case SensorFrameCallback.FRAME_EVENT_STREAM_STARTED:
-                        Log.v(TAG, "FRAME_EVENT_STREAM_STARTED");
-                        break;
-                    case FRAME_EVENT_FRAME_DROPPED:
-                        Log.w(TAG, "FRAME_EVENT_FRAME_DROPPED");
-                        break;
-                    case FRAME_EVENT_TIMEOUT:
-                        Log.w(TAG, "FRAME_EVENT_TIMEOUT");
-                        break;
-                }
-            }
-
-            @Override
-            public void onNewFrame(SensorFrameDescriptor buffer) {
-                mFrameRecorder.onNewFrame(buffer);
-            }
-        };
+    private void setupRecorder(File videoFile) {
+        int[] resolution = mSensorFrameSource.getResolution();
+        int orientationHint = mSensorFrameSource.getOrientation();
+        mFrameRecorder = new FrameRecorder(videoFile, resolution[0], resolution[1],
+                orientationHint, mFrameRate);
+        mFrameRecorder.init();
+        mSurface = mFrameRecorder.getInputSurface();
+        mSensorFrameSource.addSurface(mSurface);
     }
 
     /**
      * Change the file where new frames are saved, returns the previous file
      */
-    public File updateFile(File file) {
+    public File updateFile(File videoFile) {
         File prevFile = mFile;
-        mFile = file;
-        IFrameRecorder prevFrameRecorder = mFrameRecorder;
-        prevFrameRecorder.stop();
-        prevFrameRecorder.cleanup();
-
-        this.mFrameRecorder = new FrameRecorder(mSensorFrameSource, file, mFrameRate);
-        mFrameRecorder.start();
+        mFile = videoFile;
+        mFrameRecorder.rotateFile(mFile);
         return prevFile;
     }
 
     @Override
     public boolean isRunning() {
-        return mSensorFrameSource.isRunning() && mFrameRecorder.isRunning();
+        return mSensorFrameSource.isRunning();
     }
 
     @Override
     public void start() {
-        mSensorFrameSource.removeFrameCallback(mSensorFrameCallback);
-        mSensorFrameSource.addFrameCallback(mSensorFrameCallback);
-
-        mFrameRecorder.start();
         mSensorFrameSource.start();
+        mFrameRecorder.start();
     }
 
     @Override
     public void stop() {
+        mSensorFrameSource.removeSurface(mSurface);
         mFrameRecorder.stop();
-        mSensorFrameSource.removeFrameCallback(mSensorFrameCallback);
     }
 
     @Override
@@ -115,6 +87,6 @@ public class FrameRecorderSink extends FrameSink {
 
     @Override
     public void captureThumbnail(ThumbnailCallback thumbnailCallback) {
-        mFrameRecorder.captureThumbnail(thumbnailCallback);
+        mSensorFrameSource.captureThumbnail(thumbnailCallback);
     }
 }
