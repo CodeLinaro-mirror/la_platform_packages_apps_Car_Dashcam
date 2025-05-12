@@ -27,15 +27,15 @@ import java.util.concurrent.CopyOnWriteArraySet;
 /** Provides frames from a sensor source */
 public abstract class SensorFrameSource extends ThumbnailCapturer implements SensorSource {
 
-    public static final int ERROR = -2;
-    public static final int RECOVERING = -1;
+    public static final int ERROR = -3;
+    public static final int RECOVERING = -2;
+    public static final int CLOSING = -1;
     public static final int IDLE = 0;
     public static final int OPENING = 1;
     public static final int OPENED = 2;
     public static final int CONFIGURING = 3;
     public static final int CONFIGURED = 4;
     public static final int ACTIVE = 5;
-    public static final int CLOSING = 6;
 
     @IntDef(value = {ERROR, RECOVERING, IDLE, OPENING, OPENED, CONFIGURING, CONFIGURED, ACTIVE,
             CLOSING})

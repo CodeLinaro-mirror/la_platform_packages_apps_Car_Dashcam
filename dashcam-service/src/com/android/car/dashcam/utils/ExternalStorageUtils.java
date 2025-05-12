@@ -57,8 +57,6 @@ public class ExternalStorageUtils {
 
         File internalDir = getInternalStorageDirectory(context, directoryName);
         if (internalDir != null) {
-            Log.i(TAG, "No removable external storage found. Defaulting to internal storage: "
-                            + internalDir.getAbsolutePath());
             return internalDir;
         }
 

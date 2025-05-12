@@ -47,14 +47,13 @@ public class FrameRecorderSink extends FrameSink {
                     case SensorFrameCallback.FRAME_EVENT_OTHER_ERRORS:
                         Log.e(TAG, "FRAME_EVENT_STREAM_STOPPED | FRAME_EVENT_OTHER_ERRORS");
                         stop();
+                        start();
                         break;
                     case SensorFrameCallback.FRAME_EVENT_STREAM_STARTED:
                         Log.v(TAG, "FRAME_EVENT_STREAM_STARTED");
                         break;
                     case FRAME_EVENT_FRAME_DROPPED:
                         Log.w(TAG, "FRAME_EVENT_FRAME_DROPPED");
-                        // We need to restart
-                        mSensorFrameSource.start();
                         break;
                     case FRAME_EVENT_TIMEOUT:
                         Log.w(TAG, "FRAME_EVENT_TIMEOUT");
@@ -76,7 +75,9 @@ public class FrameRecorderSink extends FrameSink {
         File prevFile = mFile;
         mFile = file;
         IFrameRecorder prevFrameRecorder = mFrameRecorder;
+        prevFrameRecorder.stop();
         prevFrameRecorder.cleanup();
+
         this.mFrameRecorder = new FrameRecorder(mSensorFrameSource, file, mFrameRate);
         mFrameRecorder.start();
         return prevFile;

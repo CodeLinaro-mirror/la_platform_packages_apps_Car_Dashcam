@@ -363,7 +363,7 @@ public class RecordingOrchestrator {
         // Check if recording mode or pre roll mode for this camera.
         boolean hasActiveRecordings = !cameraRecordingState.getActiveRecordings().isEmpty()
                 && cameraRecordingState.getActiveRecordings().stream()
-                .allMatch(Recording::isActive);
+                .anyMatch(Recording::isActive);
 
         synchronized (this) {
 

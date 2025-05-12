@@ -259,6 +259,7 @@ public class RecordingPlayer {
         mMediaPlayer.setSurface(mSurface);
 
         mMediaPlayer.setOnPreparedListener(mediaPlayer -> {
+            mMediaPlayer.setVideoScalingMode(VIDEO_SCALING_MODE_SCALE_TO_FIT);
             if (currSegmentOffset > 0) {
                 mediaPlayer.seekTo(Math.toIntExact(currSegmentOffset));
             }
@@ -295,7 +296,6 @@ public class RecordingPlayer {
 
         try {
             mMediaPlayer.setDataSource(mContext, segmentContentUri);
-            mMediaPlayer.setVideoScalingMode(VIDEO_SCALING_MODE_SCALE_TO_FIT);
             mMediaPlayer.prepareAsync();
             mPlaybackState = new PlaybackState(PLAYING, mCurrentTimeMs, mTotalTimeMs,
                     mStartTimeStampMs);

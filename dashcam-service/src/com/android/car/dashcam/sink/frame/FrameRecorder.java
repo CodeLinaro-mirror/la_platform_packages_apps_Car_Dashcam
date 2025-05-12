@@ -171,6 +171,7 @@ public class FrameRecorder implements IFrameRecorder {
         @Override
         public void onError(@NonNull MediaCodec codec, @NonNull MediaCodec.CodecException e) {
             Log.e(TAG, "Codec onError", e);
+            stop();
         }
 
         @Override
@@ -218,7 +219,7 @@ public class FrameRecorder implements IFrameRecorder {
         mHandlerThread.start();
         mHandler = new Handler(mHandlerThread.getLooper());
 
-        mFrameBufferPool = new FrameBufferPool(3);
+        mFrameBufferPool = new FrameBufferPool(7);
 
         mFrameRate = frameRate;
     }
@@ -252,24 +253,26 @@ public class FrameRecorder implements IFrameRecorder {
             return;
         }
 
-        if (mShouldRecord.get() && !mStopping) {
-            if (mCodec == null) {
-                mHeight = buffer.getHardwareBuffer().getHeight();
-                mWidth = buffer.getHardwareBuffer().getWidth();
-                setupCodec();
-                if (mCodec == null) return; // Setup failed
-            }
+        if (!mShouldRecord.get() || mStopping) {
+            return;
+        }
 
-            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBuffer(
-                    buffer.getHardwareBuffer());
+        if (mCodec == null) {
+            mHeight = buffer.getHardwareBuffer().getHeight();
+            mWidth = buffer.getHardwareBuffer().getWidth();
+            setupCodec();
+            if (mCodec == null) return; // Setup failed
+        }
 
-            if (copiedHwBuffer != null) {
-                //Adding will remove the oldest if full.
-                mFrameBufferPool.addBuffer(new SensorFrameDescriptor(mFrameId++, copiedHwBuffer,
-                        buffer.getFormat(), buffer.getTimestampMs()));
-            } else {
-                Log.e(TAG, "Failed to copy bb into hwb");
-            }
+        HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBuffer(
+                buffer.getHardwareBuffer());
+
+        if (copiedHwBuffer != null) {
+            //Adding will remove the oldest if full.
+            mFrameBufferPool.addBuffer(new SensorFrameDescriptor(mFrameId++, copiedHwBuffer,
+                    buffer.getFormat(), buffer.getTimestampMs()));
+        } else {
+            Log.e(TAG, "Failed to copy bb into hwb");
         }
     }
 
@@ -291,7 +294,6 @@ public class FrameRecorder implements IFrameRecorder {
             Log.i(TAG, "Already stopped.");
             return;
         }
-        Log.i(TAG, "Stopping FrameRecorder");
         mShouldRecord.set(false);
         mStopping = true;
         // The EOS will be sent on the next onInputBufferAvailable callback
@@ -304,13 +306,12 @@ public class FrameRecorder implements IFrameRecorder {
 
     @Override
     public void cleanup() {
-        stop(); // Initiate a graceful stop
-        // mCodec and mMuxer are released in onOutputBufferAvailable
+        mFrameBufferPool.cleanup();
     }
 
     @Override
     public boolean isRunning() {
-        return mShouldRecord.get() && mCodec != null && !mStopping;
+        return mShouldRecord.get();
     }
 
     @Override
