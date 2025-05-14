@@ -351,6 +351,8 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="id" name="iv_front_spotlight"/>
       <item type="id" name="iv_left_camera"/>
       <item type="id" name="iv_left_spotlight"/>
+      <item type="id" name="iv_placeholder_camera"/>
+      <item type="id" name="iv_placeholder_spotlight"/>
       <item type="id" name="iv_rear_camera"/>
       <item type="id" name="iv_rear_spotlight"/>
       <item type="id" name="iv_right_camera"/>
@@ -461,10 +463,12 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="eject_dialog_title"/>
       <item type="string" name="error_body_generic"/>
       <item type="string" name="error_body_storage"/>
-      <item type="string" name="error_button_generic"/>
+      <item type="string" name="error_body_unrecoverable"/>
       <item type="string" name="error_button_storage"/>
+      <item type="string" name="error_button_unrecoverable"/>
       <item type="string" name="error_header_generic"/>
       <item type="string" name="error_header_storage"/>
+      <item type="string" name="error_header_unrecoverable"/>
       <item type="string" name="label_state_recording_accessed"/>
       <item type="string" name="label_state_recording_deleted"/>
       <item type="string" name="label_state_recording_error"/>
@@ -491,7 +495,9 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="settings_manage_footage_desc"/>
       <item type="string" name="settings_manage_footage_label"/>
       <item type="string" name="settings_storage_eject"/>
+      <item type="string" name="settings_storage_internal_name"/>
       <item type="string" name="settings_storage_last_used"/>
+      <item type="string" name="settings_storage_last_used_never"/>
       <item type="string" name="settings_storage_space"/>
       <item type="string" name="settings_switch_automatic_detection_desc"/>
       <item type="string" name="settings_switch_automatic_detection_label"/>
@@ -503,7 +509,8 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="toast_no_recordings_selected"/>
       <item type="string" name="toast_recording_complete"/>
       <item type="string" name="toast_recordings_deleted"/>
-      <item type="string" name="welcome_body"/>
+      <item type="string" name="welcome_body_connecting"/>
+      <item type="string" name="welcome_body_storage_found"/>
       <item type="string" name="welcome_button"/>
       <item type="string" name="welcome_header"/>
       <item type="string" name="welcome_to_dash_cam"/>

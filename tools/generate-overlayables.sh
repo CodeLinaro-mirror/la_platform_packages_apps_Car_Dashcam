@@ -29,10 +29,16 @@ python3 $ANDROID_BUILD_TOP/packages/apps/Car/Dashcam/tools/rro/generate-overlaya
     -o $PROJECT_TOP/dashcam-app/res/values/overlayable.xml
 
 python3 $ANDROID_BUILD_TOP/packages/apps/Car/Dashcam/tools/rro/generate-overlayable.py \
-    -n DashcamApp \
+    -n DashcamService \
     -r $PROJECT_TOP/dashcam-service/res \
     -e $PROJECT_TOP/dashcam-service/res/values/overlayable.xml \
     -o $PROJECT_TOP/dashcam-service/res/values/overlayable.xml
+
+python3 $ANDROID_BUILD_TOP/packages/apps/Car/Dashcam/tools/rro/generate-overlayable.py \
+    -n DashcamManager \
+    -r $PROJECT_TOP/dashcam-manager/res \
+    -e $PROJECT_TOP/dashcam-manager/res/values/overlayable.xml \
+    -o $PROJECT_TOP/dashcam-manager/res/values/overlayable.xml
 
 PROJECT_TOP=$ANDROID_BUILD_TOP/packages/apps/Car/Dashcam
 python $ANDROID_BUILD_TOP/packages/apps/Car/Dashcam/tools/rro/verify-overlayable.py \
@@ -43,3 +49,7 @@ python $ANDROID_BUILD_TOP/packages/apps/Car/Dashcam/tools/rro/verify-overlayable
     -r $PROJECT_TOP/dashcam-service/res \
     -e $PROJECT_TOP/dashcam-service/res/values/overlayable.xml \
     -o $PROJECT_TOP/dashcam-service/res/values/overlayable.xml
+python $ANDROID_BUILD_TOP/packages/apps/Car/Dashcam/tools/rro/verify-overlayable.py \
+    -r $PROJECT_TOP/dashcam-manager/res \
+    -e $PROJECT_TOP/dashcam-manager/res/values/overlayable.xml \
+    -o $PROJECT_TOP/dashcam-manager/res/values/overlayable.xml

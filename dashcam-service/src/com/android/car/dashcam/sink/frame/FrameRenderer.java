@@ -30,12 +30,10 @@ import java.util.concurrent.locks.ReentrantLock;
 /**
  * Renders a frame to a surface using public Android APIs
  */
-public class FrameRenderer implements IFrameRenderer {
+public class FrameRenderer extends ThumbnailCapturer implements IFrameRenderer {
     private static final String TAG = FrameRenderer.class.getSimpleName();
     Surface mInputSurface;
     ReentrantLock mLock = new ReentrantLock();
-    private ThumbnailCallback mThumbnailCallback;
-    private boolean mShouldCaptureThumbnail = false;
     private boolean mShouldRender;
 
     public FrameRenderer(Surface surface) {
@@ -45,7 +43,7 @@ public class FrameRenderer implements IFrameRenderer {
     @Override
     public void onNewFrameBuffer(SensorFrameDescriptor buffer) {
         mLock.lock();
-
+        try {
         if (buffer.getHardwareBuffer().isClosed()) {
             return;
         }
@@ -55,32 +53,29 @@ public class FrameRenderer implements IFrameRenderer {
         }
 
         if (mShouldCaptureThumbnail) {
-            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBufferBuffer(
+            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBuffer(
                     buffer.getHardwareBuffer());
-            captureThumbnailFromBuffer(copiedHwBuffer);
+            if (copiedHwBuffer != null) {
+                captureThumbnailFromBuffer(copiedHwBuffer);
+                copiedHwBuffer.close();
+            }
             mShouldCaptureThumbnail = false;
         }
 
+    } finally {
         mLock.unlock();
     }
+}
 
-    private void renderHardwareBufferToSurface(HardwareBuffer hardwareBuffer, Surface surface) {
-        FrameUtils.bufferToSurface(hardwareBuffer, surface);
-    }
-
-    private void captureThumbnailFromBuffer(HardwareBuffer hardwareBuffer) {
-        try (hardwareBuffer) {
-            ByteBuffer byteBuffer = FrameUtils.createByteBufferFromHardwareBuffer(hardwareBuffer);
-            Bitmap bitmap = Bitmap.createBitmap(hardwareBuffer.getWidth(),
-                    hardwareBuffer.getHeight(), Bitmap.Config.ARGB_8888);
-            bitmap.copyPixelsFromBuffer(byteBuffer);
-            if (mThumbnailCallback != null) {
-                mThumbnailCallback.onThumbnailCaptured(bitmap);
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error creating thumbnail: " + e.getMessage());
-            if (mThumbnailCallback != null) {
-                mThumbnailCallback.onThumbnailCaptured(null);
+    private void renderHardwareBufferToSurface(HardwareBuffer inputBuffer, Surface surface) {
+        if (inputBuffer.getFormat() == HardwareBuffer.RGBA_8888) {
+            FrameUtils.bufferToSurface(inputBuffer, surface);
+        } else {
+            try (HardwareBuffer rgbaBuffer = HardwareBuffer.create(inputBuffer.getWidth(),
+                    inputBuffer.getHeight(), HardwareBuffer.RGBA_8888, 1,
+                    HardwareBuffer.USAGE_CPU_WRITE_OFTEN)) {
+                FrameUtils.convertYUVToRGBA(inputBuffer, inputBuffer.getFormat(), rgbaBuffer);
+                FrameUtils.bufferToSurface(rgbaBuffer, surface);
             }
         }
     }
@@ -100,13 +95,15 @@ public class FrameRenderer implements IFrameRenderer {
     @Override
     public void cleanup() {
         mLock.lock();
+        try {
 
-        mShouldRender = false;
-        if (mInputSurface.isValid()) {
-            mInputSurface.release();
+            mShouldRender = false;
+            if (mInputSurface.isValid()) {
+                mInputSurface.release();
+            }
+        } finally {
+            mLock.unlock();
         }
-
-        mLock.unlock();
     }
 
     @Override

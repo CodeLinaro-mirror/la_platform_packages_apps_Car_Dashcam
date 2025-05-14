@@ -23,22 +23,11 @@ aaosAppsBuildCfg { jdkToolchain.set(17) }
 android {
     namespace = "com.android.car.dashcam.manager"
 
-    defaultConfig { minSdk = 34 }
-
-    externalNativeBuild {
-        cmake {
-            path = file("cpp/CMakeLists.txt")
-        }
-    }
+    defaultConfig { minSdk = 31 }
 
     buildTypes {
-        release {
-            externalNativeBuild { cmake { cppFlags += listOf("-O3", "-DNDEBUG") } }
-        }
         debug {
-            isMinifyEnabled = false
             isJniDebuggable = true
-            externalNativeBuild { ndkBuild { cFlags += listOf("-DDEBUG=1") } }
         }
     }
 
@@ -49,7 +38,6 @@ android {
             java.srcDirs("src")
             aidl.srcDirs("src")
             res.srcDirs("res")
-            jni.srcDirs("cpp")
             manifest.srcFile("AndroidManifest.xml")
         }
     }
@@ -89,10 +77,9 @@ android {
 }
 
 dependencies {
-    implementation("androidx.annotation:annotation:1.8.2")
-    implementation("androidx.core:core:1.12.0")
-    implementation("androidx.lifecycle:lifecycle-livedata:2.8.7")
+    implementation(libs.androidx.annotation)
+    implementation(libs.androidx.core)
+    implementation(libs.androidx.lifecycle.livedata)
 
     compileOnly(files(gradle.extra["lib_car_system_stubs"]))
-    implementation(project(":m3u8lib"))
 }

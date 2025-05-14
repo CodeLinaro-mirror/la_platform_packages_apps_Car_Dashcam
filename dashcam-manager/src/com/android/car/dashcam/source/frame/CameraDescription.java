@@ -19,37 +19,41 @@ package com.android.car.dashcam.source.frame;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import androidx.annotation.NonNull;
-
 import java.util.Arrays;
 import java.util.Objects;
 
 public class CameraDescription implements Parcelable {
+    public static String NO_SENSOR = "null:-1";
     private final String mName;
     private final String mSource;
-    private final long mSensorId;
+    private final String mSensorId;
     private final int[] mResolution;
+    private final int mOrientation;
 
-    public CameraDescription(String name, String source, long sensorId, int[] resolution) {
+    public CameraDescription(String name, String source, String sensorId, int[] resolution,
+            int orientation) {
         mName = name;
         mSource = source;
         mSensorId = sensorId;
         mResolution = resolution;
+        mOrientation = orientation;
     }
 
     protected CameraDescription(Parcel in) {
         mName = in.readString();
         mSource = in.readString();
-        mSensorId = in.readLong();
+        mSensorId = in.readString();
         mResolution = in.createIntArray();
+        mOrientation = in.readInt();
     }
 
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeString(mName);
         dest.writeString(mSource);
-        dest.writeLong(mSensorId);
+        dest.writeString(mSensorId);
         dest.writeIntArray(mResolution);
+        dest.writeInt(mOrientation);
     }
 
     @Override
@@ -77,7 +81,7 @@ public class CameraDescription implements Parcelable {
         return mSource;
     }
 
-    public long getSensorId() {
+    public String getSensorId() {
         return mSensorId;
     }
 
@@ -85,13 +89,17 @@ public class CameraDescription implements Parcelable {
         return mResolution;
     }
 
+    public int getOrientation() {
+        return mOrientation;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         CameraDescription that = (CameraDescription) o;
-        return getSensorId() == that.getSensorId() && Objects.equals(getName(),
-                that.getName());
+        return getSensorId().equals(that.getSensorId())
+                && Objects.equals(getName(), that.getName());
     }
 
     @Override
@@ -99,11 +107,14 @@ public class CameraDescription implements Parcelable {
         return Objects.hash(getName(), getSensorId());
     }
 
-    @NonNull
     @Override
     public String toString() {
-        return "CameraDescription{" + "mName='" + mName + '\'' + ", mSource='" + mSource + '\''
-                + ", mSensorId=" + mSensorId + ", mResolution=" + Arrays.toString(mResolution)
-                + '}';
+        return "CameraDescription{" +
+                "mName='" + mName + '\'' +
+                ", mSource='" + mSource + '\'' +
+                ", mSensorId='" + mSensorId + '\'' +
+                ", mResolution=" + Arrays.toString(mResolution) +
+                ", mOrientation=" + mOrientation +
+                '}';
     }
 }

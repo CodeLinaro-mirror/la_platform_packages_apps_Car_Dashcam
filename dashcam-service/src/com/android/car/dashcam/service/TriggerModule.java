@@ -16,6 +16,7 @@
 
 package com.android.car.dashcam.service;
 
+import android.car.Car;
 import android.content.Context;
 import android.location.LocationManager;
 import android.os.Binder;
@@ -44,10 +45,12 @@ import com.android.car.dashcam.sink.data.evaluator.PeakHold;
 import com.android.car.dashcam.sink.data.evaluator.StringArithmetic;
 import com.android.car.dashcam.source.SensorGroup;
 import com.android.car.dashcam.source.data.SensorDataSource;
+import com.android.car.dashcam.source.data.SensorManagerDataGroup;
+import com.android.car.dashcam.source.data.VHALSensorDataGroup;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -74,21 +77,26 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
     private final List<Trigger<?>> mActiveTriggers = new ArrayList<>();
 
     @Override
-    public int init(Context context, IRecorderModule recorderBinder,
-            List<SensorGroup> sensorGroups, String oemClientId) {
+    public int init(Context context, Car car, IRecorderModule recorderBinder, String oemClientId) {
         this.mContext = context;
 
         mOemClientId = oemClientId;
 
         this.mTriggerDispatcher = new TriggerDispatcher(mContext, recorderBinder,
                 context.getSystemService(LocationManager.class));
-        this.mSensorGroups = sensorGroups;
 
-        Log.v(TAG, "SupportedIDs: " + mSensorGroups.stream().map(
-                it -> Arrays.toString(it.getSupportedIds())).collect(Collectors.joining()));
+        this.mSensorGroups = new ArrayList<>();
+
+        if (context.getResources().getBoolean(R.bool.vhal_enabled)) {
+            mSensorGroups.add(new VHALSensorDataGroup(car));
+        }
+        if (context.getResources().getBoolean(R.bool.sensor_manager_enabled)) {
+            mSensorGroups.add(new SensorManagerDataGroup(context));
+        }
 
         mIsEnabled = Settings.Secure.getInt(mContext.getContentResolver(),
                 TRIGGER_MODULE_ENABLED_SETTING, TRIGGER_MODULE_ENABLED_DEFAULT) == 1;
+
         setEnabled(mIsEnabled);
 
         return NO_INIT_ERROR;
@@ -101,7 +109,8 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
         String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
 
         if (!mOemClientId.equals(callingPackage) && !isServiceCalling(callingUid)) {
-            throw new SecurityException("Only OEM allow listed apps can call setEnabled");
+            Log.e(TAG, "Only OEM allow listed apps can call setEnabled");
+            return;
         }
 
         mIsEnabled = enabledTriggerModule;
@@ -109,9 +118,9 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
                 mIsEnabled ? 1 : 0);
 
         if (mIsEnabled) {
-            enabledModule();
+            enableModule();
         } else {
-            disabledModule();
+            disableModule();
         }
     }
 
@@ -120,12 +129,12 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
         return mIsEnabled;
     }
 
-    private void enabledModule() {
+    private void enableModule() {
         //Clear it out before building again.
-        disabledModule();
+        disableModule();
 
         List<EventTrigger> triggers = Objects.requireNonNull(
-                ConfigReader.readConfig(mContext)).getEventTriggers().getEventTriggers();
+                ConfigReader.readConfig(mContext)).getEventConfig().getEventTriggers();
 
         List<TriggerDesc> oemTriggerDescs = new ArrayList<>();
 
@@ -136,7 +145,7 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
         buildTriggers(oemTriggerDescs, mOemClientId);
     }
 
-    private void disabledModule() {
+    private void disableModule() {
         mActiveTriggers.forEach(Trigger::stop);
         mActiveTriggers.clear();
     }
@@ -186,20 +195,22 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
     }
 
     private void buildTrigger(TriggerDesc triggerDesc, String clientId) {
-        switch (EventTrigger.SensorType.valueOf(triggerDesc.getMonitoringSensorType())) {
-            case VHAL:
+        String sensorSource = triggerDesc.getMonitoringSensorId().split(":")[0];
+        switch (sensorSource.toUpperCase(Locale.ROOT)) {
+            case "VHAL":
                 buildVHALTrigger(triggerDesc, clientId);
                 break;
-            case COMPOSITE:
+            case "COMPOSITE":
                 buildCompositeTrigger(triggerDesc, clientId);
                 break;
-            case PERCEPTION:
+            case "PERCEPTION":
                 buildPerceptionTrigger(triggerDesc, clientId);
                 break;
-            case SENSOR_MANAGER:
+            case "SENSOR_MANAGER":
                 buildSensorManagerTrigger(triggerDesc, clientId);
                 break;
-            case MANUAL:
+            case "MANUAL":
+            default:
                 //Nothing needs to be built
         }
     }
@@ -255,9 +266,10 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
     private void buildSensorManagerTrigger(TriggerDesc triggerDesc, String clientId) {
         SensorDataSource sensorDataSource = (SensorDataSource) getSource(
                 triggerDesc.getMonitoringSensorId(), mSensorGroups);
+
         if (sensorDataSource == null) {
-            Log.w(TAG, "SensorManager PropertyID: " + triggerDesc.getMonitoringSensorId() + " not "
-                    + "supported.");
+            Log.w(TAG,
+                    "SM PropertyID: " + triggerDesc.getMonitoringSensorId() + " not supported.");
             return;
         }
         SensorManagerTrigger<Number> trigger = new SensorManagerTrigger<>(clientId, triggerDesc,
@@ -276,34 +288,17 @@ public class TriggerModule extends CarDashcamModuleBase implements ITriggerModul
     }
 
     private <T> Evaluator<T> createEvaluator(TriggerDesc triggerDesc) {
-        Evaluator<T> evaluator = null;
-        switch (EventTrigger.ThresholdType.valueOf(triggerDesc.getThresholdType())) {
-            case AVERAGE:
-                evaluator = new Average<>(triggerDesc);
-                break;
-            case BOOLEAN:
-                evaluator = new Binary<>(triggerDesc);
-                break;
-            case EQUALS:
-                evaluator = new Equals<>(triggerDesc);
-                break;
-            case LEAP:
-                evaluator = new Leap<>(triggerDesc);
-                break;
-            case LEAP_AVERAGE:
-                evaluator = new LeapAverage<>(triggerDesc);
-                break;
-            case LEAP_OVER:
-                evaluator = new LeapOver<>(triggerDesc);
-                break;
-            case PEAK:
-                evaluator = new Peak<>(triggerDesc);
-                break;
-            case PEAK_HOLD:
-                evaluator = new PeakHold<>(triggerDesc);
-                break;
-        }
-        return evaluator;
+        return switch (EventTrigger.ThresholdType.valueOf(
+                triggerDesc.getThresholdType())) {
+            case AVERAGE -> new Average<>(triggerDesc);
+            case BOOLEAN -> new Binary<>(triggerDesc);
+            case EQUALS -> new Equals<>(triggerDesc);
+            case LEAP -> new Leap<>(triggerDesc);
+            case LEAP_AVERAGE -> new LeapAverage<>(triggerDesc);
+            case LEAP_OVER -> new LeapOver<>(triggerDesc);
+            case PEAK -> new Peak<>(triggerDesc);
+            case PEAK_HOLD -> new PeakHold<>(triggerDesc);
+        };
     }
 
     public List<TriggerDesc> getTriggers() {

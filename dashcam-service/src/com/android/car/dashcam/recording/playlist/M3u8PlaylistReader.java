@@ -20,6 +20,8 @@ import android.location.Location;
 import android.location.LocationManager;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
+
 import com.android.car.dashcam.m3u8lib.M3u8Playlist;
 import com.android.car.dashcam.m3u8lib.elements.Custom;
 import com.android.car.dashcam.m3u8lib.elements.Element;
@@ -29,6 +31,7 @@ import com.android.car.dashcam.m3u8lib.elements.ProgramDateTime;
 import com.android.car.dashcam.m3u8lib.elements.StreamInfo;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingLength;
+import com.android.car.dashcam.source.frame.CameraDescription;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -36,6 +39,7 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -74,10 +78,9 @@ public class M3u8PlaylistReader {
             }
 
             Custom cameraElement = playlist.getCustomElement("EXT-X-CAMERA-TYPE");
-            int cameraType = 0;
+            String cameraType = CameraDescription.NO_SENSOR;
             if (cameraElement != null) {
-                cameraType = Integer.parseInt(
-                        cameraElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE));
+                cameraType = cameraElement.getAttributes().get(Custom.KEY_ELEMENT_VALUE);
             }
 
             Custom snapshotElement = playlist.getCustomElement("EXT-X-SNAPSHOT-URI");
@@ -170,13 +173,13 @@ public class M3u8PlaylistReader {
                     startTime, resolution, duration, recordingLength, encodingString,
                     bitrate, location, sessionId, groupId, segmentMap, eventMap, endTime);
 
-        } catch (IOException | IllegalArgumentException e) {
+        } catch (IOException | IllegalArgumentException | DateTimeParseException e) {
             Log.e(TAG, "Error reading RecordingMetaData", e);
             return null;
         }
     }
 
-    private static long timeStringToTimeStamp(String timeString) {
+    private static long timeStringToTimeStamp(String timeString) throws DateTimeParseException {
         if (timeString == null || timeString.isEmpty()) return 0;
         return LocalDateTime.parse(timeString, FORMATTER).atZone(
                 ZoneId.systemDefault()).toInstant().toEpochMilli();
@@ -189,6 +192,7 @@ public class M3u8PlaylistReader {
      * @return a list of files described in the playlist file
      * @throws IOException issue reading file
      */
+    @NonNull
     public static List<String> parsePlaylistToFiles(File m3u8PlaylistFile) throws IOException {
        List<String> segmentFilePaths = new ArrayList<>();
 
@@ -203,7 +207,7 @@ public class M3u8PlaylistReader {
 
         } catch (IllegalArgumentException e) {
             Log.e(TAG, "Error parsePlaylistToFiles", e);
-            return null;
+            return new ArrayList<>();
         }
 
         return segmentFilePaths;

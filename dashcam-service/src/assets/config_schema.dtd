@@ -1,24 +1,32 @@
-<!ELEMENT config (Preroll, EventTriggers)>
+<!ELEMENT Config (StorageConfig, CameraConfig, EventConfig)>
 
-    <!ELEMENT Preroll (Camera)+>
+    <!ELEMENT StorageConfig EMPTY>
+    <!ATTLIST StorageConfig
+        maxUsageMegabytes CDATA #IMPLIED
+        maxUsagePercentage CDATA #IMPLIED
+        maxAgeHoursBeforePrune CDATA #IMPLIED >
+
+    <!ELEMENT CameraConfig (Camera)+>
 
     <!ELEMENT Camera EMPTY>
     <!ATTLIST Camera
-        ID CDATA #REQUIRED
-        prerollLengthMs CDATA #REQUIRED >
+        id CDATA #REQUIRED
+        orientation CDATA #REQUIRED
+        prerollLengthMs CDATA #REQUIRED
+        width CDATA #IMPLIED
+        height CDATA #IMPLIED >
 
-    <!ELEMENT EventTriggers (EventTrigger)+>
+    <!ELEMENT EventConfig (EventTrigger)+>
 
     <!ELEMENT EventTrigger EMPTY>
     <!ATTLIST EventTrigger
         name CDATA #REQUIRED
-        cameraID CDATA #REQUIRED
-        sensorType (VHAL|COMPOSITE|PERCEPTION|SENSOR_MANAGER) #REQUIRED
+        cameras CDATA #REQUIRED
+        sensorPropertyID CDATA #REQUIRED
         sensorValueType (INT|INT_ARRAY|FLOAT|FLOAT_ARRAY|BOOLEAN|STRING) #REQUIRED
-        sesnorPropertyID CDATA #REQUIRED
         description CDATA ""
         thresholdType (AVERAGE|BOOLEAN|EQUALS|LEAP|LEAP_AVERAGE|LEAP_OVER|PEAK|PEAK_HOLD) #REQUIRED
         thresholdValue CDATA #REQUIRED
         thresholdExtra CDATA "0"
         recordingLengthMs CDATA #REQUIRED
-        triggerCooldown CDATA "10000" >
+        triggerCooldown CDATA "1000" >

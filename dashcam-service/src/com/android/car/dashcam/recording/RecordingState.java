@@ -50,24 +50,24 @@ public class RecordingState implements Parcelable {
     @Retention(RetentionPolicy.SOURCE)
     public @interface State {
     }
-    public static final String GLOBAL_CLIENT = "global_client";
+    public static final String GLOBAL_CLIENT = "GLOBAL_CLIENT";
 
     /** 0 indicated preroll recording. */
     //TODO: Make a list, we can have more than one recording session per camera.
     @RecordingSession
     private long mSessionId;
     private long mGroupId;
-    private long mCameraId;
+    private String mSensorId;
     private long mCurrRecordingLengthSeconds;
     //Latest trigger for recording.
     private TriggerDesc mTrigger;
     private @State int mState;
     private transient String mClientId = "GLOBAL_CLIENT";
 
-    public RecordingState(long sessionId, long groupId, long cameraId, TriggerDesc trigger,
+    public RecordingState(long sessionId, long groupId, String sensorId, TriggerDesc trigger,
             int state) {
         this.mSessionId = sessionId;
-        this.mCameraId = cameraId;
+        this.mSensorId = sensorId;
         this.mCurrRecordingLengthSeconds = 0;
         this.mTrigger = trigger;
         this.mState = state;
@@ -77,7 +77,7 @@ public class RecordingState implements Parcelable {
     private RecordingState(Parcel in) {
         mSessionId = in.readLong();
         mGroupId = in.readLong();
-        mCameraId = in.readLong();
+        mSensorId = in.readString();
         mCurrRecordingLengthSeconds = in.readLong();
         mTrigger = in.readParcelable(TriggerDesc.class.getClassLoader(), TriggerDesc.class);
         mState = in.readInt();
@@ -99,7 +99,7 @@ public class RecordingState implements Parcelable {
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeLong(mSessionId);
         dest.writeLong(mGroupId);
-        dest.writeLong(mCameraId);
+        dest.writeString(mSensorId);
         dest.writeLong(mCurrRecordingLengthSeconds);
         dest.writeParcelable(mTrigger, flags);
         dest.writeInt(mState);
@@ -126,12 +126,12 @@ public class RecordingState implements Parcelable {
         this.mSessionId = sessionId;
     }
 
-    public long getCameraId() {
-        return mCameraId;
+    public String getSensorId() {
+        return mSensorId;
     }
 
-    public void setCameraId(int cameraId) {
-        this.mCameraId = cameraId;
+    public void setSensorId(String cameraId) {
+        this.mSensorId = cameraId;
     }
 
     public long getCurrRecordingLengthSeconds() {
@@ -150,10 +150,10 @@ public class RecordingState implements Parcelable {
         this.mTrigger = trigger;
     }
 
-    public int getState() {
+    public @RecordingSession int getState() {
         return mState;
     }
-    public void setState(int state) {
+    public void setState(@RecordingSession int state) {
         this.mState = state;
     }
 
@@ -170,7 +170,8 @@ public class RecordingState implements Parcelable {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         RecordingState that = (RecordingState) o;
-        return mSessionId == that.mSessionId && mCameraId == that.mCameraId
+        return mSessionId == that.mSessionId
+                && mSensorId.equals(that.mSensorId)
                 && mState == that.mState;
     }
 }

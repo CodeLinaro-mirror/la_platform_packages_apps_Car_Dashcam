@@ -12,6 +12,29 @@
         android:background="@color/camera_picker_background">
 
         <ImageView
+            android:id="@+id/iv_placeholder_camera"
+            android:layout_width="@dimen/camera_selection_image_width"
+            android:layout_height="@dimen/camera_selection_image_height"
+            android:layout_marginTop="@dimen/camera_selection_image_margin"
+            android:background="?attr/selectableItemBackground"
+            android:src="@drawable/ic_recording_status_error"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
+            android:id="@+id/iv_placeholder_spotlight"
+            android:layout_width="@dimen/camera_selection_spotlight_image_width"
+            android:layout_height="@dimen/camera_selection_spotlight_image_height"
+            android:background="?attr/selectableItemBackground"
+            android:src="@drawable/ic_car_spotlight"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
             android:id="@+id/iv_front_camera"
             android:layout_width="@dimen/camera_selection_image_width"
             android:layout_height="@dimen/camera_selection_image_height"

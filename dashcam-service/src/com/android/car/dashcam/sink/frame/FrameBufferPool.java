@@ -32,11 +32,9 @@ public class FrameBufferPool {
     private static final String TAG = FrameBufferPool.class.getSimpleName();
     private final BlockingQueue<SensorFrameDescriptor> mAvailableBuffers;
     private final int mMaxSize;
-    private final FrameReleaseCallback mFrameReleaseCallback;
 
-    public FrameBufferPool(int numBuffers, FrameReleaseCallback frameReleaseCallback) {
+    public FrameBufferPool(int numBuffers) {
         mMaxSize = numBuffers;
-        mFrameReleaseCallback = frameReleaseCallback;
         mAvailableBuffers = new LinkedBlockingQueue<>();
     }
 
@@ -73,7 +71,7 @@ public class FrameBufferPool {
 
     private void releaseBuffer(@Nullable SensorFrameDescriptor buffer) {
         if (buffer == null) return;
-        mFrameReleaseCallback.onFrameReleased(buffer);
+        buffer.close();
     }
 
     /** close all open buffers */

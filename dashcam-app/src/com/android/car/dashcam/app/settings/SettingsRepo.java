@@ -63,14 +63,13 @@ public class SettingsRepo implements ISettingsRepository {
     @Override
     public void setCameraEnabled(CameraDescription camera, boolean isEnabled) {
         Settings.Global.putInt(mContext.getContentResolver(),
-                CAMERA_ENABLED_SETTINGS_PREFIX + camera.getName(), isEnabled ? 1 : 0);
+                CAMERA_ENABLED_SETTINGS_PREFIX + camera.getSensorId(), isEnabled ? 1 : 0);
     }
 
     @Override
     public boolean isCameraEnabled(CameraDescription camera) {
-        boolean isEnabled = Settings.Global.getInt(mContext.getContentResolver(),
-                CAMERA_ENABLED_SETTINGS_PREFIX + camera.getName(), 1) == 1;
-        return isEnabled;
+        return Settings.Global.getInt(mContext.getContentResolver(),
+                CAMERA_ENABLED_SETTINGS_PREFIX + camera.getSensorId(), 1) == 1;
     }
 
     @Override

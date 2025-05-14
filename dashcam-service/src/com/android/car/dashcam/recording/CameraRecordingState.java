@@ -23,16 +23,18 @@ import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.utils.FixedSizeCircularList;
 
 import java.io.File;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 public class CameraRecordingState {
     private final CameraDescription mCameraDescription;
     private final FixedSizeCircularList<File> mPrerollQueue;
+    /** This is used to maintain a history of files in the case we have several recordings in a
+     * row, we won't have a proper pre roll history, so we will dip into this list.
+     * TODO: Replace pre roll with this. */
     private final FixedSizeCircularList<File> mCurrentRecordingFiles;
     //TODO: Map this to clientId
     private RecordingState mRecordingState;
-    private final Set<Recording> mActiveRecordings;
+    private final CopyOnWriteArraySet<Recording> mActiveRecordings;
     private FrameRecorderSink mRecorderSink;
     private boolean mIsInErrorState;
     private int mRebuildCount;
@@ -46,7 +48,7 @@ public class CameraRecordingState {
         this.mCurrentRecordingFiles =
                 new FixedSizeCircularList<>(segments);
         this.mRecordingState = recordingState;
-        this.mActiveRecordings = new HashSet<>();
+        this.mActiveRecordings = new CopyOnWriteArraySet<>();
         this.mRecorderSink = recorderSink;
         this.mIsInErrorState = false;
         this.mRebuildCount = 0;
@@ -74,7 +76,7 @@ public class CameraRecordingState {
     }
 
     @NonNull
-    public Set<Recording> getActiveRecordings() {
+    public CopyOnWriteArraySet<Recording> getActiveRecordings() {
         return mActiveRecordings;
     }
 

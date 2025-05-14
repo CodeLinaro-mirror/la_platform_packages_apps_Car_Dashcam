@@ -82,19 +82,8 @@ public class TriggerDispatcher {
         }
 
         long[] results = mRecordingService.startRecordings(recordingRequests);
-
-        boolean anyError = false;
-        for (long result : results) {
-            if (result < 0) {
-                anyError = true;
-                break;
-            }
-        }
-
-        if (!anyError) {
-            trigger.setLastTriggerTimeStamp(currentTime);
-        }
-
+        // Do nothing with results, error recovery not implemented.
+        trigger.setLastTriggerTimeStamp(currentTime);
         return results;
     }
 }

@@ -16,10 +16,10 @@
 
 package com.android.car.dashcam.app.controllers;
 
+import static com.android.car.dashcam.app.controllers.CameraPickerController.CameraState.DISABLED;
 import static com.android.car.dashcam.app.controllers.CameraPickerController.CameraState.ENABLED;
 import static com.android.car.dashcam.app.controllers.CameraPickerController.CameraState.ERROR;
 import static com.android.car.dashcam.app.controllers.CameraPickerController.CameraState.SELECTED;
-import static com.android.car.dashcam.app.controllers.CameraPickerController.CameraState.DISABLED;
 import static com.android.car.dashcam.utils.CameraUtils.CameraPositionName.FRONT;
 import static com.android.car.dashcam.utils.CameraUtils.CameraPositionName.LEFT;
 import static com.android.car.dashcam.utils.CameraUtils.CameraPositionName.REAR;
@@ -76,12 +76,16 @@ public class CameraPickerController extends Controller {
     private final ImageView mRearSpotlightView;
     private final ImageView mLeftSpotlightView;
     private final ImageView mRightSpotlightView;
+    // We use this when there is a camera that isn't front, rear, left or right.
+    private final ImageView mPlaceholderSpotlightView;
+    private final ImageView mPlaceholderView;
 
 
     private CameraDescription mFrontCamera;
     private CameraDescription mRearCamera;
     private CameraDescription mLeftCamera;
     private CameraDescription mRightCamera;
+    private CameraDescription mPlaceholderCamera;
     private final Map<CameraDescription, ImageView> mCameraImageViewMap = new HashMap<>();
     private final Map<CameraDescription, ImageView> mSpotlightImageViewMap = new HashMap<>();
     private CameraDescription mSelectedCamera = null;
@@ -100,6 +104,10 @@ public class CameraPickerController extends Controller {
         mRearSpotlightView = mContent.findViewById(R.id.iv_rear_spotlight);
         mLeftSpotlightView = mContent.findViewById(R.id.iv_left_spotlight);
         mRightSpotlightView = mContent.findViewById(R.id.iv_right_spotlight);
+
+        // We use this when there is a camera that isn't front, rear, left or right.
+        mPlaceholderView = mContent.findViewById(R.id.iv_placeholder_camera);
+        mPlaceholderSpotlightView = mContent.findViewById(R.id.iv_placeholder_spotlight);
 
         mFrontCameraView = mContent.findViewById(R.id.iv_front_camera);
         mFrontCameraView.setOnClickListener((v) -> {
@@ -171,6 +179,7 @@ public class CameraPickerController extends Controller {
         mRearCamera  = null;
         mLeftCamera  = null;
         mRightCamera  = null;
+        mPlaceholderCamera = null;
         setInitialCameraStates(DISABLED, DISABLED, DISABLED, DISABLED);
         mCameraImageViewMap.clear();
         mSpotlightImageViewMap.clear();
@@ -209,6 +218,7 @@ public class CameraPickerController extends Controller {
      * {@link CameraUtils.CameraPositionName}
      */
     public void addCamera(CameraDescription camera) {
+        if (camera == null) return;
         if (camera.getName().toLowerCase(Locale.ROOT).contains(FRONT)) {
             mFrontCamera = camera;
             mCameraImageViewMap.put(camera, mFrontCameraView);
@@ -225,6 +235,13 @@ public class CameraPickerController extends Controller {
             mRightCamera = camera;
             mCameraImageViewMap.put(camera, mRightCameraView);
             mSpotlightImageViewMap.put(camera, mRightSpotlightView);
+        } else {
+            //  Most likely Camera2 and malformed camera description or position isn't front,
+            //  rear, left or right. Let's just store it but not show it.
+            mPlaceholderCamera = camera;
+            mCameraImageViewMap.put(camera, mPlaceholderView);
+            mSpotlightImageViewMap.put(camera, mPlaceholderSpotlightView);
+            return; // Don't update UI.
         }
 
         updateStateWithCameraDescription(camera, ENABLED);
@@ -278,7 +295,10 @@ public class CameraPickerController extends Controller {
 
         if (!mCameraImageViewMap.containsKey(camera)) {
             addCamera(camera);
+            // Add camera calls updateStateWithCameraDescription().
+            return;
         }
+
         ImageView button = mCameraImageViewMap.get(camera);
         ImageView spotlight = mSpotlightImageViewMap.get(camera);
 

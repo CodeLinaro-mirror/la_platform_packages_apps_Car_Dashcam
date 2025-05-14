@@ -17,15 +17,17 @@
 package com.android.car.dashcam.app.viewmodels;
 
 import android.Manifest;
+import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.location.Location;
 import android.location.LocationManager;
+import android.net.Uri;
 import android.os.storage.StorageVolume;
 import android.util.Log;
 import android.util.Pair;
-import android.view.Surface;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
@@ -62,6 +64,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import javax.annotation.Nullable;
 import javax.inject.Inject;
 
 /** View model for dashcam app */
@@ -78,21 +81,21 @@ public class DashcamViewModel extends AndroidViewModel {
     private final MutableLiveData<List<Recording>> mRecordings = new MutableLiveData<>(
             new ArrayList<>());
     private final MutableLiveData<RecordingState> mRecordingState = new MutableLiveData<>(
-            new RecordingState(-1L, -1L, -1L, null, RecordingState.STATE_READY));
-    private final Map<Long, RecordingState> mRecordingStateMap = new HashMap<>();
+            new RecordingState(-1L, -1L, CameraDescription.NO_SENSOR, null,
+                    RecordingState.STATE_READY));
+    private final Map<String, RecordingState> mRecordingStateMap = new HashMap<>();
     private final MutableLiveData<PlaybackState> mPlaybackState = new MutableLiveData<>(
             new PlaybackState());
     private final MutableLiveData<Recording> mPlayingRecordingLiveData =
             new MutableLiveData<>();
     private long mStreamSessionId = -1;
     private CameraDescription mSelectedCamera = null;
-    private boolean mIsLocalRendering = false;
     private List<IDashcamManager.SharableRecording> mSharableRecordings;
 
     RecordingStateListener mRecordingStateListener = new RecordingStateListener() {
         @Override
         public void onStateUpdate(RecordingState state) {
-            mRecordingStateMap.put(state.getCameraId(), state);
+            mRecordingStateMap.put(state.getSensorId(), state);
             mRecordingState.postValue(state);
             if (state.getState() == RecordingState.STATE_FINISHED
                     || state.getState() == RecordingState.STATE_DELETE) {
@@ -121,7 +124,8 @@ public class DashcamViewModel extends AndroidViewModel {
             } else if (mSelectedCamera.equals(setting.first)) {
                 // Our selected camera was disabled so we pick any other camera.
                 if (!setting.second) {
-                    mSelectedCamera = getEnabledCameras().stream().findAny().orElse(null);
+                    CameraDescription firstCamera = getEnabledCameras().get(0);
+                    mSelectedCamera = getEnabledCameras().stream().findAny().orElse(firstCamera);
                 }
             }
         }));
@@ -165,7 +169,7 @@ public class DashcamViewModel extends AndroidViewModel {
     }
 
     /** Filters cameras based on which are enabled */
-    public List<CameraDescription> getEnabledCameras() {
+    public @NonNull List<CameraDescription> getEnabledCameras() {
         List<CameraDescription> enabledCameras = new ArrayList<>();
         List<CameraDescription> cameras = this.mDashcamManager.getSupportedCameras();
         if (cameras == null) return enabledCameras;
@@ -180,9 +184,9 @@ public class DashcamViewModel extends AndroidViewModel {
     }
 
     /** returns the camera with the provided ID */
-    public CameraDescription getCamera(long cameraId) {
+    public CameraDescription getCamera(String cameraId) {
         return getCameras().stream()
-                .filter(it -> it.getSensorId() == cameraId)
+                .filter(it -> it.getSensorId().equals(cameraId))
                 .findFirst()
                 .orElse(null);
     }
@@ -209,6 +213,11 @@ public class DashcamViewModel extends AndroidViewModel {
             return;
         }
 
+        if(outputSurface == null) {
+            Log.w(TAG, "No outputSurface selected to start preview");
+            return;
+        }
+
         int result = this.mDashcamManager.startCameraPreview(outputSurface,
                 camera.getSensorId(),
                 mStreamSessionId);
@@ -219,50 +228,19 @@ public class DashcamViewModel extends AndroidViewModel {
     }
 
     /** Stops preview started with startPreview */
-    public void stopPreview(CameraDescription cameraDescription) {
+    public void stopPreview(OutputSurface outputSurface, CameraDescription cameraDescription) {
         if (cameraDescription == null) return;
+        if(outputSurface == null) return;
 
-        int result = this.mDashcamManager.stopCameraPreview(cameraDescription.getSensorId(),
-                mStreamSessionId);
+        int result = this.mDashcamManager.stopCameraPreview(outputSurface,
+                cameraDescription.getSensorId(), mStreamSessionId);
         if (result != DashcamManager.ERROR_NONE) {
             Log.w(TAG, "stopPreview failed-> " + result);
         }
     }
 
-    /** Start camera preview with a local renderer */
-    public void startPreviewLocalRenderer(Surface surface, CameraDescription cameraDescription) {
-        if (cameraDescription == null) return;
-
-        int result = mDashcamManager.startCameraPreviewLocalRenderer(surface,
-                cameraDescription.getSensorId(), mStreamSessionId);
-        if (result != DashcamManager.ERROR_NONE) {
-            Log.w(TAG, "startPreviewLocalRenderer failed-> " + result);
-        }
-    }
-
-    /** Stops preview started in startPreviewLocalRenderer */
-    public void stopPreviewLocalRenderer(CameraDescription cameraDescription) {
-        if (cameraDescription == null) return;
-        int result = mDashcamManager.stopCameraPreviewLocalRenderer(cameraDescription.getSensorId(),
-                mStreamSessionId);
-        if (result != DashcamManager.ERROR_NONE) {
-            Log.w(TAG, "stopPreviewLocalRenderer failed-> " + result);
-        }
-    }
-
-    /** Render local or remote */
-    public void setUseLocalRendering(boolean useLocal) {
-        mIsLocalRendering = useLocal;
-    }
-
-    /** Render local or remote */
-    public boolean isUsingLocalRendering() {
-        return mIsLocalRendering;
-    }
-
     /** Starts a manual recording returns the sessionID associated with the recording */
-    public List<Long> startRecording(List<Long> cameraIds, RecordingLength length) {
-
+    public List<Long> startRecording(List<String> cameraIds, RecordingLength length) {
         TriggerDesc triggerDesc = TriggerDesc.createManualTrigger(getApplication(), cameraIds);
 
         Location location = null;
@@ -298,6 +276,11 @@ public class DashcamViewModel extends AndroidViewModel {
     @NonNull
     public List<Recording> getRecordingList() {
         return mRecordings.getValue() != null ? mRecordings.getValue() : new ArrayList<>();
+    }
+
+    @Nullable
+    public Bitmap getThumbnailFromUri(@NonNull Uri thumbnailUri) {
+        return mDashcamManager.getThumbnailFromUri(thumbnailUri);
     }
 
     /** Observe Recording state */
@@ -418,8 +401,8 @@ public class DashcamViewModel extends AndroidViewModel {
     }
 
     /** Attempts to eject drive. Callback returns success boolean */
-    public void ejectDrive(StorageVolume volume, Consumer<Boolean> callback) {
-        mStorageRepo.ejectVolume(getApplication(), volume, callback);
+    public void ejectDrive(Activity activity, StorageVolume volume, Consumer<Boolean> callback) {
+        mStorageRepo.ejectVolume(activity, volume, callback);
     }
 
     /** Returns bool isStorageAvailable */

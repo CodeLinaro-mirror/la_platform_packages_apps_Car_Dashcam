@@ -29,7 +29,7 @@ import com.android.car.dashcam.sink.data.TriggerDesc;
 /** Request to record a sensor */
 public final class RecordingRequest implements Parcelable {
 
-    private final long mSensorId;
+    private final String mSensorId;
     @RecordingSession
     private long mSessionId;
     private final long mTimeStamp;
@@ -40,7 +40,7 @@ public final class RecordingRequest implements Parcelable {
     private final Location mLocation;
 
     /** Use {@link RecordingRequestBuilder} */
-    RecordingRequest(long sessionId, Long sensorId, long timestamp, @Nullable Location location,
+    RecordingRequest(long sessionId, String sensorId, long timestamp, @Nullable Location location,
             @NonNull RecordingLength mRecordingLength, @NonNull TriggerDesc trigger,
             @NonNull IRecordingRequestResultListener recordingRequestResultListener) {
         this.mSessionId = sessionId;
@@ -54,7 +54,7 @@ public final class RecordingRequest implements Parcelable {
 
     private RecordingRequest(Parcel in) {
         mSessionId = in.readLong();
-        mSensorId = in.readLong();
+        mSensorId = in.readString();
         mTimeStamp = in.readLong();
         mLocation = in.readParcelable(Location.class.getClassLoader(), Location.class);
         mTrigger = in.readParcelable(TriggerDesc.class.getClassLoader(), TriggerDesc.class);
@@ -66,7 +66,7 @@ public final class RecordingRequest implements Parcelable {
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeLong(mSessionId);
-        dest.writeLong(mSensorId);
+        dest.writeString(mSensorId);
         dest.writeLong(mTimeStamp);
         dest.writeParcelable(mLocation, flags);
         dest.writeParcelable(mTrigger, flags);
@@ -94,7 +94,7 @@ public final class RecordingRequest implements Parcelable {
         mSessionId = sessionId;
     }
 
-    public long getSensorId() {
+    public String getSensorId() {
         return mSensorId;
     }
 
@@ -131,9 +131,14 @@ public final class RecordingRequest implements Parcelable {
 
     @Override
     public String toString() {
-        return "RecordingRequest{" + "sessionId=" + mSessionId + ", cameraId=" + mSensorId
-                + ", mTimeStamp=" + mTimeStamp + ", mTrigger=" + mTrigger
-                + ", mRecordingLength=" + mRecordingLength + ", mRecordingRequestResultListener="
-                + mRecordingRequestResultListener + '}';
+        return "RecordingRequest{" +
+                "mSensorId='" + mSensorId + '\'' +
+                ", mSessionId=" + mSessionId +
+                ", mTimeStamp=" + mTimeStamp +
+                ", mTrigger=" + mTrigger +
+                ", mRecordingLength=" + mRecordingLength +
+                ", mRecordingRequestResultListener=" + mRecordingRequestResultListener +
+                ", mLocation=" + mLocation +
+                '}';
     }
 }

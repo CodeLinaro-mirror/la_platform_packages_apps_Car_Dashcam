@@ -18,9 +18,12 @@ package com.android.car.dashcam.utils;
 
 import java.time.ZonedDateTime;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Utility for generating unique session Ids */
 public class SessionIdGenerator {
+
+    private static final AtomicLong sSessionIdCounter = new AtomicLong(System.currentTimeMillis());
 
     /**
      * Session ID returned by this method is guaranteed to be unique.
@@ -28,8 +31,8 @@ public class SessionIdGenerator {
      * @return unique session ID.
      */
     public static synchronized long generateUniqueSessionId() {
-        long currentTimestamp = ZonedDateTime.now().toInstant().getEpochSecond();
-        Random random = new Random(currentTimestamp);
+        long currentTimestamp = ZonedDateTime.now().toInstant().toEpochMilli();
+        Random random = new Random(currentTimestamp + sSessionIdCounter.getAndIncrement());
         int randomValue = random.nextInt(9000000);
         return Math.abs(randomValue);
     }

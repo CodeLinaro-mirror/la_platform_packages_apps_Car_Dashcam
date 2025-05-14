@@ -29,7 +29,7 @@ import com.android.car.dashcam.utils.FrameUtils;
 
 import java.nio.ByteBuffer;
 
-public class FrameSnapshotSink extends FrameSink{
+public class FrameSnapshotSink extends FrameSink {
 
     public static final String TAG = FrameSnapshotSink.class.getSimpleName();
 
@@ -46,7 +46,7 @@ public class FrameSnapshotSink extends FrameSink{
                 // in the main thread it gets immediately closed, so we end up trying to bitmap a
                 // closed buffer if we don't copy.
                 HardwareBuffer hwBuffer =
-                        FrameUtils.createHardwareBufferFromHardwareBufferBuffer(
+                        FrameUtils.createHardwareBufferFromHardwareBuffer(
                                 buffer.getHardwareBuffer());
                 mHandler.post(() -> {
                     captureThumbnailFromBuffer(hwBuffer);
@@ -58,7 +58,7 @@ public class FrameSnapshotSink extends FrameSink{
     };
 
     public FrameSnapshotSink(SensorFrameSource sensorFrameSource) {
-        super(sensorFrameSource, null);
+        super(sensorFrameSource);
         HandlerThread handlerThread = new HandlerThread("FrameSnapshotThread");
         handlerThread.start();
         mHandler = new Handler(handlerThread.getLooper());
@@ -73,6 +73,7 @@ public class FrameSnapshotSink extends FrameSink{
     public void start() {
         if (mIsRunning) return;
         mIsRunning = true;
+        mSensorFrameSource.removeFrameCallback(mFrameCallback);
         mSensorFrameSource.addFrameCallback(mFrameCallback);
         mSensorFrameSource.start();
     }
@@ -84,10 +85,12 @@ public class FrameSnapshotSink extends FrameSink{
     }
 
     @Override
-    public void resume() { }
+    public void resume() {
+    }
 
     @Override
-    public void cleanup() { }
+    public void cleanup() {
+    }
 
     @Override
     public void captureThumbnail(ThumbnailCallback thumbnailCallback) {
@@ -96,21 +99,29 @@ public class FrameSnapshotSink extends FrameSink{
     }
 
     private void captureThumbnailFromBuffer(HardwareBuffer hardwareBuffer) {
-        try {
-            ByteBuffer byteBuffer = FrameUtils.createByteBufferFromHardwareBuffer(hardwareBuffer);
+        if (mThumbnailCallback == null) return;
+        try (hardwareBuffer) {
+            ByteBuffer byteBuffer;
+
+            if (hardwareBuffer.getFormat() == HardwareBuffer.RGBA_8888) {
+                byteBuffer = FrameUtils.createRGBAByteBufferFromRGBxHardwareBuffer(hardwareBuffer);
+            } else {
+                try (HardwareBuffer rgbaBuffer = HardwareBuffer.create(hardwareBuffer.getWidth(),
+                        hardwareBuffer.getHeight(), HardwareBuffer.RGBA_8888, 1,
+                        HardwareBuffer.USAGE_CPU_WRITE_OFTEN)) {
+                    FrameUtils.convertYUVToRGBA(hardwareBuffer, hardwareBuffer.getFormat(),
+                            rgbaBuffer);
+                    byteBuffer = FrameUtils.createRGBAByteBufferFromRGBxHardwareBuffer(rgbaBuffer);
+                }
+            }
 
             Bitmap bitmap = Bitmap.createBitmap(hardwareBuffer.getWidth(),
                     hardwareBuffer.getHeight(), Bitmap.Config.ARGB_8888);
-
             bitmap.copyPixelsFromBuffer(byteBuffer);
-            if (mThumbnailCallback != null) {
-                mThumbnailCallback.onThumbnailCaptured(bitmap);
-            }
+            mThumbnailCallback.onThumbnailCaptured(bitmap);
         } catch (Exception e) {
             Log.e(TAG, "Error creating thumbnail: " + e.getMessage());
-            if (mThumbnailCallback != null) {
-                mThumbnailCallback.onThumbnailCaptured(null);
-            }
+            mThumbnailCallback.onThumbnailCaptured(null);
         }
     }
 }

@@ -23,7 +23,7 @@ aaosAppsBuildCfg { jdkToolchain.set(17) }
 android {
     namespace = "com.android.car.dashcam.m3u8lib"
 
-    defaultConfig { minSdk = 34 }
+    defaultConfig { minSdk = 31 }
 
     sourceSets.getByName("main") {
         java.srcDirs("src")
@@ -64,6 +64,6 @@ android {
 }
 
 dependencies {
-    implementation("androidx.annotation:annotation:1.8.2")
-    implementation("androidx.core:core:1.13.1")
+    implementation(libs.androidx.annotation)
+    implementation(libs.androidx.core)
 }

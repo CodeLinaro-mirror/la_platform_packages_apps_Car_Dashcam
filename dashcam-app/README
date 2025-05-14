@@ -1,6 +1,38 @@
-Application to interact with Dashcam Service through DashcamManager.
+# DashcamApp
 
-mma DashcamApp
-Should output to /out/target/product/seahawk/system/priv-app/DashcamApp/DashcamApp.apk
+## Application to interact with Dashcam Service through DashcamManager.
 
-./gradlew assemble
+### *Dashcam Service must be built and installed on device first.*
+
+## Soong
+
+`mma DashcamApp`
+Should output to */out/target/product/seahawk/system/priv-app/DashcamApp/DashcamApp.apk*
+
+## Gradle
+
+Use [AAOS unbundled](https://source.android.com/docs/automotive/unbundled_apps) to build.
+
+## RRO
+
+### `activity_dashcam.xml`
+
+Main activity has hidden views, set view visible in the RRO to enable header, nav bar,
+camera picker and other UI elements. Set spacers to visible/invisible to change spacing of header
+and footer so there is no overlap.
+
+## Config
+
+### `show_preview_thumbnails`
+
+Show camera preview if true, otherwise show an icon indicating preview
+available.
+
+### `show_recording_thumbnails`
+
+Show thumbnail of recording if true, otherwise show an icon
+indicating a recording is available for the indicated camera.
+
+### `show_record_button_text`
+
+Show text on the recording button indicating the recording status.

@@ -129,7 +129,7 @@ public class M3u8PlaylistWriter {
 
             LinkedHashMap<String, String> cameraMap = new LinkedHashMap<>();
             cameraMap.put(Custom.KEY_REQUIRED_ELEMENT_TYPE, "EXT-X-CAMERA-TYPE");
-            cameraMap.put(Custom.KEY_ELEMENT_VALUE, String.valueOf(recording.getSensorId()));
+            cameraMap.put(Custom.KEY_ELEMENT_VALUE, recording.getSensorId());
             Element cameraType = new Custom(cameraMap);
             mM3u8PlayList.addAndWriteElement(cameraType, writer);
 

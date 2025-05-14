@@ -21,28 +21,51 @@ import androidx.annotation.IntDef;
 import com.android.car.dashcam.source.SensorSource;
 
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 /** Provides frames from a sensor source */
 public abstract class SensorFrameSource implements SensorSource {
 
-    public static final int ERROR = -1;
+    public static final int ERROR = -2;
+    public static final int RECOVERING = -1;
     public static final int IDLE = 0;
-    public static final int PLAYING = 1;
-    @IntDef(value = {ERROR, IDLE, PLAYING})
+    public static final int OPENING = 1;
+    public static final int OPENED = 2;
+    public static final int CONFIGURING = 3;
+    public static final int CONFIGURED = 4;
+    public static final int ACTIVE = 5;
+    public static final int CLOSING = 6;
+
+    @IntDef(value = {ERROR, RECOVERING, IDLE, OPENING, OPENED, CONFIGURING, CONFIGURED, ACTIVE,
+            CLOSING})
     public @interface ProducerStatus {
     }
 
     @ProducerStatus
     public int mStatus = IDLE;
-    long mCameraType;
+    /**
+     * Internally Sensor Frame Source uses the sensor Id without the source prefix, source prefix
+     * is not needed here, and this saves having to parse for every usage.
+     */
+    int mCameraId;
+    final CopyOnWriteArraySet<ISensorFrameCallback> mSensorFrameCallbacks =
+            new CopyOnWriteArraySet<>();
 
-    SensorFrameSource(long cameraType) {
-        this.mCameraType = cameraType;
+    SensorFrameSource(int sensorId) {
+        this.mCameraId = sensorId;
     }
 
-    public long getSensorId() {
-        return mCameraType;
+    public int getCameraId() {
+        return mCameraId;
     }
+
+    /** Return the status of source */
+    public @ProducerStatus int getStatus() {
+        return mStatus;
+    }
+
+    /** Is source running/ producing frames, or is it in idle or error state */
+    public abstract boolean isRunning();
 
     /** Initiates frame acquisition */
     public abstract void start();
@@ -59,21 +82,21 @@ public abstract class SensorFrameSource implements SensorSource {
     /** Checks if we have any sinks set up */
     public abstract boolean inSinkAttached();
 
-    /** Release frame */
-    public abstract void releaseFrame(SensorFrameDescriptor frame);
-
     /** Returns the width and height of frames returned by this source */
     public abstract int[] getResolution();
+
+    /** Returns the orientation of the camera sensor */
+    public abstract int getOrientation();
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
-        return getSensorId() == ((SensorFrameSource) o).getSensorId();
+        return getCameraId() == ((SensorFrameSource) o).getCameraId();
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(getClass(), getSensorId());
+        return Objects.hash(getClass(), getCameraId());
     }
 }

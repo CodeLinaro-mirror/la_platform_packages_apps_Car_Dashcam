@@ -66,7 +66,7 @@ public abstract class CarDashcamModuleBase {
     }
 
     /** Searches all passed in sensorGroups for supplied sensorId. */
-    public SensorSource getSource(long sensorId, List<SensorGroup> sensorGroups) {
+    public SensorSource getSource(String sensorId, List<SensorGroup> sensorGroups) {
         // Find source group with ID.
         Optional<SensorGroup> sensorGroup = SensorUtils.getSensorGroupForId(sensorId, sensorGroups);
 
@@ -82,7 +82,7 @@ public abstract class CarDashcamModuleBase {
     }
 
     /** Searches all passed in sensorGroups for supplied sensorId. */
-    public SensorGroup getSourceGroup(long sensorId, List<SensorGroup> sensorGroups) {
+    public SensorGroup getSourceGroup(String sensorId, List<SensorGroup> sensorGroups) {
         Optional<SensorGroup> sensorGroup = SensorUtils.getSensorGroupForId(sensorId, sensorGroups);
         return sensorGroup.orElse(null);
     }

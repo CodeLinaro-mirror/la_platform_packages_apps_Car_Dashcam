@@ -16,6 +16,7 @@
 
 package com.android.car.dashcam.app.storage;
 
+import android.app.Activity;
 import android.content.Context;
 import android.os.storage.StorageVolume;
 
@@ -33,5 +34,5 @@ public interface IStorageRepository {
      * Attempts to eject a removable storage device.
      * @param completeCallback true on success, false on failure.
      */
-    void ejectVolume(Context context, StorageVolume volume, Consumer<Boolean> completeCallback);
+    void ejectVolume(Activity activity, StorageVolume volume, Consumer<Boolean> completeCallback);
 }
