@@ -60,8 +60,7 @@ public class SensorManagerTrigger<T extends Number> extends Trigger<List<T>> imp
         if (getEvaluator().evaluateNextValue(value, mReckoner)) {
             try {
                 long[] results = mTriggerDispatcher.dispatch(this);
-                if (Arrays.stream(results).anyMatch(it -> it == ErrorStatus.INVALID_SERVICE
-                        || it == ErrorStatus.RECORDING)) {
+                if (Arrays.stream(results).anyMatch(it -> it < ErrorStatus.NO_ERROR)) {
                     Log.v(TAG, "SensorManager recording failed: " + Arrays.toString(results));
                 }
             } catch (RemoteException e) {

@@ -5,7 +5,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *      http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,30 +18,40 @@ package com.android.car.dashcam.config;
 
 /** Top level config class */
 public class Config {
-    private Preroll mPreroll;
-    private EventTriggers mEventTriggers;
+    private StorageConfig mStorageConfig;
+    private CameraConfig mCameraConfig;
+    private EventConfig mEventConfig;
 
-    public Config(Preroll preroll, EventTriggers eventTriggers) {
-        this.mPreroll = preroll;
-        this.mEventTriggers = eventTriggers;
+    public Config(StorageConfig storageConfig, CameraConfig cameraConfig, EventConfig eventConfig) {
+        this.mStorageConfig = storageConfig;
+        this.mCameraConfig = cameraConfig;
+        this.mEventConfig = eventConfig;
     }
 
     public Config() {
     }
 
-    public Preroll getPreroll() {
-        return mPreroll;
+    public StorageConfig getStorageConfig() {
+        return mStorageConfig;
     }
 
-    public void setPreroll(Preroll preroll) {
-        this.mPreroll = preroll;
+    public void setStorageConfig(StorageConfig storageConfig) {
+        mStorageConfig = storageConfig;
     }
 
-    public EventTriggers getEventTriggers() {
-        return mEventTriggers;
+    public CameraConfig getCameraConfig() {
+        return mCameraConfig;
     }
 
-    public void setEventTriggers(EventTriggers eventTriggers) {
-        this.mEventTriggers = eventTriggers;
+    public void setCameraConfig(CameraConfig cameraConfig) {
+        this.mCameraConfig = cameraConfig;
+    }
+
+    public EventConfig getEventConfig() {
+        return mEventConfig;
+    }
+
+    public void setEventConfig(EventConfig eventConfig) {
+        this.mEventConfig = eventConfig;
     }
 }

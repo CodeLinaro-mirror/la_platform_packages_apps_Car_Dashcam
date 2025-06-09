@@ -31,16 +31,14 @@ import java.io.File;
  */
 public class FrameRecorderSink extends FrameSink {
     public static final String TAG = FrameRecorderSink.class.getSimpleName();
-    private final boolean mIsNative;
+    private File mFile;
     private IFrameRecorder mFrameRecorder;
     SensorFrameCallback mSensorFrameCallback;
-    public FrameRecorderSink(SensorFrameSource sensorFrameSource,
-            FrameReleaseCallback frameReleaseCallback, File videoFile, boolean nativeRecorder) {
-        super(sensorFrameSource, frameReleaseCallback);
-        this.mIsNative = nativeRecorder;
-        this.mFrameRecorder = mIsNative
-                ? new FrameRecorderNative(videoFile)
-                : new FrameRecorder(videoFile);
+
+    public FrameRecorderSink(SensorFrameSource sensorFrameSource, File videoFile) {
+        super(sensorFrameSource);
+        this.mFile = videoFile;
+        this.mFrameRecorder = new FrameRecorder(videoFile);
 
         mSensorFrameCallback = new SensorFrameCallback() {
             @Override
@@ -73,29 +71,26 @@ public class FrameRecorderSink extends FrameSink {
     }
 
     /**
-     * Change the file where new frames are saved
+     * Change the file where new frames are saved, returns the previous file
      */
-    public void updateFile(File file) {
+    public File updateFile(File file) {
+        File prevFile = mFile;
+        mFile = file;
         IFrameRecorder prevFrameRecorder = mFrameRecorder;
-        // Send EOS.
-        prevFrameRecorder.stop();
-        // Give for time for EOS cleanup after stopping.
-        new Handler(Looper.getMainLooper()).postDelayed(prevFrameRecorder::cleanup, 500);
-
-        this.mFrameRecorder = mIsNative
-                ? new FrameRecorderNative(file)
-                : new FrameRecorder(file);
+        prevFrameRecorder.cleanup();
+        this.mFrameRecorder = new FrameRecorder(file);
         mFrameRecorder.start();
+        return prevFile;
     }
 
     @Override
     public boolean isRunning() {
-        return mSensorFrameSource.mStatus == SensorFrameSource.PLAYING
-                && mFrameRecorder.isRunning();
+        return mSensorFrameSource.isRunning() && mFrameRecorder.isRunning();
     }
 
     @Override
     public void start() {
+        mSensorFrameSource.removeFrameCallback(mSensorFrameCallback);
         mSensorFrameSource.addFrameCallback(mSensorFrameCallback);
 
         mFrameRecorder.start();

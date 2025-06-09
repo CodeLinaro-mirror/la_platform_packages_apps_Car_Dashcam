@@ -31,18 +31,24 @@ import android.car.evs.CarEvsManager;
 import android.os.IBinder;
 import android.util.Log;
 
+import com.android.car.dashcam.config.Camera;
+import com.android.car.dashcam.config.Config;
 import com.android.car.dashcam.source.SensorGroup;
 import com.android.car.dashcam.source.SensorSource;
 import com.android.car.dashcam.utils.EVSCameraUtils;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /** SensorGroup for EVS camera sensors */
 public class EVSSensorFrameGroup implements SensorGroup {
     private static final String TAG = EVSSensorFrameGroup.class.getSimpleName();
-
-    private final ConcurrentHashMap<Long, SensorFrameSource> mCameraTypeToProducerMap =
+    private final static String PREFIX = "evs";
+    private final Config mConfig;
+    private final ConcurrentHashMap<String, SensorFrameSource> mCameraTypeToProducerMap =
             new ConcurrentHashMap<>();
     private final CarEvsManager mEvsManager;
 
@@ -51,8 +57,11 @@ public class EVSSensorFrameGroup implements SensorGroup {
             SERVICE_TYPE_DRIVERVIEW, SERVICE_TYPE_FRONT_PASSENGERSVIEW,
             SERVICE_TYPE_REAR_PASSENGERSVIEW, SERVICE_TYPE_USER_DEFINED);
 
-    public EVSSensorFrameGroup(Car car) {
+    public EVSSensorFrameGroup(Car car, Config config) {
+        this.mConfig = config;
+
         mEvsManager = (CarEvsManager) car.getCarManager("car_evs_service");
+
         if (mEvsManager == null) {
             Log.e(TAG, "mEvsManager == null");
             return;
@@ -72,32 +81,49 @@ public class EVSSensorFrameGroup implements SensorGroup {
     }
 
     @Override
-    public long[] getMemberIds() {
+    public String[] getMemberIds() {
         if (mEvsManager == null) {
             Log.e(TAG, "mEvsManager == null");
-            return new long[0];
+            return new String[0];
         }
 
-        return mCameraTypeToProducerMap.keySet().stream().mapToLong(
-                Long::longValue).toArray();
+        return mCameraTypeToProducerMap.keySet().stream()
+                .map(String::valueOf)
+                .collect(Collectors.toUnmodifiableList())
+                .toArray(new String[0]);
     }
 
     @Override
-    public long[] getSupportedIds() {
+    public String[] getSupportedIds() {
         if (mEvsManager == null) {
             Log.e(TAG, "mEvsManager == null");
-            return new long[0];
+            return new String[0];
         }
 
-        return TYPES
-                .stream()
-                .filter(mEvsManager::isSupported)
-                .mapToLong(Integer::longValue)
-                .toArray();
+        if (mConfig == null || mConfig.getCameraConfig() == null) {
+            Log.w(TAG, "Config not available, cannot filter supported EVS IDs");
+            return new String[0];
+        }
+
+        List<String> configuredCameraIds = mConfig.getCameraConfig().getCameras().stream()
+                .map(camera -> camera.getId().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toList());
+
+        List<String> supportedIds = new ArrayList<>();
+        for (Integer type : TYPES) {
+            if (mEvsManager.isSupported(type)) {
+                String sensorId = buildSensorId(String.valueOf(type));
+                if (configuredCameraIds.contains(sensorId.toLowerCase(Locale.ROOT))) {
+                    supportedIds.add(sensorId);
+                }
+            }
+        }
+
+        return supportedIds.toArray(new String[0]);
     }
 
     @Override
-    public SensorSource getOrCreate(long sensorId) {
+    public SensorSource getOrCreate(String sensorId) {
         if (mEvsManager == null) {
             Log.e(TAG, "mEvsManager == null");
             return null;
@@ -106,7 +132,13 @@ public class EVSSensorFrameGroup implements SensorGroup {
         SensorFrameSource sensorDataProducer = mCameraTypeToProducerMap.get(sensorId);
 
         if (sensorDataProducer == null) {
-            sensorDataProducer = new EVSSensorFrameSource(mEvsManager, sensorId);
+            Camera configCamera =
+                    mConfig.getCameraConfig().getCameras().stream()
+                            .filter(camera -> camera.getId().equals(sensorId)).
+                            findAny()
+                            .orElse(null);
+            sensorDataProducer = new EVSSensorFrameSource(mEvsManager, parseId(sensorId),
+                    configCamera);
             mCameraTypeToProducerMap.put(sensorId, sensorDataProducer);
         }
 
@@ -114,7 +146,7 @@ public class EVSSensorFrameGroup implements SensorGroup {
     }
 
     private void evsDied() {
-        Log.wtf(TAG, "evsDied!!!");
+        Log.w(TAG, "evsDied");
     }
 
     @Override
@@ -123,7 +155,12 @@ public class EVSSensorFrameGroup implements SensorGroup {
     }
 
     @Override
-    public String getSensorName(long id) {
-        return EVSCameraUtils.convertToEvsString((int) id);
+    public String getSensorName(String sensorId) {
+        return EVSCameraUtils.convertToEvsString(parseId(sensorId));
+    }
+
+    @Override
+    public String getPrefix() {
+        return PREFIX;
     }
 }

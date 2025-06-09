@@ -16,10 +16,10 @@
 
 package com.android.car.dashcam.service;
 
+import android.car.Car;
 import android.content.Context;
 
 import com.android.car.dashcam.sink.data.TriggerDesc;
-import com.android.car.dashcam.source.SensorGroup;
 
 import java.util.List;
 
@@ -43,12 +43,11 @@ public interface ITriggerModule {
      * Initializes the trigger module.
      *
      * @param context      The Context to grab the location service.
+     * @param car          The Car service to grab VHAL
      * @param recorder     The RecorderModule to send triggered recording requests.
-     * @param sensorGroups The sensors to monitor for triggers.
      * @param oemClientId  The client ID associated with OEM triggers, typically the package name.
      */
-    int init(Context context, IRecorderModule recorder, List<SensorGroup> sensorGroups,
-            String oemClientId);
+    int init(Context context, Car car, IRecorderModule recorder, String oemClientId);
 
     /**
      * Creates a new trigger session Id. A trigger session Id is used to map triggers to clients.

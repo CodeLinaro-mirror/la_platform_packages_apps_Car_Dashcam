@@ -24,7 +24,6 @@ import android.media.MediaMuxer;
 import android.net.Uri;
 import android.util.Log;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
@@ -34,14 +33,13 @@ import java.util.Set;
 public class VideoUtils {
     private static final String TAG = VideoUtils.class.getName();
 
-    private static final int MAX_SAMPLE_SIZE = 4 * 1024 * 1024; // 4MB
+    private static final int MAX_SAMPLE_SIZE = 8 * 1024 * 1024; // 8MB
 
     /** Combines all the segments in the m3u8 file into a single mp4 file. Blocks thread */
-    public static String combineMp4Segments(Context context, Set<String> segmentFilePaths,
+    public static String combineMp4Segments(Context context, Set<Uri> segmentFileUris,
             String outputFilePath) {
         try {
-
-            if (segmentFilePaths == null || segmentFilePaths.isEmpty()) {
+            if (segmentFileUris == null || segmentFileUris.isEmpty()) {
                 return null;
             }
 
@@ -51,62 +49,65 @@ public class VideoUtils {
             // Track for mapping segments to tracks
             Map<Integer, Integer> trackMap = new HashMap<>();
 
-            // Add all tracks before starting the muxer
-            for (String segmentPath : segmentFilePaths) {
+            // Collect all track formats first
+            for (Uri segmentUri : segmentFileUris) {
                 MediaExtractor extractor = new MediaExtractor();
-                extractor.setDataSource(context, Uri.fromFile(new File(segmentPath)), null);
-
-                // Get track information
-                for (int i = 0; i < extractor.getTrackCount(); i++) {
-                    MediaFormat trackFormat = extractor.getTrackFormat(i);
-                    trackMap.computeIfAbsent(i, it -> muxer.addTrack(trackFormat));
+                try {
+                    extractor.setDataSource(context, segmentUri, null);
+                    for (int i = 0; i < extractor.getTrackCount(); i++) {
+                        MediaFormat trackFormat = extractor.getTrackFormat(i);
+                        trackMap.putIfAbsent(i, muxer.addTrack(trackFormat)); 
+                    }
+                } catch (IOException e) {
+                    Log.e(TAG, "Error reading track info for " + segmentUri, e);
+                    // Handle error, maybe skip this segment
+                } finally {
+                    extractor.release();
                 }
             }
 
-            muxer.start(); // Start the muxer after adding all tracks
+            muxer.start();
 
-            // Now write sample data for each track
             long segmentStartTime = 0;
-            for (String segmentPath : segmentFilePaths) {
+            for (Uri segmentUri : segmentFileUris) {
                 MediaExtractor extractor = new MediaExtractor();
-                extractor.setDataSource(context, Uri.fromFile(new File(segmentPath)), null);
+                try {
+                    extractor.setDataSource(context, segmentUri, null);
+                    long lastSampleTime = 0;
 
-                long lastSampleTime = 0;
+                    for (int i = 0; i < extractor.getTrackCount(); i++) {
+                        Integer trackIndex = trackMap.get(i);
+                        if (trackIndex == null) continue; // Skip if track wasn't added
 
-                for (int i = 0; i < extractor.getTrackCount(); i++) {
-                    int trackIndex = trackMap.get(i);
-                    extractor.selectTrack(i);
+                        extractor.selectTrack(i);
+                        ByteBuffer buffer = ByteBuffer.allocate(MAX_SAMPLE_SIZE);
+                        MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
 
-                    ByteBuffer buffer = ByteBuffer.allocate(MAX_SAMPLE_SIZE);
-                    MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
+                        while (true) {
+                            int sampleSize = extractor.readSampleData(buffer, 0);
+                            if (sampleSize < 0) {
+                                break; // End of file reached
+                            }
 
-                    while (true) {
-                        int sampleSize = extractor.readSampleData(buffer, 0);
-                        if (sampleSize < 0) {
-                            break; // End of file reached
+                            bufferInfo.offset = 0;
+                            bufferInfo.size = sampleSize;
+                            long sampleTime = extractor.getSampleTime();
+                            long presentationTimeUs = segmentStartTime + sampleTime;
+                            bufferInfo.presentationTimeUs = presentationTimeUs;
+                            bufferInfo.flags = extractor.getSampleFlags();
+                            muxer.writeSampleData(trackIndex, buffer, bufferInfo);
+                            extractor.advance();
+                            lastSampleTime = presentationTimeUs;
                         }
-
-                        bufferInfo.offset = 0;
-                        bufferInfo.size = sampleSize;
-
-                        long sampleTime = extractor.getSampleTime();
-                        long presentationTimeUs = Math.max(segmentStartTime,
-                                sampleTime + segmentStartTime);
-                        bufferInfo.presentationTimeUs = presentationTimeUs;
-
-                        bufferInfo.flags = extractor.getSampleFlags();
-
-                        muxer.writeSampleData(trackIndex, buffer, bufferInfo);
-                        extractor.advance();
-
-                        lastSampleTime = presentationTimeUs;
+                        extractor.unselectTrack(i);
                     }
-                    extractor.unselectTrack(i);
+                    segmentStartTime = lastSampleTime;
+                } catch (IOException e) {
+                    Log.e(TAG, "Error processing segment " + segmentUri, e);
+                    // Handle error, maybe skip this segment
+                } finally {
+                    extractor.release();
                 }
-
-                segmentStartTime = lastSampleTime;
-
-                extractor.release();
             }
 
             muxer.stop();

@@ -1,5 +1,10 @@
-Client side API for DashcamService.
+# Dashcam Manager
+## Client side API for DashcamService.
+## Handles connecting to DashcamService and exposes public API to clients.
+## Include in Dashcam apps to use DashcamService Apis.
 
-Handles connecting to DashcamService and exposes public API to clients.
+### Blueprint
+`static_libs: ["DashcamManager-lib"]`
 
-Include in Dashcam apps to use DashcamService Apis.
+### Gradle
+`implementation(project(":car-dashcam-manager"))`

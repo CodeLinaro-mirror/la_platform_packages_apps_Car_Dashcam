@@ -127,8 +127,7 @@ public class RecordButtonController extends Controller {
         mSessionIds.addAll(mDashcamViewModel.startRecording(
                         mDashcamViewModel.getEnabledCameras()
                                 .stream()
-                                .mapToLong(CameraDescription::getSensorId)
-                                .boxed()
+                                .map(CameraDescription::getSensorId)
                                 .collect(Collectors.toList()),
                         new RecordingLength(RecordingLength.INDEFINITE, -1L))
                 .stream()

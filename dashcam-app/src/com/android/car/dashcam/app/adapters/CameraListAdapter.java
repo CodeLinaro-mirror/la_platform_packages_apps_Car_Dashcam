@@ -39,7 +39,7 @@ public class CameraListAdapter extends RecyclerView.Adapter<CameraListAdapter.Ca
     private List<CameraDescription> mCameraList;
     private List<CameraDescription> mEnabledCameras = new ArrayList<>();
     private final OnCameraToggleListener mListener;
-    private final Map<Long, CameraViewHolder> mCameraHolderMap = new HashMap<>();
+    private final Map<String, CameraViewHolder> mCameraHolderMap = new HashMap<>();
 
     public interface OnCameraToggleListener {
         /** Toggle callback */

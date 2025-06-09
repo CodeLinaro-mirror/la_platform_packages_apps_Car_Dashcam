@@ -27,11 +27,8 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import com.android.car.dashcam.config.Camera;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.locks.ReentrantLock;
@@ -41,8 +38,9 @@ public class EVSSensorFrameSource extends SensorFrameSource {
 
     private static final String TAG = "dash-EVSSensorFrameSource";
     private final CarEvsManager mCarEvsManager;
-    private final Set<ISensorFrameCallback> mSensorFrameCallbacks =
-            Collections.synchronizedSet(new HashSet<>());
+    private final Camera mCameraConfig;
+    private static final int DEFAULT_WIDTH = 1920;
+    private static final int DEFAULT_HEIGHT = 1080;
     private final ExecutorService mCallbackExecutor = Executors.newFixedThreadPool(3);
     private final IBinder mToken;
     private final ReentrantLock mLock = new ReentrantLock(true);
@@ -57,40 +55,32 @@ public class EVSSensorFrameSource extends SensorFrameSource {
                     if (event == FRAME_EVENT_OTHER_ERRORS || event == FRAME_EVENT_STREAM_STOPPED) {
                         mStatus = IDLE;
                     }
-                    List<ISensorFrameCallback> callbacksToRemove =
-                            Collections.synchronizedList(new ArrayList<>());
-                    for (ISensorFrameCallback callback: mSensorFrameCallbacks) {
+
+                    for (ISensorFrameCallback callback : mSensorFrameCallbacks) {
                         try {
                             callback.onStreamEvent(event);
                         } catch (RemoteException e) {
                             Log.e(TAG, "Error delivering event", e);
-                            callbacksToRemove.add(callback);
+                            mSensorFrameCallbacks.remove(callback);
                         }
                     }
-                    mSensorFrameCallbacks.removeAll(callbacksToRemove);
 
                     mLock.unlock();
                 }
 
                 @Override
                 public void onNewFrame(@NonNull CarEvsBufferDescriptor buffer) {
-                    //Receiver of the frame must return to be closed.
                     mLock.lock();
 
-                    ArrayList<ISensorFrameCallback> callbacksToRemove = new ArrayList<>();
-
-                    //Clients to this callback should not unregister in response to a frame, we
-                    // will get concurrent modification exceptions.
-                    for (ISensorFrameCallback callback: mSensorFrameCallbacks) {
+                    for (ISensorFrameCallback callback : mSensorFrameCallbacks) {
                         try {
                             callback.onNewFrame(SensorFrameDescriptor.fromEvsBuffDesc(buffer));
                         } catch (RemoteException e) {
                             Log.e(TAG, "Error delivering frame to callback", e);
-                            callbacksToRemove.add(callback); // Mark the callback for removal
+                            mSensorFrameCallbacks.remove(callback);
                         }
                     }
 
-                    mSensorFrameCallbacks.removeAll(callbacksToRemove);
                     mLock.unlock();
 
                     //We made copies of all frames - so we can clean up the EVS now.
@@ -98,29 +88,32 @@ public class EVSSensorFrameSource extends SensorFrameSource {
                 }
             };
 
-    public EVSSensorFrameSource(CarEvsManager carEvsManager, long cameraId) {
+    public EVSSensorFrameSource(CarEvsManager carEvsManager, int cameraId, Camera cameraConfig) {
         super(cameraId);
         this.mCarEvsManager = carEvsManager;
+        this.mCameraConfig = cameraConfig;
         mToken = this.mCarEvsManager.generateSessionToken();
     }
 
     @Override
+    public boolean isRunning() {
+        return mStatus > IDLE;
+    }
+
+    @Override
     public void start() {
-        if (this.mStatus == PLAYING) {
+        if (this.mStatus == ACTIVE) {
             return;
         }
-
-        int status = mCarEvsManager.startVideoStream((int) this.mCameraType, mToken,
+        int status = mCarEvsManager.startVideoStream(mCameraId, mToken,
                 mCallbackExecutor, this.mEvsFrameListener);
 
-        Log.w(TAG, "EVSSensorFrameSource -> status: " + status);
-
-        this.mStatus = status == 0 ? PLAYING : ERROR;
+        this.mStatus = status == 0 ? ACTIVE : ERROR;
     }
 
     @Override
     public void stop() {
-        if (this.mStatus != PLAYING) {
+        if (this.mStatus != ACTIVE) {
             return;
         }
 
@@ -152,27 +145,21 @@ public class EVSSensorFrameSource extends SensorFrameSource {
     }
 
     @Override
-    public void releaseFrame(SensorFrameDescriptor frame) {
-        frame.close();
+    public int[] getResolution() {
+        int width = mCameraConfig.getWidth() == null ? DEFAULT_WIDTH : mCameraConfig.getWidth();
+        int height = mCameraConfig.getHeight() == null ? DEFAULT_HEIGHT : mCameraConfig.getHeight();
+        return new int[]{width, height};
     }
 
     @Override
-    public int[] getResolution() {
-        return new int[]{1920, 1080};
+    public int getOrientation() {
+        return mCameraConfig.getOrientation();
     }
 
     private void releaseFrameEVS(CarEvsBufferDescriptor frame) {
         if (frame == null) return;
         try {
             this.mCarEvsManager.returnFrameBuffer(frame);
-        } catch (Exception e) {
-            Log.e(TAG, "EVSSensorFrameSource -> releaseFrame exception!", e);
-        }
-    }
-
-    private void releaseFrameEVS(SensorFrameDescriptor frame) {
-        try {
-            this.mCarEvsManager.returnFrameBuffer(frame.toEvsBuffDesc());
         } catch (Exception e) {
             Log.e(TAG, "EVSSensorFrameSource -> releaseFrame exception!", e);
         }

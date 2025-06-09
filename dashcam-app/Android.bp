@@ -39,7 +39,7 @@ android_app {
 
     enforce_uses_libs: false,
 
-    min_sdk_version : "34",
+    min_sdk_version : "31",
     target_sdk_version: "34",
     platform_apis : true,
 
@@ -62,10 +62,4 @@ android_app {
     dex_preopt: {
         enabled: false,
     },
-
-    jni_libs: [
-        //"libdashcammanager", // Only needed if we are doing local rendering.
-    ],
-
-    use_embedded_native_libs: true,
 }

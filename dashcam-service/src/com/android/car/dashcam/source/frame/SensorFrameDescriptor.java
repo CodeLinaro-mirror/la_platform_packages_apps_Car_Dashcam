@@ -28,29 +28,36 @@ import java.util.Objects;
 /**
  * Wraps around {@link HardwareBuffer} to embed additional metadata of the buffer
  * from the Extended View System service.
+ * Hardware buffer is expected to be in RGBA_8888 or YUV(NV12) format
  */
 public final class SensorFrameDescriptor implements Parcelable, AutoCloseable {
 
     private final int mId;
 
+    /** Expected to be in RGBA_8888 or YUV 420 format */
     @NonNull
     private final HardwareBuffer mHardwareBuffer;
 
     private final long mTimestampMs;
 
+    private final int mFormat;
+
     /**
      * Creates a {@link SensorFrameDescriptor} given an unique identifier and {@link
      * HardwareBuffer}.
      *
-     * @param id     A 32-bit integer to uniquely identify associated hardware buffer.
-     * @param buffer Hardware buffer that contains the imagery data from EVS service.
+     * @param id          A 32-bit integer to uniquely identify associated hardware buffer.
+     * @param buffer      Hardware buffer that contains the imagery data from EVS service.
+     * @param format      Hardware buffer format
      * @param timeStampMs Time stamp of this frame
      */
-    public SensorFrameDescriptor(int id, @NonNull final HardwareBuffer buffer, long timeStampMs) {
+    public SensorFrameDescriptor(int id, @NonNull final HardwareBuffer buffer,
+            int format, long timeStampMs) {
         Objects.requireNonNull(buffer, "HardwardBuffer cannot be null.");
 
         mId = id;
         mHardwareBuffer = buffer;
+        mFormat = format;
         mTimestampMs = timeStampMs;
     }
 
@@ -58,6 +65,7 @@ public final class SensorFrameDescriptor implements Parcelable, AutoCloseable {
     private SensorFrameDescriptor(@NonNull final Parcel in) {
         mId = in.readInt();
         mHardwareBuffer = HardwareBuffer.CREATOR.createFromParcel(in);
+        mFormat = in.readInt();
         mTimestampMs = in.readLong();
     }
 
@@ -80,12 +88,8 @@ public final class SensorFrameDescriptor implements Parcelable, AutoCloseable {
     public static SensorFrameDescriptor fromEvsBuffDesc(
             CarEvsBufferDescriptor carEvsBufferDescriptor) {
         return new SensorFrameDescriptor(carEvsBufferDescriptor.getId(),
-                carEvsBufferDescriptor.getHardwareBuffer(), System.currentTimeMillis());
-    }
-
-    /** @hide */
-    public static CarEvsBufferDescriptor toEvsBuffDesc(SensorFrameDescriptor buffer) {
-        return new CarEvsBufferDescriptor(buffer.mId, buffer.mHardwareBuffer);
+                carEvsBufferDescriptor.getHardwareBuffer(),
+                HardwareBuffer.RGBA_8888, System.currentTimeMillis());
     }
 
     @Override
@@ -97,12 +101,8 @@ public final class SensorFrameDescriptor implements Parcelable, AutoCloseable {
     public void writeToParcel(@NonNull final Parcel dest, final int flags) {
         dest.writeInt(mId);
         mHardwareBuffer.writeToParcel(dest, flags);
+        dest.writeInt(mFormat);
         dest.writeLong(mTimestampMs);
-    }
-
-    @Override
-    public String toString() {
-        return "CarEvsBufferDescriptor: id = " + mId + ", buffer = " + mHardwareBuffer;
     }
 
     @Override
@@ -121,22 +121,16 @@ public final class SensorFrameDescriptor implements Parcelable, AutoCloseable {
         return mId;
     }
 
-    /**
-     * Returns a reference to {@link HardwareBuffer} registered to this descriptor.
-     *
-     * @return the registered {@link HardwareBuffer}.
-     */
     @NonNull
     public HardwareBuffer getHardwareBuffer() {
         return mHardwareBuffer;
     }
 
-    public long getTimestampMs() {
-        return mTimestampMs;
+    public int getFormat() {
+        return mFormat;
     }
 
-    /** @hide */
-    public CarEvsBufferDescriptor toEvsBuffDesc() {
-        return new CarEvsBufferDescriptor(this.mId, this.mHardwareBuffer);
+    public long getTimestampMs() {
+        return mTimestampMs;
     }
 }

@@ -17,16 +17,19 @@
 package com.android.car.dashcam;
 
 import android.content.ComponentName;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.util.Log;
-import android.view.Surface;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -34,11 +37,11 @@ import androidx.annotation.Nullable;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
 
+import com.android.car.dashcam.manager.R;
 import com.android.car.dashcam.recording.Recording;
 import com.android.car.dashcam.recording.RecordingDeleteResultListener;
 import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingStateListener;
-import com.android.car.dashcam.renderer.FrameRenderer;
 import com.android.car.dashcam.service.ICarDashcamServiceApi1;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.sink.frame.OutputSurface;
@@ -46,13 +49,13 @@ import com.android.car.dashcam.source.SnapshotCallback;
 import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.SensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.utils.ShareUtils;
 import com.android.car.dashcam.utils.VideoUtils;
 
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -65,19 +68,19 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /** Car Dashcam manager - Handles talking to Dashcam services */
 public final class DashcamManager implements IDashcamManager {
     public static final String TAG = DashcamManager.class.getSimpleName();
     private static final int RETRY_MAX = 10;
-    private static final long RETRY_TIMEOUT = 25L;
+    private static final long RETRY_TIMEOUT_MS = 100L;
     private static final String ACTION = "android.car.intent.action.dashcam.dashcam_service_api1";
     private static final String PACKAGE = "com.android.car.dashcam.service";
     private final Context mContext;
     int mServiceConnectRetryCount = 0;
     private static ICarDashcamServiceApi1 sCarDashcamService;
     private final Handler mHandler;
-    private final Map<Long, SensorFrameCallback> mCameraTypeCallbackMap = new HashMap<>();
     private final ServiceConnectionState mServiceConnectionState = new ServiceConnectionState();
     private final MutableLiveData<ServiceConnectionState> mConnectionStateMutableLiveData =
             new MutableLiveData<>();
@@ -97,15 +100,7 @@ public final class DashcamManager implements IDashcamManager {
     public void init(Observer<ServiceConnectionState> connectionStateObserver) {
         mConnectionStateMutableLiveData.observeForever(connectionStateObserver);
 
-        startDashcamService();
         connectToService();
-    }
-
-    private void startDashcamService() {
-        Intent dashcamService = new Intent();
-        dashcamService.setAction(ACTION);
-        dashcamService.setPackage(PACKAGE);
-        mContext.startForegroundService(dashcamService);
     }
 
     ServiceConnection mServiceConnection = new ServiceConnection() {
@@ -123,7 +118,7 @@ public final class DashcamManager implements IDashcamManager {
                 return;
             }
             mServiceConnectRetryCount++;
-            mHandler.postDelayed(() -> connectToService(), RETRY_TIMEOUT);
+            mHandler.postDelayed(() -> connectToService(), RETRY_TIMEOUT_MS);
         }
 
         @Override
@@ -132,6 +127,7 @@ public final class DashcamManager implements IDashcamManager {
             sCarDashcamService = ICarDashcamServiceApi1.Stub.asInterface(iBinder);
             updateState(CONNECTED, null, ERROR_NONE);
             updateIfReady();
+            mServiceConnectRetryCount = 0;
         }
 
         @Override
@@ -149,7 +145,6 @@ public final class DashcamManager implements IDashcamManager {
         dashcamServiceIntent.setPackage(PACKAGE);
 
         updateState(CONNECTING, null, ERROR_NONE);
-
         boolean canBind = mContext.bindService(dashcamServiceIntent, mServiceConnection,
                 Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
 
@@ -219,9 +214,8 @@ public final class DashcamManager implements IDashcamManager {
         }
     }
 
-
     @Override
-    public CameraDescription getCameraDescription(long sensorId) {
+    public CameraDescription getCameraDescription(String sensorId) {
         if (!isRemoteAvailable()) {
             return null;
         }
@@ -235,7 +229,7 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int startCameraPreview(OutputSurface outputSurface, long cameraType,
+    public int startCameraPreview(OutputSurface outputSurface, String cameraType,
             long sessionId) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
@@ -250,13 +244,13 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int stopCameraPreview(long cameraType, long sessionId) {
+    public int stopCameraPreview(OutputSurface outputSurface, String sensorId, long sessionId) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.previewStopCameraSurface(cameraType, sessionId);
+            sCarDashcamService.previewStopCameraSurface(outputSurface, sensorId, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -264,42 +258,14 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int startCameraPreviewLocalRenderer(Surface surface, long cameraId, long sessionId) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        FrameRenderer frameRenderer = new FrameRenderer(surface,
-                buffer -> buffer.close());
-
-        mCameraTypeCallbackMap.put(cameraId, frameRenderer);
-        setVideoStreamCallback(cameraId, sessionId, frameRenderer);
-        return startVideoStream(cameraId, sessionId);
-    }
-
-    @Override
-    public int stopCameraPreviewLocalRenderer(long cameraId, long sessionId) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        SensorFrameCallback callback = mCameraTypeCallbackMap.remove(cameraId);
-        if (callback != null) {
-            ((FrameRenderer) callback).stop();
-            removeVideoStreamCallback(cameraId, sessionId, callback);
-        }
-        return stopVideoStream(cameraId, sessionId);
-    }
-
-    @Override
-    public int setVideoStreamCallback(long cameraType, long sessionId,
+    public int setVideoStreamCallback(String sensorId, long sessionId,
             @NonNull SensorFrameCallback streamCallback) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.setStreamCallback(cameraType, sessionId, streamCallback);
+            sCarDashcamService.setStreamCallback(sensorId, sessionId, streamCallback);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -307,14 +273,14 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int removeVideoStreamCallback(long cameraType, long sessionId,
+    public int removeVideoStreamCallback(String sensorId, long sessionId,
             @NonNull SensorFrameCallback streamCallback) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.removeStreamCallback(cameraType, sessionId,
+            sCarDashcamService.removeStreamCallback(sensorId, sessionId,
                     streamCallback);
             return ERROR_NONE;
         } catch (RemoteException exception) {
@@ -323,13 +289,13 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int startVideoStream(long cameraType, long sessionId) {
+    public int startVideoStream(String sensorId, long sessionId) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.startStream(cameraType, sessionId);
+            sCarDashcamService.startStream(sensorId, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
             return ERROR_REMOTE_ERROR;
@@ -358,31 +324,15 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public int stopVideoStream(long cameraId, long sessionId) {
+    public int stopVideoStream(String sensorId, long sessionId) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
 
         try {
-            sCarDashcamService.stopStream(cameraId, sessionId);
+            sCarDashcamService.stopStream(sensorId, sessionId);
             return ERROR_NONE;
         } catch (RemoteException exception) {
-            return ERROR_REMOTE_ERROR;
-        }
-    }
-
-    @Override
-    public int returnFrameBuffer(long cameraId,
-            SensorFrameDescriptor carDashcamBufferDescriptor) {
-        if (!isRemoteAvailable()) {
-            return ERROR_DISCONNECTED;
-        }
-
-        try {
-            sCarDashcamService.returnFrameBuffer(cameraId, carDashcamBufferDescriptor);
-            return ERROR_NONE;
-        } catch (RemoteException exception) {
-            Log.e(TAG, "returnFrameBuffer fails! " + carDashcamBufferDescriptor.getId());
             return ERROR_REMOTE_ERROR;
         }
     }
@@ -457,7 +407,7 @@ public final class DashcamManager implements IDashcamManager {
     }
 
     @Override
-    public long startRecordings(RecordingRequest recordingRequest) {
+    public long startRecording(RecordingRequest recordingRequest) {
         if (!isRemoteAvailable()) {
             return ERROR_DISCONNECTED;
         }
@@ -539,6 +489,20 @@ public final class DashcamManager implements IDashcamManager {
             Log.e(TAG, "deleteRecording: RemoteException");
             return ERROR_REMOTE_ERROR;
         }
+    }
+
+    @Nullable
+    @Override
+    public Bitmap getThumbnailFromUri(@NonNull Uri thumbnailUri) {
+        ContentResolver resolver = mContext.getContentResolver();
+        try (InputStream inputStream = resolver.openInputStream(thumbnailUri)) {
+            if (inputStream != null) {
+                return BitmapFactory.decodeStream(inputStream);
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "Error getting thumbnail from URI: " + thumbnailUri, e);
+        }
+        return null;
     }
 
     @Override
@@ -640,11 +604,11 @@ public final class DashcamManager implements IDashcamManager {
                 Environment.DIRECTORY_RECORDINGS);
         List<SharableRecording> sharableRecordings = new ArrayList<>();
 
-        Map<Long, Set<String>> mapCameraSegments = new HashMap<>();
-        Map<Long, TreeMap<Long, String>> mapCameraEvents = new HashMap<>();
+        Map<String, Set<String>> mapCameraSegments = new HashMap<>();
+        Map<String, TreeMap<Long, String>> mapCameraEvents = new HashMap<>();
 
         for (Recording recording : recordings) {
-            long cameraId = recording.getSensorId();
+            String cameraId = recording.getSensorId();
             Set<String> recordingSegments = recording.getRecordedSegments().keySet();
             mapCameraSegments
                     .computeIfAbsent(cameraId, (key) -> new HashSet<>())
@@ -663,9 +627,10 @@ public final class DashcamManager implements IDashcamManager {
         long startTime = Objects.requireNonNull(earliestRecording).getStartTimestampMs();
         String dateString = dateFormat.format(new Date(startTime));
 
-        for (Map.Entry<Long, Set<String>> entry : mapCameraSegments.entrySet()) {
-            long cameraId = entry.getKey();
-            Set<String> segmentPaths = entry.getValue();
+        for (Map.Entry<String, Set<String>> entry : mapCameraSegments.entrySet()) {
+            String cameraId = entry.getKey();
+            Set<Uri> segmentUris = entry.getValue().stream().map(Uri::parse).collect(
+                    Collectors.toSet());
             TreeMap<Long, String> eventMap = mapCameraEvents.get(cameraId);
 
             String firstTrigger = "";
@@ -673,15 +638,17 @@ public final class DashcamManager implements IDashcamManager {
                 firstTrigger = eventMap.firstEntry().getValue();
             }
 
-            File videoFile = new File(new File(externalStoragePublicDirectory, "dashcam"),
+            String sharedDirectory =
+                    mContext.getResources().getString(R.string.shared_recordings_directory);
+            File videoFile = new File(new File(externalStoragePublicDirectory, sharedDirectory),
                     dateString + "-" + firstTrigger + "_" + cameraId + ".mp4");
-            String combinedVideoPath = VideoUtils.combineMp4Segments(mContext, segmentPaths,
+            String combinedVideoPath = VideoUtils.combineMp4Segments(mContext, segmentUris,
                     videoFile.getAbsolutePath());
 
             // Metadata to Json
             String json = ShareUtils.convertM3u8ToJson(eventMap);
 
-            File jsonFile = new File(new File(externalStoragePublicDirectory, "dashcam"),
+            File jsonFile = new File(new File(externalStoragePublicDirectory, sharedDirectory),
                     dateString + "-" + firstTrigger + "_" + cameraId + ".json");
             try (FileWriter fileWriter = new FileWriter(jsonFile)) {
                 fileWriter.write(json);

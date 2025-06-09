@@ -31,6 +31,7 @@ public class ErrorStatus implements Parcelable {
     public static final long INVALID_SERVICE = -4;
     public static final long RECORDING = -5;
     public static final long INVALID_REQUEST = -6;
+    public static final long SENSOR_UNAVAILABLE = -7;
 
     private int mError = NO_ERROR;
 

@@ -149,11 +149,9 @@ public class RecordingPlayer {
         if (recordings != null && !recordings.isEmpty()) {
             for (Recording recording : recordings) {
                 Map<String, Long> fileTimeMap = recording.getRecordedSegments();
-                if (fileTimeMap != null) {
-                    for (Map.Entry<String, Long> entry : fileTimeMap.entrySet()) {
-                        // Make timestamps an offset and not an absolute timestamp.
-                        mSegmentTimeMap.put(entry.getValue() - mStartTimeStampMs, entry.getKey());
-                    }
+                for (Map.Entry<String, Long> entry : fileTimeMap.entrySet()) {
+                    // Make timestamps an offset and not an absolute timestamp.
+                    mSegmentTimeMap.put(entry.getValue() - mStartTimeStampMs, entry.getKey());
                 }
             }
         }
@@ -294,17 +292,17 @@ public class RecordingPlayer {
             return true;
         });
 
-        Uri segmentUri = Uri.fromFile(new File(mCurrentSegmentPath));
+        Uri segmentContentUri = Uri.parse(mCurrentSegmentPath);
 
         try {
-            mMediaPlayer.setDataSource(mContext, segmentUri);
+            mMediaPlayer.setDataSource(mContext, segmentContentUri);
             mMediaPlayer.setVideoScalingMode(VIDEO_SCALING_MODE_SCALE_TO_FIT);
             mMediaPlayer.prepareAsync();
             mPlaybackState = new PlaybackState(PLAYING, mCurrentTimeMs, mTotalTimeMs,
                     mStartTimeStampMs);
             mPlaybackStateLiveData.postValue(mPlaybackState);
         } catch (IOException | IllegalStateException e) {
-            Log.e(TAG, "Error preparing MediaPlayer for segment: " + segmentUri, e);
+            Log.e(TAG, "Error preparing MediaPlayer for segment: " + segmentContentUri, e);
             reset();
             mPlaybackState = new PlaybackState(ERROR, mCurrentTimeMs, mTotalTimeMs,
                     mStartTimeStampMs);
@@ -316,7 +314,9 @@ public class RecordingPlayer {
         mIsPlaying = false;
         mHandler.removeCallbacks(mRunnable);
         mCurrentSegmentIndex = 0;
-        mCurrentSegmentPath = mSegments.get(mCurrentSegmentIndex);
+        if (!mSegments.isEmpty()) {
+            mCurrentSegmentPath = mSegments.get(mCurrentSegmentIndex);
+        }
         mCurrentTimeMs = 0;
         mOffset = 0;
     }

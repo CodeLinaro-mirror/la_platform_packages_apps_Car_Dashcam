@@ -18,9 +18,13 @@ package com.android.car.dashcam.source.data;
 
 import android.car.hardware.CarPropertyValue;
 import android.car.hardware.property.CarPropertyManager;
+import android.util.Log;
+
+import java.util.List;
 
 /** Data source for a VHAL sensor */
-public class VHALSensorDataSource extends SensorDataSource {
+public class VHALSensorDataSource<T> extends SensorDataSource<T> {
+    private static final String TAG = VHALSensorDataSource.class.getSimpleName();
     CarPropertyManager mCarPropertyManager;
 
     CarPropertyManager.CarPropertyEventCallback mCallback =
@@ -28,7 +32,15 @@ public class VHALSensorDataSource extends SensorDataSource {
                 @Override
                 public void onChangeEvent(CarPropertyValue value) {
                     if (value.getStatus() != CarPropertyValue.STATUS_AVAILABLE) return;
-                    mSensorDataCallbacks.forEach(it -> it.onNextValue(value.getValue()));
+                    for (SensorDataCallback<T> callback : mSensorDataCallbacks) {
+                        try {
+                            callback.onNextValue((T) value.getValue());
+                        } catch (Exception e) {
+                            Log.e(TAG, "SensorDataCallback " + callback.getClass().getSimpleName()
+                                    + " failed", e);
+                            mSensorDataCallbacks.remove(callback);
+                        }
+                    }
                 }
 
                 @Override
@@ -37,21 +49,25 @@ public class VHALSensorDataSource extends SensorDataSource {
                 }
             };
 
-    public VHALSensorDataSource(CarPropertyManager carPropertyManager, long propertyId,
+    public VHALSensorDataSource(CarPropertyManager carPropertyManager, int propertyId,
             float sampleRate) {
         super(propertyId);
         mCarPropertyManager = carPropertyManager;
-        mCarPropertyManager.registerCallback(mCallback, (int) propertyId, sampleRate);
+        mCarPropertyManager.registerCallback(mCallback, propertyId, sampleRate);
     }
 
     @Override
-    public void addSensorDataCallback(SensorDataCallback callback) {
-        this.mSensorDataCallbacks.add(callback);
+    public void addSensorDataCallback(SensorDataCallback<T> callback) {
+        if (callback != null) {
+            this.mSensorDataCallbacks.add(callback);
+        }
     }
 
     @Override
-    public void removeSensorDataCallback(SensorDataCallback callback) {
-        this.mSensorDataCallbacks.remove(callback);
+    public void removeSensorDataCallback(SensorDataCallback<T> callback) {
+        if (callback != null) {
+            this.mSensorDataCallbacks.remove(callback);
+        }
     }
 
     @Override

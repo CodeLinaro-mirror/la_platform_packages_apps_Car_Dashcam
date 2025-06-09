@@ -16,104 +16,98 @@
 
 package com.android.car.dashcam.source.frame;
 
-import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
+import android.os.Build;
 import android.util.Log;
-import android.util.Size;
 
+import com.android.car.dashcam.config.Camera;
+import com.android.car.dashcam.config.Config;
+import com.android.car.dashcam.source.SensorGroup;
 import com.android.car.dashcam.source.SensorSource;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 
-/** SensorGroup for Camera2 sensors */
+/**
+ * SensorGroup for Camera2 sensors
+ */
 public class Camera2SensorFrameGroup extends SensorFrameGroup {
 
-    private static final String TAG = Camera2SensorFrameSource.class.getSimpleName();
+    private static final String TAG = Camera2SensorFrameGroup.class.getSimpleName();
+    private final static String PREFIX = "camera2";
     private final CameraManager mCameraManager;
-    private final ConcurrentHashMap<Integer, SensorFrameSource> mCameraTypeToProducerMap =
+    private final Config mConfig;
+    private final ConcurrentHashMap<String, SensorFrameSource> mCameraTypeToProducerMap =
             new ConcurrentHashMap<>();
 
-    static final int CAMERA = 0;
-    static final int LENS = 1;
-
-    public Camera2SensorFrameGroup(CameraManager cameraManager) {
+    public Camera2SensorFrameGroup(CameraManager cameraManager, Config config) {
         mCameraManager = cameraManager;
+        mConfig = config;
     }
 
     @Override
-    public SensorSource getOrCreate(long sensorId) {
+    public SensorSource getOrCreate(String sensorId) {
+        List<String> supportedIds = Arrays.stream(getSupportedIds())
+                .collect(Collectors.toList());
 
-        try {
-            int[] decodedSensorId = decodeId((int) sensorId);
+        if (!supportedIds.contains(sensorId)) return null;
 
-            if (decodedSensorId[CAMERA] < 0) {
-                return null;
-            }
+        SensorFrameSource sensorDataProducer = mCameraTypeToProducerMap.get(sensorId);
 
-            Size[] sizes = mCameraManager
-                    .getCameraCharacteristics(String.valueOf(decodedSensorId[CAMERA]))
-                    .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-                    .getOutputSizes(SurfaceTexture.class);
-
-            Size size = sizes[0];
-
-            SensorFrameSource sensorDataProducer = mCameraTypeToProducerMap.get(sensorId);
-
-            if (sensorDataProducer == null) {
-                sensorDataProducer = new Camera2SensorFrameSource(mCameraManager, sensorId, size);
-                mCameraTypeToProducerMap.put((int) sensorId, sensorDataProducer);
-            }
-
-            return sensorDataProducer;
-        } catch (CameraAccessException e) {
-            Log.e(TAG, "CameraAccessException: " + e);
-            return null;
+        if (sensorDataProducer == null) {
+            Camera configCamera =
+                    mConfig.getCameraConfig().getCameras().stream()
+                            .filter(camera -> camera.getId().equals(sensorId)).
+                            findAny()
+                            .orElse(null);
+            sensorDataProducer =
+                    new Camera2SensorFrameSource(mCameraManager, String.valueOf(parseId(sensorId)),
+                            configCamera);
+            mCameraTypeToProducerMap.put(sensorId, sensorDataProducer);
         }
+
+        return sensorDataProducer;
     }
 
     @Override
-    public long[] getMemberIds() {
+    public String[] getMemberIds() {
         if (mCameraManager == null) {
             Log.e(TAG, "mCameraManager == null");
-            return new long[0];
+            return new String[0];
         }
 
         return mCameraTypeToProducerMap.keySet().stream()
-                .mapToLong(Integer::longValue)
-                .toArray();
+                .collect(Collectors.toUnmodifiableList())
+                .toArray(new String[0]);
     }
 
     @Override
-    public long[] getSupportedIds() {
-        List<Integer> supportedTypes = new ArrayList<>();
+    public String[] getSupportedIds() {
+        List<String> supportedTypes = new ArrayList<>();
+
+        List<String> configuredCameraIds = mConfig.getCameraConfig().getCameras().stream()
+                .map(camera -> camera.getId().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toList());
 
         try {
-            int index = 0;
             for (String cameraId : mCameraManager.getCameraIdList()) {
-                CameraCharacteristics characteristics = mCameraManager.getCameraCharacteristics(
-                        cameraId);
-
-                Integer lensFacing = characteristics.get(CameraCharacteristics.LENS_FACING);
-                if (lensFacing != null) {
-                    int uniqueId = encodeId(index, lensFacing);
-                    supportedTypes.add(uniqueId);
+                String sensorId = buildSensorId(cameraId);
+                if (configuredCameraIds.contains(sensorId)) {
+                    supportedTypes.add(sensorId);
                 }
-                index++;
             }
         } catch (CameraAccessException e) {
             Log.e(TAG, "Error getting camera characteristics", e);
         }
 
-        // Convert the list to an array
-        return supportedTypes.stream()
-                .mapToLong(i -> i)
-                .toArray();
+        return supportedTypes.toArray(new String[0]);
     }
 
     @Override
@@ -122,43 +116,129 @@ public class Camera2SensorFrameGroup extends SensorFrameGroup {
     }
 
     @Override
-    public String getSensorName(long id) {
-        int[] decodedId = decodeId((int) id);
-        int cameraIndex = decodedId[CAMERA];
-        int lens = decodedId[LENS];
+    public String getSensorName(String sensorId) {
+        int cameraId = parseId(sensorId);
         try {
+            CameraCharacteristics characteristics =
+                    mCameraManager.getCameraCharacteristics(String.valueOf(cameraId));
 
-            if (cameraIndex < 0) {
-                return "Invalid";
+            int[] automotiveLensFacingArray;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                automotiveLensFacingArray =
+                        characteristics.get(CameraCharacteristics.AUTOMOTIVE_LENS_FACING);
+                Integer automotiveLocation =
+                        characteristics.get(CameraCharacteristics.AUTOMOTIVE_LOCATION);
+                return getAutomotiveLensFacingString(automotiveLensFacingArray, automotiveLocation);
             }
 
-            return String.format(Locale.getDefault(), "Camera:%s-Lens:%s",
-                    mCameraManager.getCameraIdList()[cameraIndex], getLensFacingString(lens));
-        } catch (CameraAccessException e) {
-            return String.format(Locale.getDefault(), "Camera:%d-Lens:%s", cameraIndex,
-                    getLensFacingString(lens));
+            Integer lensFacing = characteristics.get(CameraCharacteristics.LENS_FACING);
+            if (lensFacing != null) {
+                return getLensFacingString(lensFacing);
+            } else {
+                return "Camera " + cameraId; // Fallback to camera ID
+            }
+
+        } catch (CameraAccessException | IllegalArgumentException e) {
+            Log.w(TAG, "Failed to get camera name: " + e);
+            return "Unknown";
         }
     }
 
-    // Encoding and decoding methods
-    private int encodeId(int cameraType, int lensFacing) {
-        int cameraNumber = cameraType + 1; // Camera numbers start from 1
-        return cameraNumber * 1000 + lensFacing * 10 + 1; // Add 1 to start from 1001
+    private String getAutomotiveLensFacingString(int[] automotiveLensFacingArray,
+                                                 Integer automotiveLocation) {
+        StringBuilder sb = new StringBuilder();
+        List<String> facingDescriptions = new ArrayList<>();
+
+        for (int automotiveLensFacing : automotiveLensFacingArray) {
+            switch (automotiveLensFacing) {
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_EXTERIOR_FRONT:
+                    facingDescriptions.add("Front");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_EXTERIOR_REAR:
+                    facingDescriptions.add("Rear");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_EXTERIOR_LEFT:
+                    facingDescriptions.add("Left");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_EXTERIOR_RIGHT:
+                    facingDescriptions.add("Right");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_EXTERIOR_OTHER:
+                    facingDescriptions.add("Exterior-Other");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_INTERIOR_OTHER:
+                    facingDescriptions.add("Interior-Other");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_INTERIOR_SEAT_ROW_1_LEFT:
+                    facingDescriptions.add("Row1Left");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_INTERIOR_SEAT_ROW_1_CENTER:
+                    facingDescriptions.add("Row1Center");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_INTERIOR_SEAT_ROW_1_RIGHT:
+                    facingDescriptions.add("Row1Right");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_INTERIOR_SEAT_ROW_2_LEFT:
+                    facingDescriptions.add("Row2Left");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_INTERIOR_SEAT_ROW_2_CENTER:
+                    facingDescriptions.add("Row2Center");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_INTERIOR_SEAT_ROW_2_RIGHT:
+                    facingDescriptions.add("Row2Right");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_INTERIOR_SEAT_ROW_3_LEFT:
+                    facingDescriptions.add("Row3Left");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_INTERIOR_SEAT_ROW_3_CENTER:
+                    facingDescriptions.add("Row3Center");
+                    break;
+                case CameraCharacteristics.AUTOMOTIVE_LENS_FACING_INTERIOR_SEAT_ROW_3_RIGHT:
+                    facingDescriptions.add("Row3Right");
+                    break;
+                default:
+                    facingDescriptions.add(String.valueOf(automotiveLensFacing));
+                    break;
+            }
+        }
+
+        sb.append(String.join(", ", facingDescriptions));
+
+        if (automotiveLocation != null) {
+            sb.append("-").append(getAutomotiveLocationString(automotiveLocation));
+        }
+
+        return sb.toString();
     }
 
-    static int[] decodeId(int uniqueId) {
-        int lensFacing = (uniqueId % 1000) / 10; // No need to subtract anything
-        int cameraNumber = (uniqueId / 1000);
-        int cameraId = cameraNumber - 1; // Convert back to 0-based index
-        return new int[]{cameraId, lensFacing};
+    private String getAutomotiveLocationString(int automotiveLocation) {
+        return switch (automotiveLocation) {
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_INTERIOR -> "Interior";
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_EXTERIOR_OTHER -> "Exterior-Other";
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_EXTERIOR_FRONT -> "Exterior-Front";
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_EXTERIOR_REAR -> "Exterior-Rear";
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_EXTERIOR_LEFT -> "Exterior-Left";
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_EXTERIOR_RIGHT -> "Exterior-Right";
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_EXTRA_OTHER -> "Extra-Other";
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_EXTRA_FRONT -> "Extra-Front";
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_EXTRA_REAR -> "Extra-Rear";
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_EXTRA_LEFT -> "Extra-Left";
+            case CameraCharacteristics.AUTOMOTIVE_LOCATION_EXTRA_RIGHT -> "Extra-Right";
+            default -> "Location Unknown: " + automotiveLocation;
+        };
     }
 
     private String getLensFacingString(int lensFacing) {
         return switch (lensFacing) {
             case CameraCharacteristics.LENS_FACING_FRONT -> "Front";
-            case CameraCharacteristics.LENS_FACING_BACK -> "Back";
+            case CameraCharacteristics.LENS_FACING_BACK -> "Rear";
             case CameraCharacteristics.LENS_FACING_EXTERNAL -> "External";
             default -> "Unknown";
         };
+    }
+
+    @Override
+    public String getPrefix() {
+        return PREFIX;
     }
 }

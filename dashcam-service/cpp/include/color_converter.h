@@ -8,43 +8,26 @@
 extern "C" {
 #endif
 
-JNIEXPORT void JNICALL
-Java_com_android_car_dashcam_utils_FrameUtils_convertRgbToYuvNative(
-        JNIEnv* env,
-        jclass /* clazz */,
-        jobject rgbBuffer,
-        jint srcWidth,
-        jint rgbHeight,
-        jobject yuvBuffer,
-        jint yuvWidth,
-        jint destHeight);
-
 extern "C" JNIEXPORT void JNICALL
-Java_com_android_car_dashcam_utils_FrameUtils_convertHardwareBufferToYuvNative(
+Java_com_android_car_dashcam_utils_FrameUtils_convertRGBAToYuvNative(
         JNIEnv* env,
         jclass /* clazz */,
-        jobject hardwareBufferRGB,
-        jint srcWidth,
-        jint rgbHeight,
+        jobject hardwareBufferRGBA,
         jobject yuvBuffer,
         jint yuvWidth,
-        jint destHeight,
+        jint yuvHeight,
         jint yuvStride);
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_android_car_dashcam_utils_FrameUtils_convertImageToRGBANative(
+Java_com_android_car_dashcam_utils_FrameUtils_convertYUVToRGBANative(
         JNIEnv* env,
         jclass /* clazz */,
         jobject inputBuffer,
         jint inputFormat,
-        jint inputWidth,
         jint inputHeight,
         jobject outputBuffer,
         jint outputWidth,
         jint outputHeight);
-
-void convertRgbToYuv(const uint8_t* rgbData, int rgbWidth, int rgbHeight,
-                     uint8_t* yuvData, int yuvWidth, int yuvHeight);
 
 #ifdef __cplusplus
 }

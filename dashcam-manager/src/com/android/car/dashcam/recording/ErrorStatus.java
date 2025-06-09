@@ -22,7 +22,7 @@ import android.os.Parcelable;
 import androidx.annotation.NonNull;
 
 /** Wrapper for recording error */
-class ErrorStatus implements Parcelable {
+public class ErrorStatus implements Parcelable {
 
     public static final int NO_ERROR = 0;
     public static final int INVALID_SENSOR = -1;

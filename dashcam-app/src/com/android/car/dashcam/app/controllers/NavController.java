@@ -26,8 +26,6 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.IntDef;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.cardview.widget.CardView;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LifecycleOwner;
@@ -42,15 +40,15 @@ public class NavController extends Controller {
     private static final String TAG = NavController.class.getSimpleName();
     private static final String NAV_STATE_KEY = "nav_state";
     private final Stack<Integer> mNavStack = new Stack<>();
-    private @NavState int mCurrentNavState = NO_VIEW;
+    private @NavState int mCurrentNavState = MESSAGE_VIEW;
     private NavStateListener mNavStateListener;
 
-    public static final int NO_VIEW = 0;
+    public static final int MESSAGE_VIEW = 0;
     public static final int LIVE_VIEW = 1;
     public static final int RECORDINGS_VIEW = 2;
     public static final int SETTINGS_VIEW = 3;
 
-    @IntDef(value = {NO_VIEW, LIVE_VIEW, RECORDINGS_VIEW, SETTINGS_VIEW})
+    @IntDef(value = {MESSAGE_VIEW, LIVE_VIEW, RECORDINGS_VIEW, SETTINGS_VIEW})
     public @interface NavState { }
 
     public interface NavStateListener {
@@ -94,9 +92,9 @@ public class NavController extends Controller {
     @Override
     public void restoreInstanceState(Bundle inState) {
         if (inState != null) {
-            mCurrentNavState = inState.getInt(NAV_STATE_KEY, NO_VIEW);
+            mCurrentNavState = inState.getInt(NAV_STATE_KEY, LIVE_VIEW);
         } else {
-            mCurrentNavState = NO_VIEW;
+            mCurrentNavState = LIVE_VIEW;
         }
 
         updateUIForSelectedNavItem();

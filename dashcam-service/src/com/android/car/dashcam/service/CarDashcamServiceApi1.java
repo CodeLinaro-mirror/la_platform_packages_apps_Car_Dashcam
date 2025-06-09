@@ -16,6 +16,7 @@
 
 package com.android.car.dashcam.service;
 
+import android.content.Context;
 import android.os.RemoteException;
 
 import com.android.car.dashcam.recording.IRecordingDeleteResultListener;
@@ -28,7 +29,6 @@ import com.android.car.dashcam.source.ISnapshotCallback;
 import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.ISensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.utils.ExternalStorageUtils;
 
 import java.util.List;
@@ -38,10 +38,12 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     private final IRecorderModule mRecorderModule;
     private final IStreamModule mStreamModule;
     private final ITriggerModule mTriggerModule;
+    private final Context mContext;
 
-    public CarDashcamServiceApi1(IRecorderModule recorderModule,
+    public CarDashcamServiceApi1(Context context, IRecorderModule recorderModule,
             IStreamModule streamModule,
             ITriggerModule triggerModule) {
+        this.mContext = context;
         this.mRecorderModule = recorderModule;
         this.mStreamModule = streamModule;
         this.mTriggerModule = triggerModule;
@@ -49,7 +51,7 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
 
     @Override
     public boolean isStorageAvailable() {
-        return ExternalStorageUtils.isExternalStorageWritable();
+        return ExternalStorageUtils.isStorageWritable(mContext);
     }
 
     @Override
@@ -70,13 +72,13 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     }
 
     @Override
-    public long[] startRecordings(List<RecordingRequest> recordingRequest) throws RemoteException {
-        return mRecorderModule.startRecordings(recordingRequest);
+    public long[] startRecordings(List<RecordingRequest> recordingRequests) throws RemoteException {
+        return mRecorderModule.startRecordings(recordingRequests);
     }
 
     @Override
-    public Recording stopRecording(long session) throws RemoteException {
-        return mRecorderModule.stopRecording(session);
+    public Recording stopRecording(long sessionId) throws RemoteException {
+        return mRecorderModule.stopRecording(sessionId);
     }
 
     @Override
@@ -101,7 +103,7 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     }
 
     @Override
-    public CameraDescription getCameraDescription(long sensorId) throws RemoteException {
+    public CameraDescription getCameraDescription(String sensorId) throws RemoteException {
         return mStreamModule.getCameraDescription(sensorId);
     }
 
@@ -117,42 +119,37 @@ public class CarDashcamServiceApi1 extends ICarDashcamServiceApi1.Stub {
     }
 
     @Override
-    public void previewStartCameraSurface(OutputSurface outputSurface, long cameraType,
+    public void previewStartCameraSurface(OutputSurface outputSurface, String sensorId,
             long sessionId) throws RemoteException {
-        mStreamModule.previewStartCameraSurface(outputSurface, cameraType, sessionId);
+        mStreamModule.previewStartCameraSurface(outputSurface, sensorId, sessionId);
     }
 
     @Override
-    public void previewStopCameraSurface(long cameraType, long sessionId) throws RemoteException {
-        mStreamModule.previewStopCameraSurface(cameraType, sessionId);
+    public void previewStopCameraSurface(OutputSurface outputSurface, String sensorId,
+            long sessionId) throws RemoteException {
+        mStreamModule.previewStopCameraSurface(outputSurface, sensorId, sessionId);
     }
 
     @Override
-    public void setStreamCallback(long cameraType, long sessionId, ISensorFrameCallback callback)
+    public void setStreamCallback(String sensorId, long sessionId, ISensorFrameCallback callback)
             throws RemoteException {
-        mStreamModule.setStreamCallback(cameraType, sessionId, callback);
+        mStreamModule.setStreamCallback(sensorId, sessionId, callback);
     }
 
     @Override
-    public void removeStreamCallback(long cameraType, long sessionId, ISensorFrameCallback callback)
+    public void removeStreamCallback(String sensorId, long sessionId, ISensorFrameCallback callback)
             throws RemoteException {
-        mStreamModule.removeStreamCallback(cameraType, sessionId, callback);
+        mStreamModule.removeStreamCallback(sensorId, sessionId, callback);
     }
 
     @Override
-    public void returnFrameBuffer(long cameraType, SensorFrameDescriptor buffer)
-            throws RemoteException {
-        mStreamModule.returnFrameBuffer(cameraType, buffer);
+    public void stopStream(String sensorId, long sessionId) throws RemoteException {
+        mStreamModule.stopStream(sensorId, sessionId);
     }
 
     @Override
-    public void stopStream(long cameraType, long sessionId) throws RemoteException {
-        mStreamModule.stopStream(cameraType, sessionId);
-    }
-
-    @Override
-    public void startStream(long cameraType, long sessionId) throws RemoteException {
-        mStreamModule.startStream(cameraType, sessionId);
+    public void startStream(String sensorId, long sessionId) throws RemoteException {
+        mStreamModule.startStream(sensorId, sessionId);
     }
 
     @Override

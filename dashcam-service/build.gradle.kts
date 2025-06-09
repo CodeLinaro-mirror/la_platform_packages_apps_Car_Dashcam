@@ -19,6 +19,7 @@ import javax.xml.validation.SchemaFactory
 import org.xml.sax.SAXException
 
 plugins {
+    kotlin("android")
     id("com.android.application")
     id("aaosApps.buildLogic")
 }
@@ -32,10 +33,10 @@ android {
 
     defaultConfig {
         applicationId = applicationID
-        minSdk = 34
+        minSdk = 31
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.0.4"
+        versionCode = 5
+        versionName = "0.0.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -46,24 +47,17 @@ android {
     }
 
     buildTypes {
-        release {
-            isMinifyEnabled = true
-            externalNativeBuild { cmake { cppFlags += listOf("-O3", "-DNDEBUG") } }
-        }
         debug {
-            isMinifyEnabled = false
-            initWith(buildTypes.getByName("debug"))
             isJniDebuggable = true
-            externalNativeBuild { ndkBuild { cFlags += listOf("-DDEBUG=1") } }
         }
     }
 
     sourceSets {
         getByName("main") {
+            kotlin.srcDirs("src")
             java.srcDirs("src")
             aidl.srcDirs("src")
             res.srcDirs("res")
-            jni.srcDirs("cpp")
             manifest.srcFile("AndroidManifest.xml")
         }
 
@@ -109,30 +103,30 @@ android {
 }
 
 dependencies {
-    implementation("androidx.annotation:annotation:1.8.2")
-    implementation("androidx.core:core:1.12.0")
-    implementation("androidx.recyclerview:recyclerview:1.3.2")
-    implementation("androidx.lifecycle:lifecycle-livedata:2.6.2")
-    implementation("androidx.lifecycle:lifecycle-viewmodel:2.6.2")
+    implementation(libs.androidx.annotation)
+    implementation(libs.androidx.core)
+    implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.lifecycle.livedata)
+    implementation(libs.androidx.lifecycle.viewmodel)
 
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("androidx.test.ext:junit:1.1.5")
-    testImplementation("androidx.test.espresso:espresso-core:3.5.1")
-    testImplementation("androidx.test:runner:1.5.1")
-    testImplementation("androidx.test:rules:1.6.1")
-    testImplementation("com.google.truth:truth:1.4.0")
-    testImplementation("org.mockito:mockito-core:5.+")
-    testImplementation("org.robolectric:robolectric:4.10")
+    testImplementation(libs.junit)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.androidx.espresso.core)
+    testImplementation(libs.androidx.test.runner)
+    testImplementation(libs.androidx.test.rules)
+    testImplementation(libs.google.truth)
+    testImplementation(libs.mockito.core)
+    testImplementation(libs.robolectric)
     testImplementation(project(":car-dashcam-service"))
 
-    androidTestImplementation("junit:junit:4.13.2")
-    androidTestImplementation("androidx.test.ext:junit:1.1.5")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
-    androidTestImplementation("androidx.test:runner:1.5.1")
-    androidTestImplementation("androidx.test:rules:1.6.1")
-    androidTestImplementation("com.google.truth:truth:1.4.0")
-    androidTestImplementation("org.mockito:mockito-android:5.+")
-    androidTestImplementation("org.robolectric:robolectric:4.10")
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.google.truth)
+    androidTestImplementation(libs.mockito.android)
+    androidTestImplementation(libs.robolectric)
     androidTestImplementation(project(":car-dashcam-service"))
 
     compileOnly(files(gradle.extra["lib_car_system_stubs"]))

@@ -20,7 +20,7 @@ import android.os.Parcel;
 import android.os.Parcelable;
 
 public class SnapshotRequest implements Parcelable {
-    public long mCameraId;
+    public String mCameraId;
     /**
      * The interval in milliseconds between snapshots (0 for single shot).
      */
@@ -30,21 +30,21 @@ public class SnapshotRequest implements Parcelable {
      */
     public boolean isRepeating;
 
-    public SnapshotRequest(long cameraId, long intervalMs, boolean isRepeating) {
+    public SnapshotRequest(String cameraId, long intervalMs, boolean isRepeating) {
         mCameraId = cameraId;
         mIntervalMs = intervalMs;
         this.isRepeating = isRepeating;
     }
 
     public SnapshotRequest(Parcel in) {
-        mCameraId = in.readLong();
+        mCameraId = in.readString();
         mIntervalMs = in.readLong();
         isRepeating = in.readBoolean();
     }
 
     @Override
     public void writeToParcel(Parcel dest, int flags) {
-        dest.writeLong(mCameraId);
+        dest.writeString(mCameraId);
         dest.writeLong(mIntervalMs);
         dest.writeBoolean(isRepeating);
     }

@@ -16,6 +16,10 @@
 
 package com.android.car.dashcam.sink.frame;
 
+import android.media.MediaCodecInfo;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
+
 import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 
 /**
@@ -26,11 +30,15 @@ public interface IFrameRecorder {
     int BIT_RATE = 6_000_000;
     int I_FRAME_S = 1;
     int FRAME_RATE = 24;
+    String CODEC = MediaFormat.MIMETYPE_VIDEO_AVC;
+    /** Deprecated but flexible introduces nv21/nv12 ambiguity and complexities */
+    int COLOR_SPACE = MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar;
+    int OUTPUT_FORMAT = MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4;
 
     /** Called when new frame should be recorded */
     void onNewFrame(SensorFrameDescriptor buffer);
 
-    /** Start recording incoming frames*/
+    /** Start recording incoming frames */
     void start();
 
     /** Stop recording incoming frames */

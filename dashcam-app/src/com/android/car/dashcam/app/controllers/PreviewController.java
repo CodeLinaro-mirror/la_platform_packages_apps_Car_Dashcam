@@ -62,6 +62,7 @@ public class PreviewController extends Controller {
     private long mCurrentTimeMs;
     private Runnable mCounterRunnable;
     private final Handler mHandler;
+    private OutputSurface mOutputSurface;
 
     public PreviewController(ViewGroup container,
             CameraPickerController cameraPickerController, HeaderController headerController,
@@ -111,10 +112,10 @@ public class PreviewController extends Controller {
 
         int colorBackgroundRes = R.color.surface_container_high;
         int iconTint = R.color.on_secondary_container;
-        Drawable clipsIcon =  ResourcesCompat.getDrawable(mContainer.getResources(),
+        Drawable clipsIcon = ResourcesCompat.getDrawable(mContainer.getResources(),
                 R.drawable.ic_nav_history, null);
-        String clipsString =  mContainer.getResources().getString(R.string.nav_label_clips);
-        Drawable settingsIcon =  ResourcesCompat.getDrawable(mContainer.getResources(),
+        String clipsString = mContainer.getResources().getString(R.string.nav_label_clips);
+        Drawable settingsIcon = ResourcesCompat.getDrawable(mContainer.getResources(),
                 R.drawable.ic_nav_settings, null);
 
         mHeaderController.setStartHeaderNavIconAndText(colorBackgroundRes, clipsIcon, iconTint,
@@ -132,15 +133,14 @@ public class PreviewController extends Controller {
         mIsInit = true;
         mDashcamViewModel.createStreamSession();
 
-        // Local rendering using frame callbacks instead of passing the surface over IPC.
-        mDashcamViewModel.setUseLocalRendering(false);
-
         // Start with the front camera selected, if available
+        CameraDescription firstCamera = mDashcamViewModel.getEnabledCameras().isEmpty() ? null :
+                mDashcamViewModel.getEnabledCameras().get(0);
         mDashcamViewModel.setSelectedCamera(mDashcamViewModel.getEnabledCameras()
                 .stream()
                 .filter(it -> it.getName().toLowerCase(Locale.ROOT).contains(START_CAMERA_POSITION))
                 .findAny()
-                .orElse(null));
+                .orElse(firstCamera));
 
         // Set up the camera picker
         setupCameraPicker();
@@ -156,22 +156,23 @@ public class PreviewController extends Controller {
     private void setupSmallPreviews() {
         mSmallPreviewController.cleanup();
 
-        // This has to be called before adding cameras.
-        mSmallPreviewController.setClickListener(this::onCameraSelectionChanged);
-
-        List<CameraDescription> sortedCameras = mDashcamViewModel.getCameras().stream()
-                .sorted(Comparator.comparing(CameraDescription::getName))
-                .toList();
-
         boolean shouldShowThumbnails = mContainer.getContext().getResources().getBoolean(
                 R.bool.show_preview_thumbnails);
 
-        // Add cameras to preview bar
-        for (CameraDescription camera : sortedCameras) {
-            if (shouldShowThumbnails) {
-                mSmallPreviewController.addLivePreview(camera);
-            } else {
-                mSmallPreviewController.addIcon(camera, null, null, false);
+        // This has to be called before adding cameras.
+        mSmallPreviewController.setClickListener(this::onCameraSelectionChanged);
+
+        if (mDashcamViewModel.getCameras() != null) {
+            List<CameraDescription> sortedCameras = mDashcamViewModel.getCameras().stream().sorted(
+                    Comparator.comparing(CameraDescription::getName)).toList();
+
+            // Add cameras to preview bar
+            for (CameraDescription camera : sortedCameras) {
+                if (shouldShowThumbnails) {
+                    mSmallPreviewController.addLivePreview(camera);
+                } else {
+                    mSmallPreviewController.addIcon(camera, null, null, false);
+                }
             }
         }
 
@@ -208,17 +209,14 @@ public class PreviewController extends Controller {
                 .inflate(R.layout.item_surface, mMainSurfaceViewContainer, false);
         mMainSurfaceViewContainer.addView(mMainSurfaceView);
 
-        mMainSurfaceView.getHolder().addCallback(new SurfaceHolder.Callback(){
+
+        mMainSurfaceView.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override
             public void surfaceCreated(@NonNull SurfaceHolder holder) {
                 holder.setFixedSize(width, height);
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface(), camera);
-                } else {
-                    mDashcamViewModel.startPreview(
-                            new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height),
-                            camera);
-                }
+                mOutputSurface =
+                        new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height);
+                mDashcamViewModel.startPreview(mOutputSurface, camera);
             }
 
             @Override
@@ -227,24 +225,13 @@ public class PreviewController extends Controller {
                     holder.setFixedSize(width, height);
                 }
 
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.stopPreviewLocalRenderer(camera);
-                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface(), camera);
-                } else {
-                    mDashcamViewModel.stopPreview(camera);
-                    mDashcamViewModel.startPreview(
-                            new OutputSurface(mMainSurfaceView.getSurfaceControl(), width, height),
-                            camera);
-                }
+                mDashcamViewModel.stopPreview(mOutputSurface, camera);
+                mDashcamViewModel.startPreview(mOutputSurface, camera);
             }
 
             @Override
             public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.stopPreviewLocalRenderer(camera);
-                } else {
-                    mDashcamViewModel.stopPreview(camera);
-                }
+                mDashcamViewModel.stopPreview(mOutputSurface, camera);
             }
         });
     }
@@ -253,7 +240,8 @@ public class PreviewController extends Controller {
         mCameraPickerController.updateCameraState(selectedCamera, SELECTED);
 
         // Stop all previews.
-        mDashcamViewModel.getEnabledCameras().forEach(mDashcamViewModel::stopPreview);
+        mDashcamViewModel.getEnabledCameras().forEach(camera ->
+                mDashcamViewModel.stopPreview(mOutputSurface, camera));
 
         mDashcamViewModel.setSelectedCamera(selectedCamera);
 
@@ -267,19 +255,46 @@ public class PreviewController extends Controller {
         setupSmallPreviews();
     }
 
-    private void onRecordingStateChanged(RecordingState recordingState) {
-        List<RecordingState> states = mDashcamViewModel.getRecordingStates();
-        boolean isRecording =
-                states.stream().anyMatch(it -> it.getState() == RecordingState.STATE_RECORDING);
-        if (recordingState.getState() == RecordingState.STATE_RECORDING) {
-            if (mHeaderText != null) mHeaderText.setVisibility(View.VISIBLE);
-            startCounting(recordingState);
+    private void onRecordingStateChanged(RecordingState individualCameraState) {
+        List<RecordingState> allCameraStates = mDashcamViewModel.getRecordingStates();
+        boolean isAnyCameraActuallyRecording = false;
+        RecordingState activeRecordingSampleForTimer = null;
+
+        if (allCameraStates != null) {
+            for (RecordingState rs : allCameraStates) {
+                if (rs.getState() == RecordingState.STATE_RECORDING) {
+                    isAnyCameraActuallyRecording = true;
+                    if (individualCameraState.getSensorId() != null &&
+                            individualCameraState.getSensorId().equals(rs.getSensorId()) &&
+                            individualCameraState.getState() == RecordingState.STATE_RECORDING) {
+                        activeRecordingSampleForTimer = individualCameraState;
+                    } else if (activeRecordingSampleForTimer == null) {
+                        activeRecordingSampleForTimer = rs;
+                    }
+                }
+            }
+        }
+
+        if (!isAnyCameraActuallyRecording
+                && individualCameraState.getState() == RecordingState.STATE_RECORDING) {
+            isAnyCameraActuallyRecording = true;
+            activeRecordingSampleForTimer = individualCameraState;
+        }
+
+        if (isAnyCameraActuallyRecording) {
+            if (mHeaderText != null) {
+                mHeaderText.setVisibility(View.VISIBLE);
+            }
+            startCounting(activeRecordingSampleForTimer);
         } else {
-            if (mHeaderText != null) mHeaderText.setVisibility(View.GONE);
-            if (!isRecording) stopCounting();
+            if (mHeaderText != null) {
+                mHeaderText.setVisibility(View.GONE);
+            }
+            if (mIsCounting) {
+                stopCounting();
+            }
         }
     }
-
     private void startCounting(RecordingState recordingState) {
         if (mIsCounting) return;
 
@@ -313,10 +328,20 @@ public class PreviewController extends Controller {
     }
 
     private void updateCounter(long timeMs) {
-        long currentMinutes = (timeMs / 1000) / 60;
+        long currentHours = (timeMs / 1000) / 3600;
+        long currentMinutes = ((timeMs / 1000) % 3600) / 60;
         long currentSeconds = (timeMs / 1000) % 60;
-        String formattedCurrentTime = String.format(Locale.getDefault(), "%02d:%02d",
-                currentMinutes, currentSeconds);
+
+        String formattedCurrentTime;
+
+        if (currentHours > 0) {
+            formattedCurrentTime = String.format(Locale.getDefault(), "%02d:%02d:%02d",
+                    currentHours, currentMinutes, currentSeconds);
+        } else {
+            formattedCurrentTime = String.format(Locale.getDefault(), "%02d:%02d",
+                    currentMinutes, currentSeconds);
+        }
+
         if (mHeaderText != null) {
             mHeaderText.setText(formattedCurrentTime);
         }
@@ -327,9 +352,10 @@ public class PreviewController extends Controller {
      */
     @Override
     public void cleanup() {
-        for (CameraDescription camera : mDashcamViewModel.getCameras()) {
-            mDashcamViewModel.stopPreviewLocalRenderer(camera);
-            mDashcamViewModel.stopPreview(camera);
+        if (mDashcamViewModel.getCameras() != null) {
+            for (CameraDescription camera : mDashcamViewModel.getCameras()) {
+                mDashcamViewModel.stopPreview(mOutputSurface, camera);
+            }
         }
 
         release();
@@ -344,6 +370,8 @@ public class PreviewController extends Controller {
             mMainSurfaceView.getHolder().getSurface().release();
         }
 
+        mDashcamViewModel.stopPreview(mOutputSurface, mDashcamViewModel.getSelectedCamera());
+        mMainSurfaceViewContainer.removeAllViews();
         mSmallPreviewController.cleanup();
     }
 }

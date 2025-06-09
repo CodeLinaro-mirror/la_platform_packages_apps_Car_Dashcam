@@ -85,7 +85,7 @@ public class SensorFrameCallback extends ISensorFrameCallback.Stub {
     public void onStreamEvent(int event) throws RemoteException {
     }
 
-    /** Called when a new frame arrives */
+    /** Called when a new frame arrives. Buffer MUST be in RGBA_8888 */
     @Override
     public void onNewFrame(SensorFrameDescriptor buffer) throws RemoteException {
     }

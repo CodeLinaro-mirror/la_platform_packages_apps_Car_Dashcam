@@ -20,51 +20,122 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.os.Handler;
 import android.util.Log;
+
+import androidx.annotation.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Data source for a SensorManager sensor */
-public class SensorManagerDataSource extends SensorDataSource implements SensorEventListener {
-    SensorManager mSensorManager;
-    Sensor mSensor;
+public class SensorManagerDataSource extends SensorDataSource<List<Float>>
+        implements SensorEventListener {
 
-    public SensorManagerDataSource(SensorManager sensorManager, long sensorId) {
-        super((int) sensorId);
+    private static final String TAG = SensorManagerDataSource.class.getSimpleName();
+
+    private final SensorManager mSensorManager;
+    private final Sensor mSensor;
+    private boolean mIsRegistered = false;
+
+    /**
+     * Creates a data source for a specific hardware sensor.
+     *
+     * @param sensorManager System SensorManager instance. Cannot be null.
+     * @param sensorType    The Sensor.TYPE_* constant for the desired sensor.
+     * @param handler       The Handler for the thread where onSensorChanged events should be
+     *                      delivered. Cannot be null.
+     */
+    public SensorManagerDataSource(@NonNull SensorManager sensorManager, int sensorType,
+            @NonNull Handler handler) {
+        super(sensorType); // Pass sensorType as the ID
         this.mSensorManager = sensorManager;
-        mSensor = sensorManager.getDefaultSensor((int) sensorId, true);
-        Log.v("SensorManagerDataSource", "mSensor: " + mSensor);
-        mSensorManager.registerListener(this, mSensor, SensorManager.SENSOR_DELAY_UI);
+
+        // Get the default sensor for the requested type
+        // Using wakeUp=false (default) is usually fine for continuous data like IMU
+        mSensor = sensorManager.getDefaultSensor(sensorType);
+        Log.i(TAG, "SensorManagerDataSource created for type " + sensorType + ". Sensor found: " + (
+                mSensor != null ? mSensor.getName() : "NULL"));
+
+        if (mSensor != null) {
+            // Register the listener to receive events on the specified handler thread
+            mIsRegistered = mSensorManager.registerListener(
+                    this,
+                    mSensor,
+                    SensorManager.SENSOR_DELAY_GAME,
+                    handler
+            );
+
+            if (!mIsRegistered) {
+                Log.e(TAG, "FAILED to register listener for sensor: " + mSensor.getName());
+            }
+        } else {
+            Log.e(TAG, "Could not find default sensor for type: " + sensorType);
+            // When isRunning for data source is set up, we can use this to say false
+        }
     }
 
     @Override
-    public void addSensorDataCallback(SensorDataCallback callback) {
-        this.mSensorDataCallbacks.add(callback);
+    public void addSensorDataCallback(SensorDataCallback<List<Float>> callback) {
+        if (callback != null) {
+            this.mSensorDataCallbacks.add(callback);
+        }
     }
 
     @Override
-    public void removeSensorDataCallback(SensorDataCallback callback) {
-        this.mSensorDataCallbacks.remove(callback);
+    public void removeSensorDataCallback(SensorDataCallback<List<Float>> callback) {
+        if (callback != null) {
+            this.mSensorDataCallbacks.remove(callback);
+        }
     }
 
     @Override
-    void cleanup() {
-        mSensorManager.unregisterListener(this);
+    public void cleanup() {
+        if (mSensorManager != null && mSensor != null && mIsRegistered) {
+            Log.i(TAG, "Unregistering listener for sensor: " + mSensor.getName());
+            mSensorManager.unregisterListener(this, mSensor);
+            mIsRegistered = false;
+        }
+        this.mSensorDataCallbacks.clear();
     }
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        // We need to convert float[] to List<Float> for NumberArrayArithmetic.
-        float[] eventValues = event.values;
-        List<Float> floatValues = new ArrayList<>();
-        for (float value : eventValues) {
-            floatValues.add(value);
+        if (event == null || event.values == null) {
+            Log.w(TAG, "Received null event or values in onSensorChanged");
+            return;
         }
-        mSensorDataCallbacks.forEach(callback -> callback.onNextValue(floatValues));
+
+        // Basic check if event is from the expected sensor
+        if (mSensor != null && event.sensor.getType() != mSensor.getType()) {
+            Log.w(TAG, "Received event from unexpected sensor type: " + event.sensor.getType());
+            return;
+        }
+
+        // Convert float[] to List<Float>
+        // Creating new list each time. Could optimize with pooling/reuse if performance critical.
+        float[] eventValues = event.values;
+        List<Float> floatList = new ArrayList<>(eventValues.length);
+        for (float value : eventValues) {
+            floatList.add(value); // Autoboxing
+        }
+        if (mSensorDataCallbacks.isEmpty()) {
+            return;
+        }
+
+        for (SensorDataCallback<List<Float>> callback : mSensorDataCallbacks) {
+            try {
+                callback.onNextValue(floatList);
+            } catch (Exception e) {
+                Log.e(TAG, "SensorDataCallback " + callback.getClass().getSimpleName()
+                                + " failed", e);
+                mSensorDataCallbacks.remove(callback);
+            }
+        }
     }
 
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        Log.d(TAG, "onAccuracyChanged for sensor: " + sensor.getName() + ", accuracy: " + accuracy);
     }
 }

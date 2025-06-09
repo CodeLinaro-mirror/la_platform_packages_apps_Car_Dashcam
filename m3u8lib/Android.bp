@@ -27,7 +27,7 @@ android_library {
     name: "m3u8lib",
     owner: "google",
 
-    min_sdk_version: "33",
+    min_sdk_version: "31",
     target_sdk_version: "33",
     sdk_version: "33",
 

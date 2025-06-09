@@ -16,28 +16,36 @@
 
 package com.android.car.dashcam.service;
 
+import android.car.Car;
 import android.content.Context;
+import android.hardware.camera2.CameraManager;
 import android.os.Binder;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.RemoteException;
 import android.util.Log;
 
+import com.android.car.dashcam.config.Config;
+import com.android.car.dashcam.config.ConfigReader;
 import com.android.car.dashcam.sink.frame.FrameRendererSink;
 import com.android.car.dashcam.sink.frame.FrameSink;
 import com.android.car.dashcam.sink.frame.FrameSnapshotSink;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.ISnapshotCallback;
 import com.android.car.dashcam.source.SensorGroup;
+import com.android.car.dashcam.source.SensorSource;
 import com.android.car.dashcam.source.Snapshot;
 import com.android.car.dashcam.source.SnapshotRequest;
+import com.android.car.dashcam.source.frame.Camera2SensorFrameGroup;
 import com.android.car.dashcam.source.frame.CameraDescription;
+import com.android.car.dashcam.source.frame.EVSSensorFrameGroup;
 import com.android.car.dashcam.source.frame.ISensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.source.frame.SensorFrameSource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -52,7 +60,10 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     public static final String TAG = StreamModule.class.getSimpleName();
 
     public static final int NO_INIT_ERROR = 0;
-    private final Map<Long, Set<FrameSink>> mSessionSinks = new ConcurrentHashMap<>();
+    private final Map<Long, Map<OutputSurface, FrameSink>> mSessionOutputSinks =
+            new ConcurrentHashMap<>();
+    private final Map<Long, Set<FrameSink>> mSessionSnapshotSinks =
+            new ConcurrentHashMap<>();
     private Context mContext;
     private List<SensorGroup> mSensorFrameGroups;
     private Handler mHandler;
@@ -60,9 +71,21 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
             new ConcurrentHashMap<>();
 
     @Override
-    public int init(Context context, List<SensorGroup> sensorGroups) {
+    public int init(Context context, Car car) {
         this.mContext = context;
-        this.mSensorFrameGroups = sensorGroups;
+        this.mSensorFrameGroups = new ArrayList<>();
+        Config config = ConfigReader.readConfig(context);
+
+        if (context.getResources().getBoolean(R.bool.evs_enabled)) {
+            mSensorFrameGroups.add(new EVSSensorFrameGroup(car, config));
+        }
+
+        if (context.getResources().getBoolean(R.bool.camera2_enabled)) {
+            mSensorFrameGroups.add(
+                    new Camera2SensorFrameGroup(
+                            mContext.getSystemService(CameraManager.class), config));
+        }
+
         HandlerThread handlerThread = new HandlerThread("Snapshot Thread");
         handlerThread.start();
         this.mHandler = new Handler(handlerThread.getLooper());
@@ -86,6 +109,11 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     @Override
+    public List<SensorGroup> getSensorGroups() {
+        return Collections.unmodifiableList(mSensorFrameGroups);
+    }
+
+    @Override
     public long createSession() {
         enforcePermissions(mContext, "android.car.permission.USE_DASHCAM_STREAM");
         return recordSessionId();
@@ -95,17 +123,23 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     public List<CameraDescription> getSupportedCameraDescriptions() {
         List<CameraDescription> cameraDescriptionList = new ArrayList<>();
 
-        long[] ids = mSensorFrameGroups.stream().flatMapToLong(
-                group -> Arrays.stream(group.getSupportedIds())).toArray();
+        // Get all supported camera IDs
+        List<String> ids = mSensorFrameGroups.stream()
+                .flatMap(group -> Arrays.stream(group.getSupportedIds()))
+                .collect(Collectors.toList());
 
-        for (long id : ids) {
-            SensorGroup group = getSourceGroup(id, mSensorFrameGroups);
-            SensorFrameSource source = (SensorFrameSource) getSource(id, mSensorFrameGroups);
-            String name = group.getSensorName(id);
+        for (String sensorId : ids) {
+            SensorGroup group = getSourceGroup(sensorId, mSensorFrameGroups);
+            SensorFrameSource source = (SensorFrameSource) getSource(sensorId, mSensorFrameGroups);
+
+            if (source == null) continue;
+
+            String name = group.getSensorName(sensorId);
             String sourceName = group.getSensorGroupName();
             int[] resolution = source.getResolution();
-            CameraDescription cameraDescription = new CameraDescription(name, sourceName, id,
-                    resolution);
+            int orientation = source.getOrientation();
+            CameraDescription cameraDescription = new CameraDescription(name, sourceName, sensorId,
+                    resolution, orientation);
             cameraDescriptionList.add(cameraDescription);
         }
 
@@ -113,7 +147,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     @Override
-    public CameraDescription getCameraDescription(long sensorId) {
+    public CameraDescription getCameraDescription(String sensorId) {
         SensorGroup group = getSourceGroup(sensorId, mSensorFrameGroups);
         SensorFrameSource source = (SensorFrameSource) getSource(sensorId, mSensorFrameGroups);
 
@@ -122,8 +156,8 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         String name = group.getSensorName(sensorId);
         String sourceName = group.getSensorGroupName();
         int[] resolution = source.getResolution();
-        return new CameraDescription(name, sourceName, sensorId,
-                resolution);
+        int orientation = source.getOrientation();
+        return new CameraDescription(name, sourceName, sensorId, resolution, orientation);
     }
 
     @Override
@@ -138,7 +172,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     @Override
-    public void previewStartCameraSurface(OutputSurface outputSurface, long cameraId,
+    public void previewStartCameraSurface(OutputSurface outputSurface, String cameraId,
             long sessionId) {
 
         checkSessionAndPermission(sessionId);
@@ -146,39 +180,42 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
 
         if (source == null) {
-            Log.e(TAG, "previewCameraSurface failed, unsupported camera type: " + cameraId);
+            Log.w(TAG, "previewCameraSurface failed, unsupported camera type: " + cameraId);
+            return;
         }
 
-        boolean isNative = mContext.getResources().getBoolean(R.bool.native_renderer);
-        FrameRendererSink player = new FrameRendererSink(outputSurface.getSurface(), source,
-                buffer -> returnFrameBuffer(cameraId, buffer), isNative);
-        Set<FrameSink> sinks = mSessionSinks.computeIfAbsent(sessionId, k -> new HashSet<>());
+        FrameRendererSink sink = new FrameRendererSink(outputSurface.getSurface(), source);
 
-        if (!sinks.add(player)) {
-            player.cleanup();
+        Map<OutputSurface, FrameSink> sinksForSession = mSessionOutputSinks.computeIfAbsent(
+                sessionId, k -> new HashMap<>());
+
+        if (sinksForSession.containsKey(outputSurface)) {
+            sinksForSession.get(outputSurface).stop();
+            sinksForSession.get(outputSurface).cleanup();
         }
 
-        mSessionSinks.put(sessionId, sinks);
-        player.start();
+        sinksForSession.put(outputSurface, sink);
+        sink.start();
     }
 
     @Override
-    public void previewStopCameraSurface(long cameraId, long sessionId) {
+    public void previewStopCameraSurface(OutputSurface outputSurface, String cameraId,
+            long sessionId) {
         checkSessionAndPermission(sessionId);
 
         SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
 
-        Set<FrameSink> sinks = mSessionSinks.getOrDefault(sessionId, new HashSet<>());
+        Map<OutputSurface, FrameSink> sinksForSession = mSessionOutputSinks.computeIfAbsent(
+                sessionId, k -> new HashMap<>());
 
-        List<FrameSink> players = sinks.stream().filter(
-                it -> it.getSource().getSensorId() == cameraId).collect(Collectors.toList());
+        FrameSink sinkForOutput = sinksForSession.get(outputSurface);
 
-        players.forEach(player -> {
-            player.stop();
-            player.cleanup();
-        });
+        if (sinkForOutput != null) {
+            sinkForOutput.stop();
+            sinkForOutput.cleanup();
+        }
 
-        players.forEach(sinks::remove);
+        sinksForSession.remove(outputSurface);
 
         //Only stop if there are no sinks set.
         if (source != null && !source.inSinkAttached()) {
@@ -188,7 +225,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     }
 
     @Override
-    public void setStreamCallback(long cameraId, long sessionId, ISensorFrameCallback callback) {
+    public void setStreamCallback(String cameraId, long sessionId, ISensorFrameCallback callback) {
         checkSessionAndPermission(sessionId);
 
         if (callback == null) {
@@ -204,10 +241,15 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         }
 
         source.addFrameCallback(callback);
+
+        if (source.inSinkAttached()) {
+            Log.v(TAG, "setStreamCallback starting cameraId: " + cameraId);
+            source.start();
+        }
     }
 
     @Override
-    public void removeStreamCallback(long cameraId, long sessionId,
+    public void removeStreamCallback(String cameraId, long sessionId,
             ISensorFrameCallback callback) {
         checkSessionAndPermission(sessionId);
 
@@ -222,19 +264,13 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
 
         //Only stop if there are no sinks set.
         if (!source.inSinkAttached()) {
-            Log.v(TAG, "stopStream stopping cameraId: " + cameraId);
+            Log.v(TAG, "removeStreamCallback stopping cameraId: " + cameraId);
             source.stop();
         }
     }
 
     @Override
-    public void returnFrameBuffer(long cameraId, SensorFrameDescriptor buffer) {
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
-        source.releaseFrame(buffer);
-    }
-
-    @Override
-    public void startStream(long cameraId, long sessionId) {
+    public void startStream(String cameraId, long sessionId) {
         checkSessionAndPermission(sessionId);
 
         SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
@@ -244,54 +280,38 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
             return;
         }
 
+        Log.v(TAG, "startStream cameraId: " + cameraId);
         source.start();
     }
 
     @Override
-    public void stopStream(long cameraId, long sessionId) {
+    public void stopStream(String cameraId, long sessionId) {
         checkSessionAndPermission(sessionId);
 
         SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
 
         if (source == null) {
-            Log.e(TAG, "stopStream failed, uninitialized cameraId: " + cameraId);
+            Log.e(TAG, "startStream failed, uninitialized cameraId: " + cameraId);
             return;
         }
 
-        Set<FrameSink> sinks = mSessionSinks.get(sessionId);
-
-        if (sinks == null) return;
-
-        List<FrameSink> activeSinks = sinks
-                .stream()
-                .filter(s -> s.getSource().getSensorId() == cameraId)
-                .toList();
-
-        activeSinks.forEach(it -> {
-            it.stop();
-            it.cleanup();
-        });
-
-        //Only stop if there are no sinks set.
-        if (!source.inSinkAttached()) {
-            Log.v(TAG, "stopStream stopping cameraId: " + cameraId);
-            source.stop();
-        }
+        Log.v(TAG, "stopStream cameraId: " + cameraId);
+        source.stop();
     }
 
     /**
-     *  Helper class to hold snapshot session data
+     * Helper class to hold snapshot session data
      */
     static class SnapshotSessionData {
         public static final int ONE_SHOT_SESSION_ID = 0;
-        public final long cameraId;
+        public final String cameraId;
         public final long snapshotSessionId;
         public final SnapshotRequest request;
         public final ISnapshotCallback mCallback;
         public final Handler handler;
         public Runnable mSnapshotTask;
 
-        SnapshotSessionData(long cameraId, long snapshotSessionId,
+        SnapshotSessionData(String cameraId, long snapshotSessionId,
                 SnapshotRequest request, Handler handler,
                 ISnapshotCallback callback) {
             this.cameraId = cameraId;
@@ -320,7 +340,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
     /**
      * Registers a callback to receive periodic snapshots from a camera.
      *
-     * @param request Snapshot request.
+     * @param request  Snapshot request.
      * @param listener The callback to receive the snapshots.
      * @return snapshotSessionId
      */
@@ -345,7 +365,7 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         FrameSink sink = new FrameSnapshotSink(source);
         sink.start();
 
-        Set<FrameSink> sinks = mSessionSinks.computeIfAbsent(snapshotSessionId,
+        Set<FrameSink> sinks = mSessionSnapshotSinks.computeIfAbsent(snapshotSessionId,
                 k -> new HashSet<>());
 
         if (!sinks.add(sink)) {
@@ -353,12 +373,13 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
             sink.cleanup();
             sink = sinks
                     .stream()
-                    .filter(it -> it.getSource().getSensorId() == request.mCameraId)
+                    .filter(it -> it.getSource().getCameraId() == SensorSource.parseId(
+                            request.mCameraId))
                     .findAny()
                     .orElse(null);
         }
 
-        mSessionSinks.put(snapshotSessionId, sinks);
+        mSessionSnapshotSinks.put(snapshotSessionId, sinks);
 
         if (request.isRepeating && request.mIntervalMs > 0) {
             SnapshotSessionData sessionData = new SnapshotSessionData(request.mCameraId,
@@ -435,8 +456,9 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
             sessionData.handler.removeCallbacks(sessionData.getSnapshotTask());
         }
 
-        Set<FrameSink> sinks = mSessionSinks.get(sessionData.snapshotSessionId);
-        mSessionSinks.remove(sessionData.snapshotSessionId);
+        Set<FrameSink> sinks = mSessionSnapshotSinks.getOrDefault(sessionData.snapshotSessionId,
+                new HashSet<>());
+        mSessionSnapshotSinks.remove(sessionData.snapshotSessionId);
 
         if (sinks == null || sinks.isEmpty()) {
             Log.e(TAG, "No sink found for camera: " + sessionData.cameraId);

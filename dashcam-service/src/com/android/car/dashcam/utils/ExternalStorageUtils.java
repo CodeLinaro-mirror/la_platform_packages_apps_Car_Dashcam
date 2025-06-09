@@ -21,6 +21,7 @@ import android.content.Context;
 import android.os.Environment;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
+import android.text.TextUtils;
 import android.util.Log;
 
 import com.android.car.dashcam.service.R;
@@ -38,8 +39,14 @@ public class ExternalStorageUtils {
      * @param context The application context.
      * @return The File object representing the video directory, or null if not available.
      */
-    public static File getRecordingDirectory(Context context, String directoryName) {
+    public static File getRecordingDirectory(Context context) {
         boolean allowInternal = context.getResources().getBoolean(R.bool.allow_internal_storage);
+
+        String directoryName = context.getResources().getString(R.string.save_location);
+
+        if (TextUtils.isEmpty(directoryName)) {
+            directoryName = "dashcam";
+        }
 
         File removableDir = getRemovableStorageDirectory(context, directoryName);
         if (removableDir != null) {
@@ -48,7 +55,7 @@ public class ExternalStorageUtils {
             return null;
         }
 
-        File internalDir = getInternalStorageDirectory(directoryName);
+        File internalDir = getInternalStorageDirectory(context, directoryName);
         if (internalDir != null) {
             Log.i(TAG, "No removable external storage found. Defaulting to internal storage: "
                             + internalDir.getAbsolutePath());
@@ -74,7 +81,6 @@ public class ExternalStorageUtils {
                     return null;
                 }
 
-
                 File recordingDir = new File(publicDir, directoryName);
 
                 if (!recordingDir.exists() && !recordingDir.mkdirs()) {
@@ -83,24 +89,16 @@ public class ExternalStorageUtils {
                     return null;
                 }
 
-                // TODO: Remove once we have multi client fully implemented.
-                @SuppressLint("SetWorldReadable")
-                boolean isReadable = recordingDir.setReadable(true, false);
-
-                if (!isReadable) {
-                    Log.i(TAG, "Dir created but could not make world readable : "
-                            + recordingDir.getAbsolutePath());
-                }
-
                 return recordingDir;
             }
         }
         return null;
     }
 
-    private static File getInternalStorageDirectory(String directoryName) {
-        File publicDir = Environment.getExternalStoragePublicDirectory(
-                Environment.DIRECTORY_RECORDINGS);
+    private static File getInternalStorageDirectory(Context context, String directoryName) {
+        // We need to use getFilesDir,
+        // Environment.getExternalStoragePublicDirectory is user specific and will not work here.
+        File publicDir = context.getFilesDir();
 
         if (!publicDir.exists() && !publicDir.mkdirs()) {
             Log.e(TAG,
@@ -113,15 +111,6 @@ public class ExternalStorageUtils {
         if (!recordingDir.exists() && !recordingDir.mkdirs()) {
             Log.e(TAG, "Failed to create recording directory: " + recordingDir.getAbsolutePath());
             return null;
-        }
-
-        // TODO: Remove once we have multi client fully implemented.
-        @SuppressLint("SetWorldReadable")
-        boolean isReadable = recordingDir.setReadable(true, false);
-
-        if (!isReadable) {
-            Log.i(TAG, "Dir created but could not make world readable : "
-                    + recordingDir.getAbsolutePath());
         }
 
         return recordingDir;
@@ -142,8 +131,9 @@ public class ExternalStorageUtils {
      *
      * @return True if external storage is writable, false otherwise.
      */
-    public static boolean isExternalStorageWritable() {
+    public static boolean isStorageWritable(Context context) {
+        boolean allowInternal = context.getResources().getBoolean(R.bool.allow_internal_storage);
         String state = Environment.getExternalStorageState();
-        return Environment.MEDIA_MOUNTED.equals(state);
+        return Environment.MEDIA_MOUNTED.equals(state) | allowInternal;
     }
 }

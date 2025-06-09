@@ -16,6 +16,8 @@
 
 package com.android.car.dashcam.sink.frame;
 
+import androidx.annotation.NonNull;
+
 import com.android.car.dashcam.sink.SensorSink;
 import com.android.car.dashcam.source.frame.SensorFrameSource;
 
@@ -27,12 +29,8 @@ import java.util.Objects;
  */
 public abstract class FrameSink implements SensorSink {
     final SensorFrameSource mSensorFrameSource;
-    final FrameReleaseCallback mFrameReleaseCallback;
-
-    protected FrameSink(SensorFrameSource sensorFrameSource,
-            FrameReleaseCallback frameReleaseCallback) {
+    protected FrameSink(@NonNull SensorFrameSource sensorFrameSource) {
         this.mSensorFrameSource = sensorFrameSource;
-        this.mFrameReleaseCallback = frameReleaseCallback;
     }
 
     public SensorFrameSource getSource() {
@@ -62,11 +60,11 @@ public abstract class FrameSink implements SensorSink {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         FrameSink frameSink = (FrameSink) o;
-        return mSensorFrameSource.getSensorId() == frameSink.mSensorFrameSource.getSensorId();
+        return mSensorFrameSource.getCameraId() == frameSink.mSensorFrameSource.getCameraId();
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(getClass(), mSensorFrameSource.getSensorId());
+        return Objects.hash(getClass(), mSensorFrameSource.getCameraId());
     }
 }

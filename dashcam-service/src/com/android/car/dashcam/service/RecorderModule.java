@@ -16,10 +16,11 @@
 
 package com.android.car.dashcam.service;
 
-import android.annotation.SuppressLint;
+import static com.android.car.dashcam.recording.provider.RecordingProvider.TYPE_PLAYLIST;
+import static com.android.car.dashcam.recording.provider.RecordingProvider.TYPE_SEGMENT;
+import static com.android.car.dashcam.recording.provider.RecordingProvider.TYPE_THUMBNAIL;
+
 import android.content.Context;
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Binder;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -28,7 +29,6 @@ import android.os.RemoteException;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
-import androidx.core.content.FileProvider;
 
 import com.android.car.dashcam.recording.ErrorStatus;
 import com.android.car.dashcam.recording.IRecordingDeleteResultListener;
@@ -38,12 +38,15 @@ import com.android.car.dashcam.recording.RecordingOrchestrator;
 import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.recording.RecordingStateListener;
+import com.android.car.dashcam.recording.provider.RecordingProvider;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
 
 /**
  * Default implementation of IRecorderService
@@ -81,15 +84,17 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     };
 
     @Override
-    public int init(Context context, RecordingOrchestrator recordingOrchestrator,
-            String oemAppPackage) {
-        this.mContext = context;
-        mRecordingOrchestrator = recordingOrchestrator;
-        recordingOrchestrator.setRecordingStateListener(mRecordingStateListener);
-
+    public int init(Context context, IStreamModule streamModule, String oemAppPackage) {
         HandlerThread ht = new HandlerThread("recorder");
         ht.start();
         mHandler = new Handler(ht.getLooper());
+
+        this.mContext = context;
+        mRecordingOrchestrator = new RecordingOrchestrator(context, streamModule);
+        mRecordingOrchestrator.setRecordingStateListener(mRecordingStateListener);
+        // Init is blocking on pruning recordings.
+        mHandler.post(() -> mRecordingOrchestrator.init());
+
 
         this.mOEMAppPackage = oemAppPackage;
 
@@ -103,7 +108,7 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     private void checkAndRestart() {
         if (!mRecordingOrchestrator.isRunning()) {
             Log.e(TAG, "checkAndRestart -> mRecordingOrchestrator not running! Restarting");
-            mRecordingOrchestrator.restart();
+            mHandler.post(() -> mRecordingOrchestrator.restart());
         }
         mHandler.postDelayed(this::checkAndRestart, 30_000L);
     }
@@ -145,15 +150,14 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
 
         List<Long> results = new ArrayList<>();
 
-        // Temp sessionId until confirmed by recording module
-        long tempSessionId = generateSessionId();
-
         //This is caller package if IPC otherwise it is dashcam service package.
         String clientPackage = getClientPackage();
 
         for (RecordingRequest request : recordingRequests) {
-            // Set session ID here, if an ongoing recording, orchestrator will return that sessionId
-            request.setSessionId(tempSessionId);
+            if (request == null || request.getSensorId() == null) continue;
+            // Temp sessionId until confirmed by recording module, this will be overwritten if there
+            // is already an ongoing session for this sensor.
+            request.setSessionId(generateSessionId());
             // Get confirmed sessionId, will be tempSessionId unless there is a current recording
             // for the same client and camera, and in that case it will be that sessionId
             long confirmedSessionId = mRecordingOrchestrator.handleNewRecordingRequest(request,
@@ -168,8 +172,8 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
     }
 
     @Override
-    public Recording stopRecording(long session) {
-        if (!isValidSessionId(session)) {
+    public Recording stopRecording(long sessionId) {
+        if (!isValidSessionId(sessionId)) {
             return null;
         }
 
@@ -177,11 +181,11 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
 
         String clientId = getClientPackage();
 
-        Recording recording = mRecordingOrchestrator.getActiveRecording(session);
+        Recording recording = mRecordingOrchestrator.getActiveRecording(sessionId);
 
         if (recording != null
                 && (recording.getClientId().equals(clientId) || clientId.equals(mOEMAppPackage))) {
-            return mRecordingOrchestrator.cancelRecordingRequest(session);
+            return mRecordingOrchestrator.cancelRecordingRequest(sessionId);
         } else {
             Log.w(TAG, "deleteRecording: Invalid clientId or invalid sessionId");
         }
@@ -200,82 +204,112 @@ public class RecorderModule extends CarDashcamModuleBase implements IRecorderMod
         checkPermission();
         String clientId = getClientPackage();
         List<Recording> recordings = mRecordingOrchestrator.getAllRecordings();
-        List<Recording> filterRecordings = recordings.stream()
+
+        return recordings.stream()
                 .filter(it -> isValidClientId(it.getClientId(), clientId))
-                .toList();
-
-        // Grant URI permissions for each file in the recordings
-        for (Recording recording : filterRecordings) {
-            grantUriPermissionsForRecording(recording);
-        }
-
-        return recordings;
+                .map(this::mapRecordingToContentUris) // Map path to URI
+                .collect(Collectors.toList());
     }
 
-    private void grantUriPermissionsForRecording(Recording recording) {
-        Set<String> segmentFilePaths = recording.getRecordedSegments().keySet();
-
-        try {
-            // Grant permissions for each segment file
-            for (String segmentFilePath : segmentFilePaths) {
-                grantUriPermissionForFile(segmentFilePath);
-            }
-
-            // Grant permission for the m3u8 playlist file
-            grantUriPermissionForFile(recording.getM3u8File());
-
-            // Grant permission for the thumbnail file
-            if (recording.getThumbnailUri() != null) {
-                grantUriPermissionForFile(recording.getThumbnailUri());
-            }
-        } catch (IllegalArgumentException e) {
-            Log.v(TAG, "Failed to grant URI permissions: " + e.getMessage());
-        }
-    }
-
-    @SuppressLint("SetWorldReadable")
-    private void grantUriPermissionForFile(String filePath) throws IllegalArgumentException {
-        int callingUid = Binder.getCallingUid();
-        String callingPackage = mContext.getPackageManager().getNameForUid(callingUid);
-        File file = new File(filePath);
-
-        // TODO: Remove once we have multi client fully implemented.
-        boolean wasSetWorldReadable = file.setReadable(true, false);
-
-        if (!wasSetWorldReadable) {
-            Log.i(TAG, "Cannot set world readable");
+    /**
+     * We map the absolute file paths to URIs for the content provider to use.
+     * This is done for 2 reasons, 1 not expose the file path to client, 2 for permissions.
+     */
+    private Recording mapRecordingToContentUris(Recording recording) {
+        Map<String, Long> contentUriSegments = new HashMap<>();
+        for (Map.Entry<String, Long> entry : recording.getRecordedSegments().entrySet()) {
+            File segmentFile = new File(entry.getKey());
+            String fileName = segmentFile.getName();
+            contentUriSegments.put(
+                    RecordingProvider.Companion.buildUriForFile(TYPE_SEGMENT, fileName).toString(),
+                    entry.getValue());
         }
 
-        Uri contentUri = FileProvider.getUriForFile(mContext,
-                "com.android.car.dashcam.service.fileprovider",
-                file);
-        mContext.grantUriPermission(callingPackage, contentUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        String m3u8ContentUri = null;
+        File m3u8File = new File(recording.getM3u8File());
+        if (m3u8File.exists()) {
+            String relativeM3u8Path = m3u8File.getName();
+            m3u8ContentUri = RecordingProvider.Companion.buildUriForFile(TYPE_PLAYLIST,
+                    relativeM3u8Path).toString();
+        }
+
+        String thumbnailContentUri = null;
+        if (recording.getThumbnailUri() != null) {
+            File thumbnailFile = new File(recording.getThumbnailUri());
+            String thumbnailFileName = thumbnailFile.getName();
+            thumbnailContentUri =
+                    RecordingProvider.Companion.buildUriForFile(TYPE_THUMBNAIL,
+                            thumbnailFileName).toString();
+        }
+
+        return new Recording(recording.getSensorId(), recording.getClientId(), thumbnailContentUri,
+                m3u8ContentUri, recording.getStartTimestampMs(), recording.getResolution(),
+                recording.getSegmentLengthMs(), recording.getRecordingLength(),
+                recording.getVideoCodec(), recording.getVideoBitrate(), recording.getLocation(),
+                recording.getSessionId(), recording.getGroupId(), contentUriSegments,
+                recording.getEventMap(), recording.getEndTimestampMs());
     }
 
     @Override
-    public void deleteRecording(Recording recording,
-                                @Nullable IRecordingDeleteResultListener listener) {
+    public void deleteRecording(Recording recordingFromClient,
+            @Nullable IRecordingDeleteResultListener listener) {
         checkPermission();
 
-        String clientId = getClientPackage();
+        String callingClientPackage = getClientPackage();
+        if (recordingFromClient == null) {
+            Log.w(TAG, "deleteRecording called with null recording object.");
+            notifyDeleteResult(listener, false);
+            return;
+        }
 
-        //We need a better check here, client can spoof the clientId
-        if (isValidClientId(recording.getClientId(), clientId)) {
+        // Validate if the client is allowed to delete this recording
+        // We need a better check here, client can spoof the clientId.
+        if (!isValidClientId(recordingFromClient.getClientId(), callingClientPackage)) {
+            Log.w(TAG, "deleteRecording: Invalid clientId. Client '" + callingClientPackage
+                    + "' tried to delete recording for '" + recordingFromClient.getClientId()
+                    + "'");
+            notifyDeleteResult(listener, false);
+            return;
+        }
+
+        long sessionIdToDelete = recordingFromClient.getSessionId();
+        List<Recording> recordings = mRecordingOrchestrator.getAllRecordings();
+        // Find the original Recording object using the sessionId
+        Recording originalRecordingToDelete = null;
+        for (Recording recording : recordings) {
+            if (recording.getSessionId() == sessionIdToDelete) {
+                originalRecordingToDelete = recording;
+                break;
+            }
+        }
+
+        if (originalRecordingToDelete == null) {
+            Log.e(TAG, "Could not find original recording with sessionId: " + sessionIdToDelete
+                    + " in orchestrator's list. Cannot delete.");
+            notifyDeleteResult(listener, false);
+            return;
+        }
+
+        // Now call the orchestrator with the Recording object containing actual file paths
+        final Recording finalRecordingForDeletion = originalRecordingToDelete;
+        mHandler.post(() -> {
+            boolean result = mRecordingOrchestrator.deleteRecording(finalRecordingForDeletion);
+            Log.i(TAG, "Deletion result for sessionId " + sessionIdToDelete + ": " + result);
+            notifyDeleteResult(listener, result);
+        });
+    }
+
+    // Helper to notify listener on the correct handler
+    private void notifyDeleteResult(@Nullable IRecordingDeleteResultListener listener,
+            boolean success) {
+        if (listener != null) {
             mHandler.post(() -> {
-                boolean result = mRecordingOrchestrator.deleteRecording(recording);
-                if (listener != null) {
-                    mHandler.post(() -> {
-                        try {
-                            listener.onDeleteResult(result);
-                        } catch (RemoteException e) {
-                            Log.w(TAG, "deleteRecording callback RemoteException: " + e);
-                        }
-                    });
+                try {
+                    listener.onDeleteResult(success);
+                } catch (RemoteException e) {
+                    Log.w(TAG, "deleteRecording callback RemoteException: " + e);
                 }
             });
-        } else {
-            Log.w(TAG, "deleteRecording: Invalid clientId");
         }
     }
 

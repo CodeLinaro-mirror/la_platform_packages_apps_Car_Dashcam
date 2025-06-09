@@ -18,7 +18,6 @@ package com.android.car.dashcam.utils;
 
 import com.android.car.dashcam.source.SensorGroup;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,10 +29,9 @@ public class SensorUtils {
      * <p>{@link SensorGroup#getMemberIds()}.
      */
     public static Optional<SensorGroup> getSensorGroupForId(
-            long sensorId, List<SensorGroup> groups) {
+            String sensorId, List<SensorGroup> groups) {
         return groups.stream()
-                .filter(sensor -> Arrays.stream(sensor.getSupportedIds())
-                        .anyMatch(id -> id == sensorId))
+                .filter(group -> group.canHandleSensorId(sensorId))
                 .findFirst();
     }
 }

@@ -182,10 +182,18 @@ public class RecordingsController extends Controller implements PlaybackControl 
         mDashcamViewModel.fetchRecordings();
 
         mAdapter = new RecordingsAdapter(
+                mDashcamViewModel,
                 mDashcamViewModel.observeRecordingList().getValue(),
                 mDashcamViewModel.getTriggers(), (recording) -> {
             mLastPlaybackTime = 0L;
-            onRecordingClicked(recording);
+            // Make sure we have a thumbnail and segments
+            List<Recording> recs = getGroupRecordings(recording);
+            Recording recToPlay = recs.stream()
+                    .filter(r -> r.getThumbnailUri() != null
+                            && !r.getRecordedSegments().isEmpty())
+                    .findFirst()
+                    .orElse(recording);
+            onRecordingClicked(recToPlay);
         });
 
         mRecordingsRecyclerView.setAdapter(mAdapter);
@@ -575,14 +583,14 @@ public class RecordingsController extends Controller implements PlaybackControl 
      * Generates the trigger tick marks using the playlist meta data, needs start time, since it
      * generates ticks before start time is calculated in the footer or player.
      */
-    private void generateTicks(long cameraId, List<Recording> recordings, long startTimestampMs) {
+    private void generateTicks(String cameraId, List<Recording> recordings, long startTimestampMs) {
         List<Long> timestamps = new ArrayList<>();
         List<String> triggerNames = new ArrayList<>();
         List<TriggerDesc> triggers = mDashcamViewModel.getTriggers();
         Map<Long, String> tickElements = new HashMap<>();
 
         recordings.stream()
-                .filter(recording -> recording.getSensorId() == cameraId)
+                .filter(recording -> recording.getSensorId().equals(cameraId))
                 .forEach((recording -> tickElements.putAll(recording.getEventMap())));
 
         if (startTimestampMs <= 0) {
@@ -611,12 +619,12 @@ public class RecordingsController extends Controller implements PlaybackControl 
     }
 
     /** Plays playlist, pass in all recordings with the same groupId */
-    public void onSelectRecordingPlayback(List<Recording> groupedRecordings, long sensorId) {
+    public void onSelectRecordingPlayback(List<Recording> groupedRecordings, String sensorId) {
         // Filter recordings for the selected camera. We have a recording group, this can be a
         // single shot or a long running group with multiple recording objects overlapping.
         List<Recording> groupedCameraRecording = groupedRecordings.stream()
-                .filter(r -> r.getSensorId() == sensorId)
-                .toList();
+                .filter(r -> r.getSensorId().equals(sensorId))
+                .collect(Collectors.toUnmodifiableList());
 
         CameraDescription cameraDescription = mDashcamViewModel.getCamera(sensorId);
 
@@ -653,7 +661,7 @@ public class RecordingsController extends Controller implements PlaybackControl 
 
         // Grab any recording with camera. onRecordingClicked will use it to grab all segments.
         Recording recording = groupRecordings.stream()
-                .filter(it -> it.getSensorId() == cameraDescription.getSensorId())
+                .filter(it -> it.getSensorId().equals(cameraDescription.getSensorId()))
                 .findAny()
                 .orElse(null);
 

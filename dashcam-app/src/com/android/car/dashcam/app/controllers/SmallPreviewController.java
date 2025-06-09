@@ -22,8 +22,8 @@ import static com.android.car.dashcam.app.controllers.SmallPreviewController.Cam
 import static com.android.car.dashcam.recording.RecordingState.STATE_RECORDING;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -48,8 +48,6 @@ import com.android.car.dashcam.recording.RecordingState;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.frame.CameraDescription;
 
-import java.io.FileInputStream;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -81,6 +79,7 @@ public class SmallPreviewController extends Controller {
         private @State int mState = DISABLED;
         private @Type int mType = ICON;
         public View viewGroup = null;
+        public OutputSurface outputSurface;
 
         public void setState(@State int newState) {
             mState = newState;
@@ -183,7 +182,6 @@ public class SmallPreviewController extends Controller {
                     CameraDescription camera = mDashcamViewModel.getCamera(recording.getSensorId());
                     CameraPreviewState state = mCameraToStateMap.computeIfAbsent(camera,
                             (key) -> new CameraPreviewState());
-
                     state.setFocused(true);
                     setRowState(state);
                 });
@@ -191,9 +189,8 @@ public class SmallPreviewController extends Controller {
 
         mDashcamViewModel.observeRecordingState().observe(mLifecycleOwner,
                 recordingState -> {
-
                     CameraDescription cameraDescription =
-                            mDashcamViewModel.getCamera(recordingState.getCameraId());
+                            mDashcamViewModel.getCamera(recordingState.getSensorId());
                     @RecordingState.State int recState = recordingState.getState();
 
                     CameraPreviewState previewState = mCameraToStateMap.get(cameraDescription);
@@ -311,13 +308,9 @@ public class SmallPreviewController extends Controller {
             @Override
             public void surfaceCreated(@NonNull SurfaceHolder holder) {
                 // Start the preview for this camera
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface(), camera);
-                } else {
-                    mDashcamViewModel.startPreview(
-                            new OutputSurface(surfaceView.getSurfaceControl(), width, height),
-                            camera);
-                }
+                state.outputSurface =
+                        new OutputSurface(surfaceView.getSurfaceControl(), width, height);
+                mDashcamViewModel.startPreview(state.outputSurface, camera);
             }
 
             @Override
@@ -327,24 +320,14 @@ public class SmallPreviewController extends Controller {
                     holder.setFixedSize(width, height);
                 }
 
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.stopPreviewLocalRenderer(camera);
-                    mDashcamViewModel.startPreviewLocalRenderer(holder.getSurface(), camera);
-                } else {
-                    mDashcamViewModel.stopPreview(camera);
-                    mDashcamViewModel.startPreview(
-                            new OutputSurface(surfaceView.getSurfaceControl(), width, height),
-                            camera);
-                }
+                mDashcamViewModel.stopPreview(state.outputSurface, camera);
+                mDashcamViewModel.startPreview(state.outputSurface, camera);
             }
 
             @Override
             public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-                if (mDashcamViewModel.isUsingLocalRendering()) {
-                    mDashcamViewModel.stopPreviewLocalRenderer(camera);
-                } else {
-                    mDashcamViewModel.stopPreview(camera);
-                }
+                mDashcamViewModel.stopPreview(state.outputSurface, camera);
+                state.outputSurface = null;
             }
         });
 
@@ -419,10 +402,10 @@ public class SmallPreviewController extends Controller {
         ImageView imageView = viewGroup.findViewById(R.id.small_preview_thumbnail);
 
         if (rmd != null && rmd.getThumbnailUri() != null) {
-            try (FileInputStream fis = new FileInputStream(rmd.getThumbnailUri())) {
-                Bitmap bitmap = BitmapFactory.decodeStream(fis);
+            Bitmap bitmap = mDashcamViewModel.getThumbnailFromUri(Uri.parse(rmd.getThumbnailUri()));
+            if (bitmap != null) {
                 imageView.setImageBitmap(bitmap);
-            } catch (IOException e) {
+            } else {
                 imageView.setImageResource(R.drawable.ic_video_camera);
             }
         }
@@ -459,12 +442,12 @@ public class SmallPreviewController extends Controller {
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
                     R.drawable.ic_video_camera, R.color.on_primary);
         } else if (state.isEnabled()) {
-            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
+            setBackgroundAndLabelColor(viewGroup, 0, R.color.dashcam_black,
                     R.color.text_primary);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
                     R.drawable.ic_video_camera, R.color.text_primary);
         } else {
-            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
+            setBackgroundAndLabelColor(viewGroup, 0, R.color.dashcam_black,
                     R.color.text_secondary);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_icon),
                     R.drawable.ic_video_camera_strike, R.color.text_secondary);
@@ -487,11 +470,11 @@ public class SmallPreviewController extends Controller {
         } else if (state.isEnabled()) {
             viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.GONE);
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.VISIBLE);
-            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
+            setBackgroundAndLabelColor(viewGroup, 0, R.color.dashcam_black,
                     R.color.dashcam_white);
         } else {
             viewGroup.findViewById(R.id.small_preview_thumbnail).setVisibility(View.GONE);
-            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
+            setBackgroundAndLabelColor(viewGroup, 0, R.color.dashcam_black,
                     R.color.text_secondary);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
                     R.drawable.ic_video_camera_strike, R.color.text_secondary);
@@ -514,11 +497,11 @@ public class SmallPreviewController extends Controller {
         } else if (state.isEnabled()) {
             viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.VISIBLE);
             viewGroup.findViewById(R.id.small_preview_selected).setVisibility(View.GONE);
-            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
+            setBackgroundAndLabelColor(viewGroup, 0, R.color.dashcam_black,
                     R.color.dashcam_white);
         } else {
             viewGroup.findViewById(R.id.small_preview_surface).setVisibility(View.INVISIBLE);
-            setBackgroundAndLabelColor(viewGroup,  0, R.color.dashcam_black,
+            setBackgroundAndLabelColor(viewGroup, 0, R.color.dashcam_black,
                     R.color.text_secondary);
             setImageViewIconAndColor(viewGroup.findViewById(R.id.small_preview_selected),
                     R.drawable.ic_video_camera_strike, R.color.text_secondary);

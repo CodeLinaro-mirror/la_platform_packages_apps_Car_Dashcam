@@ -43,7 +43,7 @@ public final class Recording implements Parcelable {
     private final Map<String, Long> mRecordedSegmentMap;
     private final RecordingLength mRecordingLength;
     private transient String mClientId;
-    private final long mSensorId;
+    private final String mSensorId;
     private final String mM3u8File;
     private final String mThumbnailUri;
     private final String mResolution;
@@ -54,7 +54,7 @@ public final class Recording implements Parcelable {
     // Time stamp to event name of triggers for this recording.
     private final Map<Long, String> mEventMap;
 
-    public Recording(long sensorId, String clientId, @Nullable String thumbnailUri,
+    public Recording(String sensorId, String clientId, @Nullable String thumbnailUri,
             @Nullable String m3u8File, long startTimestampMs, String resolution,
             long segmentLengthMs, RecordingLength recordingLength, String videoCodec,
             int videoBitrate, @Nullable Location location, long sessionId, long groupId,
@@ -91,7 +91,7 @@ public final class Recording implements Parcelable {
         }
         mRecordingLength = in.readParcelable(RecordingLength.class.getClassLoader(),
                 RecordingLength.class);
-        mSensorId = in.readLong();
+        mSensorId = in.readString();
         mM3u8File = in.readString();
         mThumbnailUri = in.readString();
         mResolution = in.readString();
@@ -132,7 +132,7 @@ public final class Recording implements Parcelable {
         dest.writeLong(mEndTimestampMs);
         dest.writeMap(mRecordedSegmentMap);
         dest.writeParcelable(mRecordingLength, flags);
-        dest.writeLong(mSensorId);
+        dest.writeString(mSensorId);
         dest.writeString(mM3u8File);
         dest.writeString(mThumbnailUri);
         dest.writeString(mResolution);
@@ -167,7 +167,7 @@ public final class Recording implements Parcelable {
         return mRecordingLength;
     }
 
-    public long getSensorId() {
+    public String getSensorId() {
         return mSensorId;
     }
 
@@ -214,7 +214,7 @@ public final class Recording implements Parcelable {
         Recording recording = (Recording) o;
         return mSessionId == recording.mSessionId
                 && mGroupId == recording.mGroupId
-                && mSensorId == recording.mSensorId;
+                && mSensorId.equals(recording.mSensorId);
     }
 
     @Override

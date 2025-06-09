@@ -19,18 +19,21 @@ package com.android.car.dashcam.source.data;
 import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
+import android.os.Handler;
 
 import com.android.car.dashcam.source.SensorSource;
 
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /** Data source group for SensorManager sensors */
 public class SensorManagerDataGroup extends SensorDataGroup {
+    private final static String PREFIX = "sensor_manager";
     Context mContext;
     SensorManager mSensorManager;
-
-    ConcurrentHashMap<Long, SensorDataSource> mSensorIdToSourceMap = new ConcurrentHashMap<>();
+    ConcurrentHashMap<String, SensorDataSource<List<Float>>> mSensorIdToSourceMap =
+            new ConcurrentHashMap<>();
 
     public SensorManagerDataGroup(Context context) {
         mContext = context;
@@ -38,12 +41,16 @@ public class SensorManagerDataGroup extends SensorDataGroup {
     }
 
     @Override
-    public SensorSource getOrCreate(long sensorId) {
+    public SensorSource getOrCreate(String sensorId) {
 
-        SensorDataSource sensorDataProducer = mSensorIdToSourceMap.get(sensorId);
+        // We assume sensor manager will always use arrays of floats.
+        SensorDataSource<List<Float>> sensorDataProducer = mSensorIdToSourceMap.get(sensorId);
+
+        int sensorType = parseId(sensorId);
 
         if (sensorDataProducer == null) {
-            sensorDataProducer = new SensorManagerDataSource(mSensorManager, sensorId);
+            sensorDataProducer = new SensorManagerDataSource(mSensorManager, sensorType,
+                    new Handler(mContext.getMainLooper()));
             mSensorIdToSourceMap.put(sensorId, sensorDataProducer);
         }
 
@@ -51,27 +58,31 @@ public class SensorManagerDataGroup extends SensorDataGroup {
     }
 
     @Override
-    public long[] getMemberIds() {
-        return mSensorIdToSourceMap.keySet().stream()
-                .mapToLong(Long::longValue)
-                .toArray();
+    public String[] getMemberIds() {
+        return mSensorIdToSourceMap.keySet().toArray(new String[0]);
     }
 
     @Override
-    public long[] getSupportedIds() {
+    public String[] getSupportedIds() {
         List<Sensor> deviceSensors = mSensorManager.getSensorList(Sensor.TYPE_ALL);
         return deviceSensors.stream()
-                .mapToLong(Sensor::getType)
-                .toArray();
+                .map(sensor -> buildSensorId(String.valueOf(sensor.getType())))
+                .collect(Collectors.toUnmodifiableList())
+                .toArray(new String[0]);
     }
 
     @Override
     public String getSensorGroupName() {
-        return "SensorManager";
+        return "Sensor Manager";
     }
 
     @Override
-    public String getSensorName(long id) {
-        return mSensorManager.getDefaultSensor((int) id).getName();
+    public String getSensorName(String sensorId) {
+        return mSensorManager.getDefaultSensor(parseId(sensorId)).getName();
+    }
+
+    @Override
+    public String getPrefix() {
+        return PREFIX;
     }
 }

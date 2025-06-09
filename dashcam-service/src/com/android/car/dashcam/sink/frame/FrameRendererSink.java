@@ -30,11 +30,11 @@ public class FrameRendererSink extends FrameSink {
     public static final String TAG = FrameRendererSink.class.getSimpleName();
     IFrameRenderer mFrameRenderer;
     SensorFrameCallback mSensorFrameCallback;
+    Surface mSurface;
 
-    public FrameRendererSink(@NonNull Surface surface, SensorFrameSource sensorFrameSource,
-            FrameReleaseCallback frameReleaseCallback, boolean nativeRenderer) {
-        super(sensorFrameSource, frameReleaseCallback);
-
+    public FrameRendererSink(@NonNull Surface surface, SensorFrameSource sensorFrameSource) {
+        super(sensorFrameSource);
+        mSurface = surface;
         if (!surface.isValid()) {
             throw new IllegalArgumentException("Surface is null");
         }
@@ -43,9 +43,7 @@ public class FrameRendererSink extends FrameSink {
                 Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                 Surface.CHANGE_FRAME_RATE_ALWAYS);
 
-        this.mFrameRenderer = nativeRenderer
-                ? new FrameRendererNative(surface)
-                : new FrameRenderer(surface);
+        this.mFrameRenderer = new FrameRenderer(surface);
 
         mSensorFrameCallback = new SensorFrameCallback() {
             @Override
@@ -58,7 +56,7 @@ public class FrameRendererSink extends FrameSink {
     @Override
     public void start() {
         mFrameRenderer.resumeRendering();
-
+        mSensorFrameSource.removeFrameCallback(mSensorFrameCallback);
         mSensorFrameSource.addFrameCallback(mSensorFrameCallback);
         mSensorFrameSource.start();
     }
@@ -76,12 +74,13 @@ public class FrameRendererSink extends FrameSink {
 
     @Override
     public boolean isRunning() {
-        return mFrameRenderer.isRunning();
+        return mFrameRenderer.isRunning() && mSensorFrameSource.isRunning();
     }
 
     @Override
     public void cleanup() {
         mFrameRenderer.cleanup();
+        mSurface.release();
     }
 
     @Override

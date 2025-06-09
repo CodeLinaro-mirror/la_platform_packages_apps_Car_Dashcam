@@ -16,6 +16,8 @@
 
 package com.android.car.dashcam;
 
+import android.graphics.Bitmap;
+import android.net.Uri;
 import android.view.Surface;
 
 import androidx.annotation.IntDef;
@@ -30,7 +32,6 @@ import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.SensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -81,7 +82,7 @@ public interface IDashcamManager {
      */
     class ServiceConnectionState {
         private @ServiceConnectionStatus int mServiceStatus = NOT_CONNECTED;
-        private int mErrorCode = 0;
+        private @ServiceError int mErrorCode = 0;
         private String mErrorMessage = "";
 
         public ServiceConnectionState() {}
@@ -101,11 +102,11 @@ public interface IDashcamManager {
             return mServiceStatus;
         }
 
-        public void setErrorCode(int errorCode) {
+        public void setErrorCode(@ServiceError int errorCode) {
             mErrorCode = errorCode;
         }
 
-        public int getErrorCode() {
+        public @ServiceError int getErrorCode() {
             return mErrorCode;
         }
 
@@ -159,80 +160,59 @@ public interface IDashcamManager {
     List<CameraDescription> getSupportedCameras();
 
     /** Returns {@link CameraDescription} for provided sensor ID. */
-    CameraDescription getCameraDescription(long sensorId);
+    CameraDescription getCameraDescription(String sensorId);
 
     /**
      * Starts stream preview on the supplied {@link OutputSurface}.
      *
      * @param outputSurface The Surface to be rendered on.
-     * @param cameraType    The camera type to preview.
+     * @param sensorId      The camera Id to preview.
      * @param sessionId     The session ID of the app.
      * @return {@link ServiceError}
      */
-    int startCameraPreview(OutputSurface outputSurface, long cameraType, long sessionId);
+    int startCameraPreview(OutputSurface outputSurface, String sensorId, long sessionId);
 
     /**
      * Stops preview started in {@link IDashcamManager#startCameraPreview}.
      *
-     * @param cameraType The camera type to stop previewing.
+     * @param outputSurface The Surface being rendered on.
+     * @param sensorId   The camera Id to stop previewing.
      * @param sessionId  The session ID of the app.
      * @return {@link ServiceError}
      */
-    int stopCameraPreview(long cameraType, long sessionId);
+    int stopCameraPreview(OutputSurface outputSurface, String sensorId, long sessionId);
 
     /**
-     * Starts stream preview on the supplied surface using a local renderer.
+     * Adds a {@link SensorFrameCallback} for the indicated camera Id.
      *
-     * @param surface    The Surface to be rendered on.
-     * @param cameraType The camera type to preview.
-     * @param sessionId  The session ID of the app.
-     * @return {@link ServiceError}
-     */
-    int startCameraPreviewLocalRenderer(Surface surface, long cameraType, long sessionId);
-
-    /**
-     * Stops preview started in {@link IDashcamManager#startCameraPreviewLocalRenderer} for the
-     * supplied camera.
-     *
-     * @param cameraType The camera type to stop previewing.
-     * @param sessionId  The session ID of the app.
-     * @return {@link ServiceError}
-     */
-    int stopCameraPreviewLocalRenderer(long cameraType, long sessionId);
-
-    /**
-     * Adds a {@link SensorFrameCallback} for the indicated camera type.
-     * Frames received must be returned in
-     * {@link IDashcamManager#returnFrameBuffer(int, SensorFrameDescriptor)}.
-     *
-     * @param cameraType     The camera to set the callback on.
+     * @param sensorId       The camera Id to set the callback on.
      * @param sessionId      The session ID.
      * @param streamCallback The {@link SensorFrameCallback} callback to be added.
      * @return {@link ServiceError}
      */
-    int setVideoStreamCallback(long cameraType, long sessionId,
+    int setVideoStreamCallback(String sensorId, long sessionId,
             @NonNull SensorFrameCallback streamCallback);
 
     /**
-     * Removes a {@link SensorFrameCallback} for the indicated camera type.
+     * Removes a {@link SensorFrameCallback} for the indicated camera Id.
      *
-     * @param cameraType     The camera type to remove the callback from.
+     * @param sensorId       The camera Id to remove the callback from.
      * @param sessionId      The session ID.
      * @param streamCallback The {@link SensorFrameCallback} callback to be removed.
      * @return {@link ServiceError}
      */
-    int removeVideoStreamCallback(long cameraType, long sessionId,
+    int removeVideoStreamCallback(String sensorId, long sessionId,
             @NonNull SensorFrameCallback streamCallback);
 
     /**
      * Starts a video stream. New frames will be sent to the {@link SensorFrameCallback} set in
      * {@link IDashcamManager#setVideoStreamCallback} for the indicated camera.
      *
-     * @param cameraType The camera type to start streaming from.
+     * @param sensorId   The camera Id to start streaming from.
      * @param sessionId  The session ID.
      * @return {@link ServiceError}
      */
-    int startVideoStream(long cameraType, long sessionId);
+    int startVideoStream(String sensorId, long sessionId);
 
     /**
      * Stops all video streams.
@@ -243,24 +223,13 @@ public interface IDashcamManager {
     int stopAllVideoStreams(long sessionId);
 
     /**
-     * Stops the video stream for the indicated camera type.
+     * Stops the video stream for the indicated camera Id.
      *
-     * @param cameraType The camera type to stop streaming from.
+     * @param sensorId   The camera Id to stop streaming from.
      * @param sessionId  The session ID.
      * @return {@link ServiceError}
      */
-    int stopVideoStream(long cameraType, long sessionId);
-
-    /**
-     * Returns a frame buffer to the source, which was received from {@link SensorFrameCallback}.
-     *
-     * @param cameraType                 The camera type the buffer belongs to.
-     * @param carDashcamBufferDescriptor The `SensorFrameDescriptor` representing the buffer to be
-     *                                   returned.
-     * @return {@link ServiceError}
-     */
-    int returnFrameBuffer(long cameraType, SensorFrameDescriptor carDashcamBufferDescriptor);
-
+    int stopVideoStream(String sensorId, long sessionId);
 
     /**
      * Unregisters a previously registered snapshot callback.
@@ -290,7 +259,7 @@ public interface IDashcamManager {
      * @param recordingRequest The request containing recording parameters.
      * @return The session ID of the recording, or {@link ServiceError} if an error occurs.
      */
-    long startRecordings(RecordingRequest recordingRequest);
+    long startRecording(RecordingRequest recordingRequest);
 
     /**
      * Starts multiple recordings based on the provided list of  {@link RecordingRequest} objects.
@@ -332,6 +301,15 @@ public interface IDashcamManager {
      * @return {@link ServiceError} if error.
      */
     int deleteRecording(Recording recording, RecordingDeleteResultListener listener);
+
+    /**
+     * Retrieves the thumbnail for a recording as a Bitmap.
+     *
+     * @param thumbnailUri The content URI for the thumbnail.
+     * @return The thumbnail Bitmap, or null if an error occurs.
+     */
+    @Nullable
+    Bitmap getThumbnailFromUri(@NonNull Uri thumbnailUri);
 
     /**
      * Sets trigger module enabled. When enabled, allows automatically triggered recordings.

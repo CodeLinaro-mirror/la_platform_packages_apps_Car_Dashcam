@@ -17,36 +17,42 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
         package="com.android.car.dashcam.service"
-        android:versionCode="4"
-        android:versionName="0.0.4">
+        android:versionCode="5"
+        android:versionName="0.0.5">
 
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
 
+    <!-- general permissions -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS"/>
+
+    <!-- Storage related permissions -->
     <!-- Only needed for internal fallback when no external drive -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
     <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.SYSTEM_CAMERA" />
 
-
-    <uses-permission android:name="android.permission.SEND_CATEGORY_CAR_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <uses-permission android:name="android.permission.START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
-
-    <uses-permission android:name="android.car.permission.CONTROL_CAR_EVS_ACTIVITY"/>
+    <!-- To access Camera2 -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.CAMERA_HEADLESS_SYSTEM_USER"/>
+    <uses-permission android:name="android.permission.CAMERA_PRIVACY_ALLOWLIST"/>
+    <uses-permission android:name="android.permission.SYSTEM_CAMERA"/>
+    <!-- To access EVS -->
+    <uses-permission android:name="android.car.permission.CAR_CAMERA"/>
     <uses-permission android:name="android.car.permission.MONITOR_CAR_EVS_STATUS"/>
-    <uses-permission android:name="android.car.permission.REQUEST_CAR_EVS_ACTIVITY"/>
     <uses-permission android:name="android.car.permission.USE_CAR_EVS_CAMERA"/>
 
+    <!-- Service related permissions -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.SEND_CATEGORY_CAR_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
+
+    <!-- Permissions needed for sensor monitoring -->
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS"/>
     <uses-permission android:name="android.car.permission.CAR_DRIVING_STATE" />
     <uses-permission android:name="android.car.permission.CAR_DYNAMICS_STATE" />
     <uses-permission android:name="android.car.permission.CAR_ENERGY"/>
@@ -75,16 +81,9 @@
     <uses-permission android:name="android.car.permission.READ_DRIVER_MONITORING_SETTINGS" />
     <uses-permission android:name="android.car.permission.READ_DRIVER_MONITORING_STATES" />
 
-    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_1" />
-    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_2" />
-    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_3" />
-    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_4" />
-    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_5" />
-    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_6" />
-    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_7" />
-    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_8" />
-    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_9" />
-    <uses-permission android:name="android.car.permission.GET_CAR_VENDOR_CATEGORY_10" />
+    <permission android:name="android.car.permission.USE_DASHCAM_SERVICE"
+            android:label="Access Dashcam service"
+            android:protectionLevel="normal" />
 
     <permission android:name="android.car.permission.USE_DASHCAM_RECORDER"
         android:label="Access Dashcam recorder"
@@ -101,6 +100,7 @@
     <uses-permission android:name="android.car.permission.USE_DASHCAM_RECORDER" />
     <uses-permission android:name="android.car.permission.USE_DASHCAM_STREAM" />
     <uses-permission android:name="android.car.permission.USE_DASHCAM_TRIGGERS" />
+    <uses-permission android:name="android.car.permission.USE_DASHCAM_SERVICE" />
 
     <application
         android:label="@string/dashcam_label"
@@ -109,33 +109,32 @@
         android:directBootAware="true"
         android:requestLegacyExternalStorage="true">
 
+        <meta-data android:name="privacy_policy"
+            android:value="https://safety.google/security-privacy/"/>
+
         <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="com.android.car.dashcam.service.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths"
-            />
-        </provider>
+            android:name="com.android.car.dashcam.recording.provider.RecordingProvider"
+            android:authorities="com.android.car.dashcam.service.recordingprovider"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:readPermission="android.car.permission.USE_DASHCAM_RECORDER" />
 
         <receiver android:name="com.android.car.dashcam.BootBroadcastReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
             </intent-filter>
         </receiver>
 
-        <service android:name="com.android.car.dashcam.service.CarDashcamService"
+        <service
+            android:name="com.android.car.dashcam.service.CarDashcamService"
             android:exported="true"
-            android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Dashcam"/>
+            android:foregroundServiceType="camera"
+            android:permission="android.car.permission.USE_DASHCAM_SERVICE"
+            android:process=":remoteDashcamService">
             <intent-filter>
-                <action android:name="android.car.intent.action.dashcam.dashcam_service_api1"/>
+                <action android:name="android.car.intent.action.dashcam.dashcam_service_api1" />
             </intent-filter>
         </service>
     </application>
