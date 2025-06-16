@@ -26,6 +26,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Storage related permissions -->
     <!-- Only needed for internal fallback when no external drive -->
@@ -47,7 +48,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SEND_CATEGORY_CAR_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
 
@@ -121,7 +121,8 @@
 
         <receiver android:name="com.android.car.dashcam.BootBroadcastReceiver"
             android:enabled="true"
-            android:exported="true">
+            android:exported="true"
+            android:directBootAware="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
             </intent-filter>
@@ -132,7 +133,7 @@
             android:exported="true"
             android:foregroundServiceType="camera"
             android:permission="android.car.permission.USE_DASHCAM_SERVICE"
-            android:process=":remoteDashcamService">
+            android:directBootAware="true">
             <intent-filter>
                 <action android:name="android.car.intent.action.dashcam.dashcam_service_api1" />
             </intent-filter>

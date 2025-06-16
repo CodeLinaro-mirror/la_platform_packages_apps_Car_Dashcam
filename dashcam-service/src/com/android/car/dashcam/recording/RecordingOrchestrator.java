@@ -521,6 +521,7 @@ public class RecordingOrchestrator {
         if (camera == null
                 || cameraRecordingState == null
                 || cameraRecordingState.isInErrorState()
+                || cameraRecordingState.getRecorderSink() == null
                 || !cameraRecordingState.getRecorderSink().isRunning()) {
             Log.w(TAG, "Recording request camera not supported");
             return ErrorStatus.SENSOR_UNAVAILABLE; // Camera not supported
