@@ -239,14 +239,14 @@ public class PreviewController extends Controller {
     private void onCameraSelectionChanged(CameraDescription selectedCamera) {
         mCameraPickerController.updateCameraState(selectedCamera, SELECTED);
 
-        // Stop all previews.
-        mDashcamViewModel.getEnabledCameras().forEach(camera ->
-                mDashcamViewModel.stopPreview(mOutputSurface, camera));
+        //Stop previous preview.
+        CameraDescription prevCamera = mDashcamViewModel.getSelectedCamera();
+        mDashcamViewModel.stopPreview(mOutputSurface, prevCamera);
 
         mDashcamViewModel.setSelectedCamera(selectedCamera);
 
         // Release all the previous surfaces
-        release();
+        releaseViews();
 
         // Restart the main preview with the newly selected camera
         startMainPreview();
@@ -357,21 +357,11 @@ public class PreviewController extends Controller {
                 mDashcamViewModel.stopPreview(mOutputSurface, camera);
             }
         }
-
-        release();
-
+        releaseViews();
         mSmallPreviewController.cleanup();
     }
 
-    private void release() {
-        if (mMainSurfaceView != null
-                && mMainSurfaceView.getHolder() != null
-                && mMainSurfaceView.getHolder().getSurface() != null) {
-            mMainSurfaceView.getHolder().getSurface().release();
-        }
-
-        mDashcamViewModel.stopPreview(mOutputSurface, mDashcamViewModel.getSelectedCamera());
+    private void releaseViews() {
         mMainSurfaceViewContainer.removeAllViews();
-        mSmallPreviewController.cleanup();
     }
 }

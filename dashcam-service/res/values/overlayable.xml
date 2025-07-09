@@ -24,6 +24,8 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="bool" name="sensor_manager_enabled"/>
       <item type="bool" name="vhal_enabled"/>
       <item type="drawable" name="ic_icon"/>
+      <item type="integer" name="preview_frame_rate"/>
+      <item type="integer" name="recording_frame_rate"/>
       <item type="integer" name="segment_length_seconds"/>
       <item type="string" name="app_name"/>
       <item type="string" name="config_file"/>

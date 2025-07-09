@@ -204,14 +204,15 @@ public class SmallPreviewController extends Controller {
 
     @Override
     public void cleanup() {
-        if (mContentContainer != null) {
-            for (int i = 0; i < mContentContainer.getChildCount(); i++) {
-                View child = mContentContainer.getChildAt(i);
-                SurfaceView surfaceView = child.findViewById(R.id.small_preview_surface);
-                if (surfaceView != null) {
-                    surfaceView.getHolder().getSurface().release();
-                }
+        for (CameraDescription camera: mCameraToStateMap.keySet()) {
+            CameraPreviewState state = mCameraToStateMap.get(camera);
+
+            if (state != null && state.outputSurface != null) {
+                mDashcamViewModel.stopPreview(state.outputSurface, camera);
             }
+        }
+
+        if (mContentContainer != null) {
             mContentContainer.removeAllViews();
         }
         mCameraToStateMap.clear();

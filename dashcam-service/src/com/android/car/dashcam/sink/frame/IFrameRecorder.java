@@ -18,9 +18,9 @@ package com.android.car.dashcam.sink.frame;
 
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
-import android.media.MediaMuxer;
+import android.view.Surface;
 
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
+import java.io.File;
 
 /**
  * Records frames.
@@ -29,14 +29,14 @@ public interface IFrameRecorder {
 
     int BIT_RATE = 6_000_000;
     int I_FRAME_S = 1;
-    int FRAME_RATE = 24;
     String CODEC = MediaFormat.MIMETYPE_VIDEO_AVC;
-    /** Deprecated but flexible introduces nv21/nv12 ambiguity and complexities */
-    int COLOR_SPACE = MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar;
-    int OUTPUT_FORMAT = MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4;
+    int COLOR_SPACE = MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface;
 
-    /** Called when new frame should be recorded */
-    void onNewFrame(SensorFrameDescriptor buffer);
+    /**
+     * Initializes the recorder.
+     * @return Success or fail of initialization.
+     */
+    boolean init();
 
     /** Start recording incoming frames */
     void start();
@@ -44,15 +44,19 @@ public interface IFrameRecorder {
     /** Stop recording incoming frames */
     void stop();
 
-    /** Resume recording from a stopped state */
-    void resume();
+    /**
+     * Starts writing to a new file
+     */
+    void rotateFile(File newFile);
+
+    /**
+     * Returns the input surface for the recorder.
+     */
+    Surface getInputSurface();
 
     /** Cleanup recorder */
     void cleanup();
 
     /** Check if recorder is running */
     boolean isRunning();
-
-    /** Capture thumbnail from next incoming frame */
-    void captureThumbnail(ThumbnailCallback thumbnailCallback);
 }

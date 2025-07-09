@@ -54,17 +54,24 @@ public class OutputSurface implements Parcelable {
         }
     }
 
+    public OutputSurface(Surface surface, int width, int height) {
+        mWidth = width;
+        mHeight = height;
+        mSurface = surface;
+        mUuid = UUID.randomUUID().toString();
+    }
+
     protected OutputSurface(Parcel in) {
-        mSurfaceControl = SurfaceControl.CREATOR.createFromParcel(in);
+        mSurface = in.readParcelable(Surface.class.getClassLoader());
         mWidth = in.readInt();
         mHeight = in.readInt();
-        mSurface = new Surface(mSurfaceControl);
         mUuid = in.readString();
-        // Set the buffer size when rebuilding from Parcel
-        try (SurfaceControl.Transaction transaction = new SurfaceControl.Transaction()) {
-            transaction.setDataSpace(mSurfaceControl, DataSpace.DATASPACE_SRGB);
-            transaction.setBufferSize(mSurfaceControl, mWidth, mHeight);
-            transaction.apply();
+        mSurfaceControl = in.readParcelable(SurfaceControl.class.getClassLoader());
+        if (mSurface == null && mSurfaceControl != null) {
+            try {
+                mSurface = new Surface(mSurfaceControl);
+            } catch (Surface.OutOfResourcesException e) {
+            }
         }
     }
 
@@ -86,10 +93,11 @@ public class OutputSurface implements Parcelable {
 
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
-        mSurfaceControl.writeToParcel(dest, flags);
+        dest.writeParcelable(mSurface, flags);
         dest.writeInt(mWidth);
         dest.writeInt(mHeight);
         dest.writeString(mUuid);
+        dest.writeParcelable(mSurfaceControl, flags);
     }
 
     @Override

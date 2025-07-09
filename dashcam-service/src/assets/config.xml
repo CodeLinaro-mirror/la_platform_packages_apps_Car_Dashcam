@@ -40,51 +40,51 @@
         <Camera
             id="evs:0"
             orientation="0"
-            prerollLengthMs="10000"
+            prerollLengthMs="20000"
             width="1920"
             height="1080" />
         <Camera
             id="evs:2"
             orientation="0"
-            prerollLengthMs="10000"
+            prerollLengthMs="20000"
             width="1920"
             height="1080" />
         <Camera
             id="evs:3"
             orientation="0"
-            prerollLengthMs="10000"
+            prerollLengthMs="20000"
             width="1920"
             height="1080" />
         <Camera
             id="evs:4"
             orientation="0"
-            prerollLengthMs="10000"
+            prerollLengthMs="20000"
             width="1920"
             height="1080" />
         <Camera
             id="camera2:0"
             orientation="3"
-            prerollLengthMs="10000"
+            prerollLengthMs="20000"
             width="1920"
             height="1080" />
         <Camera
             id="camera2:1"
             orientation="3"
-            prerollLengthMs="10000"
+            prerollLengthMs="20000"
             width="1920"
             height="1080" />
     </CameraConfig>
     <EventConfig>
         <EventTrigger
             name="SPEED"
-            cameras="evs:2"
+            cameras="evs:2, evs:3, evs:4, evs:0, camera2:0, camera2:1"
             sensorPropertyID="VHAL:291504648"
             description="Speed sensor"
-            recordingLengthMs="10000"
+            recordingLengthMs="20000"
             sensorValueType="FLOAT"
             thresholdType="PEAK"
             thresholdValue="20.0"
-            triggerCooldown="2000"/>
+            triggerCooldown="10000"/>
         <EventTrigger
             name="AEB"
             cameras="evs:0, evs:2"
@@ -153,14 +153,15 @@
             thresholdValue="2" />
         <EventTrigger
             name="HIGH_REV"
-            cameras="evs:2, evs:0, camera2:0, camera2:1"
+            cameras="evs:2, evs:3, evs:4, evs:0, camera2:0, camera2:1"
             sensorPropertyID="VHAL:291504901"
             description="RPM sensor"
             recordingLengthMs="15000"
             sensorValueType="FLOAT"
             thresholdType="PEAK"
             thresholdExtra="5"
-            thresholdValue="3000" />
+            thresholdValue="3000"
+            triggerCooldown="3000"/>
         <EventTrigger
             name="SWERVE"
             cameras="evs:2, evs:3, evs:4, evs:0, camera2:0, camera2:1"
@@ -169,7 +170,8 @@
             recordingLengthMs="15000"
             sensorValueType="FLOAT"
             thresholdType="LEAP"
-            thresholdValue="100.0" />
+            thresholdValue="45.0"
+            triggerCooldown="10000"/>
         <EventTrigger
             name="IMU"
             cameras="evs:2, evs:3, evs:4, evs:0, camera2:0, camera2:1"
@@ -178,7 +180,7 @@
             recordingLengthMs="10000"
             sensorValueType="FLOAT_ARRAY"
             thresholdType="LEAP"
-            thresholdValue="2.1"
+            thresholdValue="1.9"
             triggerCooldown="2000"/>
         <EventTrigger
             name="SIGNAL_LEFT"
@@ -200,16 +202,17 @@
             thresholdValue="1" />
         <EventTrigger
             name="REVERSE"
-            cameras="evs:0"
+            cameras="evs:2, evs:3, evs:4, evs:0, camera2:0, camera2:1"
             sensorPropertyID="VHAL:289408000"
             description="Car is in reverse gear"
-            recordingLengthMs="5000"
+            recordingLengthMs="15000"
             sensorValueType="INT"
             thresholdType="EQUALS"
-            thresholdValue="2" />
+            thresholdValue="2"
+            triggerCooldown="3000"/>
         <EventTrigger
             name="PEDESTRIAN"
-            cameras="evs:2, evs:3, evs:4, evs:0"
+            cameras="evs:2, evs:3, evs:4, evs:0, camera2:0, camera2:1"
             sensorPropertyID="PERCEPTION:123"
             description="Pedestrian detection"
             recordingLengthMs="5000"

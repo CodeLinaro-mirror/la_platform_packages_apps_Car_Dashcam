@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-package com.android.car.dashcam.sink.frame;
+package com.android.car.dashcam.source;
 
 import android.graphics.Bitmap;
+import android.graphics.Matrix;
 import android.hardware.HardwareBuffer;
 
 import com.android.car.dashcam.utils.FrameUtils;
@@ -25,12 +26,28 @@ import java.nio.ByteBuffer;
 
 public abstract class ThumbnailCapturer {
     ThumbnailCallback mThumbnailCallback = null;
-    boolean mShouldCaptureThumbnail = false;
+    protected boolean mShouldCaptureThumbnail = false;
 
-    void captureThumbnailFromBuffer(HardwareBuffer hardwareBuffer) {
-        try (hardwareBuffer) {
-            if (mThumbnailCallback == null) return;
+    /**
+     * Sets a thumbnail callback, will give the next frame as a thumbnail
+     */
+    public void captureThumbnail(ThumbnailCallback thumbnailCallback) {
+        mShouldCaptureThumbnail = thumbnailCallback != null;
+        mThumbnailCallback = thumbnailCallback;
+    }
 
+    /**
+     * Captures thumbnail from provided hardware buffer
+     */
+    protected void captureThumbnailFromBuffer(HardwareBuffer hardwareBuffer, int rotationHint) {
+        if (mThumbnailCallback == null) return;
+
+        if (hardwareBuffer == null) {
+            mThumbnailCallback.onThumbnailCaptured(null);
+            return;
+        }
+
+        try (hardwareBuffer; hardwareBuffer) {
             ByteBuffer byteBuffer;
 
             if (hardwareBuffer.getFormat() == HardwareBuffer.RGBA_8888) {
@@ -45,11 +62,27 @@ public abstract class ThumbnailCapturer {
                 }
             }
 
-            Bitmap bitmap = Bitmap.createBitmap(hardwareBuffer.getWidth(),
-                    hardwareBuffer.getHeight(), Bitmap.Config.ARGB_8888);
+
             if (byteBuffer != null) {
+                Bitmap rotatedBitmap;
+                Bitmap bitmap = Bitmap.createBitmap(hardwareBuffer.getWidth(),
+                        hardwareBuffer.getHeight(), Bitmap.Config.ARGB_8888);
                 bitmap.copyPixelsFromBuffer(byteBuffer);
-                mThumbnailCallback.onThumbnailCaptured(bitmap);
+                int rotationDegrees = FrameUtils.getDisplayRotationDegrees(rotationHint);
+                if (rotationDegrees != 0) {
+                    Matrix matrix = new Matrix();
+                    matrix.postRotate(rotationDegrees);
+                    rotatedBitmap = Bitmap.createBitmap(bitmap, 0, 0,
+                            bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+
+                    // Recycle the initial bitmap if a new rotated one was created
+                    if (rotatedBitmap != bitmap) {
+                        bitmap.recycle();
+                    }
+                } else {
+                    rotatedBitmap = bitmap;
+                }
+                mThumbnailCallback.onThumbnailCaptured(rotatedBitmap);
             }
         } catch (Exception e) {
             mThumbnailCallback.onThumbnailCaptured(null);

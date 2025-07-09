@@ -16,27 +16,21 @@
 
 package com.android.car.dashcam.sink.frame;
 
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
+import com.android.car.dashcam.source.ThumbnailCallback;
 
 /**
  * Renders frames.
  */
 public interface IFrameRenderer {
-    /** Call when a new buffer si ready to be rendered */
-    void onNewFrameBuffer(SensorFrameDescriptor descriptor);
-
     /** Stop rendering new frames */
     void stopRendering();
 
     /** Resume rendering new frame */
-    void resumeRendering();
+    void startRendering();
 
     /** Cleanup renderer */
     void cleanup();
 
     /** Check if renderer is running */
     boolean isRunning();
-
-    /** Capture thumbnail from next incoming frame */
-    void captureThumbnail(ThumbnailCallback thumbnailCallback);
 }

@@ -159,6 +159,11 @@ public final class Recording implements Parcelable {
         return mEndTimestampMs;
     }
 
+    public boolean isActive() {
+        // If no end time, we can assume it's active.
+        return getEndTimestampMs() <= 0;
+    }
+
     public Map<String, Long> getRecordedSegments() {
         return Collections.unmodifiableMap(mRecordedSegmentMap);
     }

@@ -23,8 +23,14 @@
     <integer name="segment_length_seconds">5</integer>
 
     <!-- Service -->
-    <bool name="boot_startup_enabled">false</bool>
+    <!-- Do not allow boot_startup_enabled if multiple concurrent users is enabled -->
+    <!-- Do not allow boot_startup_enabled if service is installed for users other than "FULL" -->
+    <bool name="boot_startup_enabled">true</bool>
     <bool name="notifications_on">true</bool>
+
+    <!-- Frame rates -->
+    <integer name="preview_frame_rate">24</integer>
+    <integer name="recording_frame_rate">30</integer>
 
     <!-- Sources -->
     <bool name="evs_enabled">true</bool>

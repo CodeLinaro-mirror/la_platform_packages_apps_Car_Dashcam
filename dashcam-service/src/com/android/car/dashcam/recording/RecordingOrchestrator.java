@@ -35,8 +35,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.android.car.dashcam.config.Config;
 import com.android.car.dashcam.config.Camera;
+import com.android.car.dashcam.config.Config;
 import com.android.car.dashcam.config.ConfigReader;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistReader;
 import com.android.car.dashcam.recording.playlist.M3u8PlaylistWriter;
@@ -246,7 +246,8 @@ public class RecordingOrchestrator {
             return null;
         }
 
-        FrameRecorderSink sensorSink = new FrameRecorderSink(sensorSource, initialFile);
+        int fps = mContext.getResources().getInteger(R.integer.recording_frame_rate);
+        FrameRecorderSink sensorSink = new FrameRecorderSink(sensorSource, initialFile, fps);
         sensorSink.start();
 
         return sensorSink;
@@ -362,7 +363,7 @@ public class RecordingOrchestrator {
         // Check if recording mode or pre roll mode for this camera.
         boolean hasActiveRecordings = !cameraRecordingState.getActiveRecordings().isEmpty()
                 && cameraRecordingState.getActiveRecordings().stream()
-                .allMatch(Recording::isActive);
+                .anyMatch(Recording::isActive);
 
         synchronized (this) {
 
@@ -520,6 +521,7 @@ public class RecordingOrchestrator {
         if (camera == null
                 || cameraRecordingState == null
                 || cameraRecordingState.isInErrorState()
+                || cameraRecordingState.getRecorderSink() == null
                 || !cameraRecordingState.getRecorderSink().isRunning()) {
             Log.w(TAG, "Recording request camera not supported");
             return ErrorStatus.SENSOR_UNAVAILABLE; // Camera not supported

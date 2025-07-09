@@ -37,6 +37,10 @@ public class OutputSurface implements Parcelable {
     private final int mHeight;
     private final String mUuid;
 
+    /**
+     * Pass surface using {@link SurfaceControl}. {@link SurfaceControl} is more performant as
+     * buffer writes do not need to be marshalled across IPC.
+     */
     public OutputSurface(SurfaceControl surfaceControl, int width, int height) {
         mSurfaceControl = surfaceControl;
         mWidth = width;
@@ -54,17 +58,30 @@ public class OutputSurface implements Parcelable {
         }
     }
 
+    /**
+     * Surface is less performant compared to {@link SurfaceControl} for IPC buffer writing, each
+     * buffer
+     * write needs to be marshalled across IPC. Use constructor with {@link SurfaceControl}
+     * {@link OutputSurface#OutputSurface(SurfaceControl, int, int)} if performance ios critical.
+     */
+    public OutputSurface(Surface surface, int width, int height) {
+        mWidth = width;
+        mHeight = height;
+        mSurface = surface;
+        mUuid = UUID.randomUUID().toString();
+    }
+
     protected OutputSurface(Parcel in) {
-        mSurfaceControl = SurfaceControl.CREATOR.createFromParcel(in);
+        mSurface = in.readParcelable(Surface.class.getClassLoader());
         mWidth = in.readInt();
         mHeight = in.readInt();
-        mSurface = new Surface(mSurfaceControl);
         mUuid = in.readString();
-        // Set the buffer size when rebuilding from Parcel
-        try (SurfaceControl.Transaction transaction = new SurfaceControl.Transaction()) {
-            transaction.setDataSpace(mSurfaceControl, DataSpace.DATASPACE_SRGB);
-            transaction.setBufferSize(mSurfaceControl, mWidth, mHeight);
-            transaction.apply();
+        mSurfaceControl = in.readParcelable(SurfaceControl.class.getClassLoader());
+        if (mSurface == null && mSurfaceControl != null) {
+            try {
+                mSurface = new Surface(mSurfaceControl);
+            } catch (Surface.OutOfResourcesException e) {
+            }
         }
     }
 
@@ -86,10 +103,11 @@ public class OutputSurface implements Parcelable {
 
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
-        mSurfaceControl.writeToParcel(dest, flags);
+        dest.writeParcelable(mSurface, flags);
         dest.writeInt(mWidth);
         dest.writeInt(mHeight);
         dest.writeString(mUuid);
+        dest.writeParcelable(mSurfaceControl, flags);
     }
 
     @Override
@@ -114,7 +132,7 @@ public class OutputSurface implements Parcelable {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         OutputSurface that = (OutputSurface) o;
-        return  Objects.equals(mUuid, that.mUuid);
+        return Objects.equals(mUuid, that.mUuid);
     }
 
     @Override
