@@ -76,6 +76,9 @@
     <string name="recording_item_title_format">%1$s</string>
     <string name="recording_item_date_time_format">%1$s at %2$s</string>
     <string name="recording_item_duration_format">%1$s</string>
+    <string name="recording_item_duration_recording">Recording</string>
+    <string name="recording_item_duration_unknown">Unknown</string>
+
 
     <string name="playback_unknown_trigger">Unknown</string>
     <string name="playback_title_unknown">Unknown recording</string>

@@ -488,6 +488,8 @@ REGENERATE USING packages/apps/Car/libs/tools/rro/generate-overlayable.py
       <item type="string" name="recording_heading"/>
       <item type="string" name="recording_item_date_time_format"/>
       <item type="string" name="recording_item_duration_format"/>
+      <item type="string" name="recording_item_duration_recording"/>
+      <item type="string" name="recording_item_duration_unknown"/>
       <item type="string" name="recording_item_title_format"/>
       <item type="string" name="service_notification_title"/>
       <item type="string" name="settings_active_cameras_label"/>

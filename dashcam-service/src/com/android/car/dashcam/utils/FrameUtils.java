@@ -65,7 +65,7 @@ public class FrameUtils {
      * @param hardwareBuffer Hardware buffer of source
      * @param surface        with buffer to be copied into.
      */
-    public static void bufferToSurface(HardwareBuffer hardwareBuffer, Surface surface) {
+    public static void copyRgbaBufferToSurface(HardwareBuffer hardwareBuffer, Surface surface) {
         renderRGBAHardwareBufferToSurfaceNative(hardwareBuffer, surface);
     }
 
@@ -231,5 +231,17 @@ public class FrameUtils {
             Log.e(TAG, "createThumbnail failed, exception caught!", e);
             return false;
         }
+    }
+
+    /**
+     * Converts {@link Surface} rotation to degrees.
+     */
+    public static int getDisplayRotationDegrees(int surfaceRotation) {
+        return switch (surfaceRotation) {
+            case Surface.ROTATION_90 -> 90;
+            case Surface.ROTATION_180 -> 180;
+            case Surface.ROTATION_270 -> 270;
+            default -> 0; // Covers Surface.ROTATION_0
+        };
     }
 }

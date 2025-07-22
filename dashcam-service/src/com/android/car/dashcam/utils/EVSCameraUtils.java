@@ -23,6 +23,49 @@ import java.lang.annotation.RetentionPolicy;
 
 /** Utils related to Cameras */
 public class EVSCameraUtils {
+
+    /** This is a default Stream event type. */
+    public static final int FRAME_EVENT_NONE = 0;
+
+    /** Stream event to notify a video stream has been started. */
+    public static final int FRAME_EVENT_STREAM_STARTED = 1;
+
+    /** Stream event to notify a video stream has been stopped. */
+    public static final int FRAME_EVENT_STREAM_STOPPED = 2;
+
+    /** Stream event to notify that a video stream is dropped. */
+    public static final int FRAME_EVENT_FRAME_DROPPED = 3;
+
+    /** Stream event occurs when a timer for a new frame's arrival is expired. */
+    public static final int FRAME_EVENT_TIMEOUT = 4;
+
+    /** Stream event occurs when a camera parameter is changed. */
+    public static final int FRAME_EVENT_PARAMETER_CHANGED = 5;
+
+    /** Stream event to notify the primary owner has been changed. */
+    public static final int FRAME_EVENT_PRIMARY_OWNER_CHANGED = 6;
+
+    /** Other Stream errors */
+    public static final int FRAME_EVENT_OTHER_ERRORS = 7;
+    /** Status to tell that a request is successfully processed. */
+    public static final int ERROR_NONE = 0;
+    /** Status to tell a requested service is not available. */
+    public static final int ERROR_UNAVAILABLE = -1;
+    /** Status to tell CarEvsService is busy to serve the privileged client. */
+    public static final int ERROR_BUSY = -2;
+
+    @IntDef(value = {FRAME_EVENT_NONE, FRAME_EVENT_STREAM_STARTED, FRAME_EVENT_STREAM_STOPPED,
+            FRAME_EVENT_FRAME_DROPPED, FRAME_EVENT_TIMEOUT, FRAME_EVENT_PARAMETER_CHANGED,
+            FRAME_EVENT_PRIMARY_OWNER_CHANGED, FRAME_EVENT_OTHER_ERRORS})
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface FrameEvent {
+    }
+
+    @IntDef(value = {ERROR_NONE, ERROR_UNAVAILABLE, ERROR_BUSY})
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface CarEvsError {
+    }
+
     /** Service type to represent the rearview camera service. */
     public static final int SERVICE_TYPE_REARVIEW = 0;
 

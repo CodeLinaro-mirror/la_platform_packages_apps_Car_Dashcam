@@ -18,7 +18,6 @@ package com.android.car.dashcam;
 
 import android.graphics.Bitmap;
 import android.net.Uri;
-import android.view.Surface;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
@@ -31,7 +30,6 @@ import com.android.car.dashcam.recording.RecordingStateListener;
 import com.android.car.dashcam.sink.data.TriggerDesc;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.frame.CameraDescription;
-import com.android.car.dashcam.source.frame.SensorFrameCallback;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -129,15 +127,6 @@ public interface IDashcamManager {
         public boolean hasError() {
             return mServiceStatus == ERROR;
         }
-
-        @Override
-        public String toString() {
-            return "ConnectionState{" +
-                    "mServiceStatus=" + mServiceStatus +
-                    ", mErrorCode=" + mErrorCode +
-                    ", mErrorMessage='" + mErrorMessage + '\'' +
-                    '}';
-        }
     }
     /**
      * Returns if Dashcam service has available storage, if not, probably need to abort app.
@@ -181,55 +170,6 @@ public interface IDashcamManager {
      * @return {@link ServiceError}
      */
     int stopCameraPreview(OutputSurface outputSurface, String sensorId, long sessionId);
-
-    /**
-     * Adds a {@link SensorFrameCallback} for the indicated camera Id.
-     *
-     * @param sensorId       The camera Id to set the callback on.
-     * @param sessionId      The session ID.
-     * @param streamCallback The {@link SensorFrameCallback} callback to be added.
-     * @return {@link ServiceError}
-     */
-    int setVideoStreamCallback(String sensorId, long sessionId,
-            @NonNull SensorFrameCallback streamCallback);
-
-    /**
-     * Removes a {@link SensorFrameCallback} for the indicated camera Id.
-     *
-     * @param sensorId       The camera Id to remove the callback from.
-     * @param sessionId      The session ID.
-     * @param streamCallback The {@link SensorFrameCallback} callback to be removed.
-     * @return {@link ServiceError}
-     */
-    int removeVideoStreamCallback(String sensorId, long sessionId,
-            @NonNull SensorFrameCallback streamCallback);
-
-    /**
-     * Starts a video stream. New frames will be sent to the {@link SensorFrameCallback} set in
-     * {@link IDashcamManager#setVideoStreamCallback} for the indicated camera.
-     *
-     * @param sensorId   The camera Id to start streaming from.
-     * @param sessionId  The session ID.
-     * @return {@link ServiceError}
-     */
-    int startVideoStream(String sensorId, long sessionId);
-
-    /**
-     * Stops all video streams.
-     *
-     * @param sessionId The session ID.
-     * @return {@link ServiceError}
-     */
-    int stopAllVideoStreams(long sessionId);
-
-    /**
-     * Stops the video stream for the indicated camera Id.
-     *
-     * @param sensorId   The camera Id to stop streaming from.
-     * @param sessionId  The session ID.
-     * @return {@link ServiceError}
-     */
-    int stopVideoStream(String sensorId, long sessionId);
 
     /**
      * Unregisters a previously registered snapshot callback.

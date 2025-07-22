@@ -20,6 +20,8 @@ import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
 
+import java.io.UnsupportedEncodingException;
+
 /** Utils for Video Codecs. */
 public class VideoEncoderUtils {
 
@@ -51,8 +53,10 @@ public class VideoEncoderUtils {
      * <p>If no hardware accelerated codec exists, returns a fallback codec.
      *
      * @return Codec for supplied mimetype and MediaFormat
+     * @throws RuntimeException If no encoder is found.
      */
-    public static String getPreferredCodec(String mimeType, MediaFormat desiredFormat) {
+    public static String getPreferredCodec(String mimeType, MediaFormat desiredFormat)
+            throws UnsupportedEncodingException {
         MediaCodecList codecList = new MediaCodecList(MediaCodecList.ALL_CODECS);
         for (MediaCodecInfo codecInfo : codecList.getCodecInfos()) {
             if (!codecInfo.isEncoder()) continue;
@@ -88,6 +92,7 @@ public class VideoEncoderUtils {
             }
         }
 
-        throw new RuntimeException("No suitable encoder found for mimeType: " + mimeType);
+        throw new UnsupportedEncodingException(
+                "No suitable encoder found for mimeType: " + mimeType);
     }
 }

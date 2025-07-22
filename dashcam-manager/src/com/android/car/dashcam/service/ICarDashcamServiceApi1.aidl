@@ -23,8 +23,6 @@ import com.android.car.dashcam.recording.RecordingRequest;
 import com.android.car.dashcam.sink.frame.OutputSurface;
 import com.android.car.dashcam.source.ISnapshotCallback;
 import com.android.car.dashcam.source.frame.CameraDescription;
-import com.android.car.dashcam.source.frame.ISensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 import com.android.car.dashcam.source.SnapshotRequest;
 
 import com.android.car.dashcam.sink.data.TriggerDesc;
@@ -153,41 +151,6 @@ interface ICarDashcamServiceApi1 {
      */
     oneway void previewStopCameraSurface(in OutputSurface outputSurface, String sensorId,
             long sessionId);
-
-    /**
-     * Sets the stream callback for the given camera and session.
-     *
-     * @param sensorId The camera Id.
-     * @param sessionId  The session ID.
-     * @param callback   The callback to receive sensor frames.
-     */
-    oneway void setStreamCallback(String sensorId, long sessionId, in ISensorFrameCallback callback);
-
-    /**
-     * Removes the stream callback for the given camera and session.
-     *
-     * @param sensorId   The camera Id.
-     * @param sessionId  The session ID.
-     * @param callback   The callback to remove.
-     */
-    oneway void removeStreamCallback(String sensorId, long sessionId,
-            in ISensorFrameCallback callback);
-
-    /**
-     * Stops the stream for the given camera and session.
-     *
-     * @param sensorId The camera Id.
-     * @param sessionId  The session ID.
-     */
-    oneway void stopStream(String sensorId, long sessionId);
-
-    /**
-     * Starts the stream for the given camera and session.
-     *
-     * @param sensorId The camera Id.
-     * @param sessionId  The session ID.
-     */
-    oneway void startStream(String sensorId, long sessionId);
 
     /**
      * Registers a callback to receive periodic snapshots from a camera.

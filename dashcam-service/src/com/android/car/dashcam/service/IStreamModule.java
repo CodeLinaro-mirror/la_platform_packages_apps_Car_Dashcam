@@ -24,8 +24,6 @@ import com.android.car.dashcam.source.ISnapshotCallback;
 import com.android.car.dashcam.source.SensorGroup;
 import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.CameraDescription;
-import com.android.car.dashcam.source.frame.ISensorFrameCallback;
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
 
 import java.util.List;
 
@@ -86,40 +84,6 @@ public interface IStreamModule {
      * @param sessionId  The session ID.
      */
     void previewStopCameraSurface(OutputSurface outputSurface, String cameraId, long sessionId);
-
-    /**
-     * Sets the callback to receive camera frames.
-     *
-     * @param cameraId   The type of the camera.
-     * @param sessionId  The session ID.
-     * @param callback   The callback to receive frames.
-     */
-    void setStreamCallback(String cameraId, long sessionId, ISensorFrameCallback callback);
-
-    /**
-     * Removes the callback for receiving camera frames.
-     *
-     * @param cameraId   The type of the camera.
-     * @param sessionId  The session ID.
-     * @param callback   The callback to remove.
-     */
-    void removeStreamCallback(String cameraId, long sessionId, ISensorFrameCallback callback);
-
-    /**
-     * Stops the camera stream.
-     *
-     * @param cameraId   The type of the camera.
-     * @param sessionId  The session ID.
-     */
-    void stopStream(String cameraId, long sessionId);
-
-    /**
-     * Starts the camera stream.
-     *
-     * @param cameraId The type of the camera.
-     * @param sessionId  The session ID.
-     */
-    void startStream(String cameraId, long sessionId);
 
     /**
      * Registers a callback to receive periodic snapshots from a camera.

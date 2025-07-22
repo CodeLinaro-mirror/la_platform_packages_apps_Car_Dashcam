@@ -39,7 +39,6 @@ import com.android.car.dashcam.source.SnapshotRequest;
 import com.android.car.dashcam.source.frame.Camera2SensorFrameGroup;
 import com.android.car.dashcam.source.frame.CameraDescription;
 import com.android.car.dashcam.source.frame.EVSSensorFrameGroup;
-import com.android.car.dashcam.source.frame.ISensorFrameCallback;
 import com.android.car.dashcam.source.frame.SensorFrameSource;
 
 import java.util.ArrayList;
@@ -184,7 +183,8 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
             return;
         }
 
-        FrameRendererSink sink = new FrameRendererSink(outputSurface.getSurface(), source);
+        int fps = mContext.getResources().getInteger(R.integer.preview_frame_rate);
+        FrameRendererSink sink = new FrameRendererSink(outputSurface.getSurface(), source, fps);
 
         Map<OutputSurface, FrameSink> sinksForSession = mSessionOutputSinks.computeIfAbsent(
                 sessionId, k -> new HashMap<>());
@@ -216,87 +216,6 @@ public class StreamModule extends CarDashcamModuleBase implements IStreamModule 
         }
 
         sinksForSession.remove(outputSurface);
-
-        //Only stop if there are no sinks set.
-        if (source != null && !source.inSinkAttached()) {
-            Log.v(TAG, "stopStream stopping cameraId: " + cameraId);
-            source.stop();
-        }
-    }
-
-    @Override
-    public void setStreamCallback(String cameraId, long sessionId, ISensorFrameCallback callback) {
-        checkSessionAndPermission(sessionId);
-
-        if (callback == null) {
-            Log.e(TAG, "setStreamCallback null callback set!");
-            return;
-        }
-
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
-
-        if (source == null) {
-            Log.e(TAG, "previewCameraCallback failed, unsupported camera type: " + cameraId);
-            return;
-        }
-
-        source.addFrameCallback(callback);
-
-        if (source.inSinkAttached()) {
-            Log.v(TAG, "setStreamCallback starting cameraId: " + cameraId);
-            source.start();
-        }
-    }
-
-    @Override
-    public void removeStreamCallback(String cameraId, long sessionId,
-            ISensorFrameCallback callback) {
-        checkSessionAndPermission(sessionId);
-
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
-
-        if (source == null) {
-            Log.e(TAG, "previewCameraCallback failed, unsupported camera type: " + cameraId);
-            return;
-        }
-
-        source.removeFrameCallback(callback);
-
-        //Only stop if there are no sinks set.
-        if (!source.inSinkAttached()) {
-            Log.v(TAG, "removeStreamCallback stopping cameraId: " + cameraId);
-            source.stop();
-        }
-    }
-
-    @Override
-    public void startStream(String cameraId, long sessionId) {
-        checkSessionAndPermission(sessionId);
-
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
-
-        if (source == null) {
-            Log.e(TAG, "startStream failed, uninitialized cameraId: " + cameraId);
-            return;
-        }
-
-        Log.v(TAG, "startStream cameraId: " + cameraId);
-        source.start();
-    }
-
-    @Override
-    public void stopStream(String cameraId, long sessionId) {
-        checkSessionAndPermission(sessionId);
-
-        SensorFrameSource source = (SensorFrameSource) getSource(cameraId, mSensorFrameGroups);
-
-        if (source == null) {
-            Log.e(TAG, "startStream failed, uninitialized cameraId: " + cameraId);
-            return;
-        }
-
-        Log.v(TAG, "stopStream cameraId: " + cameraId);
-        source.stop();
     }
 
     /**

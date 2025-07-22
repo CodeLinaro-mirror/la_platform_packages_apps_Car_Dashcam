@@ -37,8 +37,11 @@ public class BootBroadcastReceiver extends BroadcastReceiver {
                 context.getResources().getBoolean(R.bool.boot_startup_enabled);
         String incomingAction = intent.getAction();
 
+        // Do not allow start up on boot complete if there are multiple concurrent users.
+        // If multiple concurrent users, each user will call this method and there will be more
+        //  than 1 instance of DashcamService competing for storage and cameras.
         if (isBootStartupEnabled && !TextUtils.isEmpty(incomingAction)) {
-            if (Intent.ACTION_BOOT_COMPLETED.equals(incomingAction)) {
+            if (Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(incomingAction)) {
                 Intent serviceIntent = new Intent(context, CarDashcamService.class);
                 serviceIntent.setAction("android.car.intent.action.dashcam.dashcam_service_api1");
                 context.startForegroundService(serviceIntent);

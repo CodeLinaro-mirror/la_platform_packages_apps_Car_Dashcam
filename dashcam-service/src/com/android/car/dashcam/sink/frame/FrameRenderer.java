@@ -16,104 +16,42 @@
 
 package com.android.car.dashcam.sink.frame;
 
-import android.graphics.Bitmap;
-import android.hardware.HardwareBuffer;
-import android.util.Log;
 import android.view.Surface;
 
-import com.android.car.dashcam.source.frame.SensorFrameDescriptor;
-import com.android.car.dashcam.utils.FrameUtils;
-
-import java.nio.ByteBuffer;
-import java.util.concurrent.locks.ReentrantLock;
+import com.android.car.dashcam.source.frame.SensorFrameSource;
 
 /**
  * Renders a frame to a surface using public Android APIs
  */
-public class FrameRenderer extends ThumbnailCapturer implements IFrameRenderer {
-    private static final String TAG = FrameRenderer.class.getSimpleName();
+public class FrameRenderer implements IFrameRenderer {
+    private final SensorFrameSource mFrameSource;
     Surface mInputSurface;
-    ReentrantLock mLock = new ReentrantLock();
     private boolean mShouldRender;
 
-    public FrameRenderer(Surface surface) {
+    public FrameRenderer(SensorFrameSource source, Surface surface) {
+        mFrameSource = source;
         mInputSurface = surface;
     }
 
     @Override
-    public void onNewFrameBuffer(SensorFrameDescriptor buffer) {
-        mLock.lock();
-        try {
-        if (buffer.getHardwareBuffer().isClosed()) {
-            return;
-        }
-
-        if (mShouldRender && mInputSurface.isValid()) {
-            renderHardwareBufferToSurface(buffer.getHardwareBuffer(), mInputSurface);
-        }
-
-        if (mShouldCaptureThumbnail) {
-            HardwareBuffer copiedHwBuffer = FrameUtils.createHardwareBufferFromHardwareBuffer(
-                    buffer.getHardwareBuffer());
-            if (copiedHwBuffer != null) {
-                captureThumbnailFromBuffer(copiedHwBuffer);
-                copiedHwBuffer.close();
-            }
-            mShouldCaptureThumbnail = false;
-        }
-
-    } finally {
-        mLock.unlock();
-    }
-}
-
-    private void renderHardwareBufferToSurface(HardwareBuffer inputBuffer, Surface surface) {
-        if (inputBuffer.getFormat() == HardwareBuffer.RGBA_8888) {
-            FrameUtils.bufferToSurface(inputBuffer, surface);
-        } else {
-            try (HardwareBuffer rgbaBuffer = HardwareBuffer.create(inputBuffer.getWidth(),
-                    inputBuffer.getHeight(), HardwareBuffer.RGBA_8888, 1,
-                    HardwareBuffer.USAGE_CPU_WRITE_OFTEN)) {
-                FrameUtils.convertYUVToRGBA(inputBuffer, inputBuffer.getFormat(), rgbaBuffer);
-                FrameUtils.bufferToSurface(rgbaBuffer, surface);
-            }
-        }
-    }
-
-    @Override
     public void stopRendering() {
-        Log.v(TAG, "stopRendering");
         mShouldRender = false;
+        mFrameSource.removeSurface(mInputSurface);
     }
 
     @Override
-    public void resumeRendering() {
-        Log.v(TAG, "resumeRendering");
+    public void startRendering() {
         mShouldRender = true;
+        mFrameSource.addSurface(mInputSurface);
     }
 
     @Override
     public void cleanup() {
-        mLock.lock();
-        try {
-
-            mShouldRender = false;
-            if (mInputSurface.isValid()) {
-                mInputSurface.release();
-            }
-        } finally {
-            mLock.unlock();
-        }
+        stopRendering(); // No other clean up needed, surface should be cleaned up by client.
     }
 
     @Override
     public boolean isRunning() {
         return mInputSurface.isValid() && mShouldRender;
-    }
-
-    @Override
-    public void captureThumbnail(ThumbnailCallback thumbnailCallback) {
-        this.mThumbnailCallback = thumbnailCallback;
-        this.mShouldCaptureThumbnail = true;
     }
 }

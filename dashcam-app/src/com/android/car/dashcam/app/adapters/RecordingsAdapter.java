@@ -72,9 +72,11 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
                              List<Recording> recordings,
                              List<TriggerDesc> triggers,
                              Consumer<Recording> onRecordingSelected) {
+        mRecordingsUnfiltered = new ArrayList<>();
+        mRecordingsFiltered = new ArrayList<>();
         updateRecordings(recordings);
         mDashcamViewModel = dashcamViewModel;
-        mTriggers = triggers;
+        mTriggers = triggers != null ? new ArrayList<>(triggers) : new ArrayList<>();
         mOnRecordingSelected = onRecordingSelected;
     }
 
@@ -102,9 +104,18 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
     @Override
     public void onBindViewHolder(@NonNull RecordingViewHolder holder, int position) {
         synchronized (this) {
+            // Check for error states, and show empty item.
             Recording recording = mRecordingsFiltered.get(position);
-
-            if (recording == null) {
+            if (recording == null
+                    || mRecordingsFiltered.isEmpty()
+                    || position < 0
+                    || position >= mRecordingsFiltered.size()) {
+                holder.mTitleTextView.setText("");
+                holder.mDateTimeTextView.setText("");
+                holder.mDurationTextView.setText("");
+                holder.mThumbnailImageView.setImageDrawable(null);
+                holder.mCheckbox.setVisibility(View.GONE);
+                holder.itemView.setOnClickListener(null);
                 return;
             }
 
@@ -113,10 +124,12 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
                     .stream()
                     .sorted()
                     .collect(Collectors.toList());
-            String triggers = String.join(", ", sortedTriggers);
-
+            String triggersString = String.join(", ", sortedTriggers);
+            Context context = (mRecyclerView != null)
+                    ? mRecyclerView.getContext()
+                    : holder.itemView.getContext();
             holder.mTitleTextView.setText(
-                    buildTitleWithoutCount(mRecyclerView.getContext(), triggers));
+                    buildTitleWithoutCount(context, triggersString));
 
             setDateTimeAndDuration(holder, recording);
 
@@ -141,12 +154,17 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
             // Handle item click
             holder.itemView.setOnClickListener(view -> {
+                int currentPosition = holder.getBindingAdapterPosition();
+                if (currentPosition == RecyclerView.NO_POSITION) return;
+
+                Recording clickedRecording = mRecordingsFiltered.get(currentPosition);
                 if (mMode == SELECT) {
-                    toggleSelection(recording, !mSelectedRecordings.contains(recording));
-                    holder.mCheckbox.setChecked(mSelectedRecordings.contains(recording));
+                    toggleSelection(clickedRecording,
+                            !mSelectedRecordings.contains(clickedRecording));
+                    holder.mCheckbox.setChecked(mSelectedRecordings.contains(clickedRecording));
                 } else {
                     if (mOnRecordingSelected != null) {
-                        mOnRecordingSelected.accept(recording);
+                        mOnRecordingSelected.accept(clickedRecording);
                     }
                 }
             });
@@ -155,130 +173,179 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
 
     private List<String> getUniqueTriggerDescriptions(Recording recording) {
         if (recording == null) {
-            Log.w(TAG, "Recording is null, no triggers to display");
+            return new ArrayList<>();
+        }
+
+        if (mRecordingsUnfiltered == null) {
             return new ArrayList<>();
         }
 
         List<Recording> groupRecordings = mRecordingsUnfiltered.stream()
-                .filter(r -> r.getGroupId() == recording.getGroupId())
+                .filter(r -> r != null && r.getGroupId() == recording.getGroupId())
                 .collect(Collectors.toList());
 
         if (groupRecordings.isEmpty()) {
-            Log.w(TAG, "No recordings found for group ID: " + recording.getGroupId());
-            return new ArrayList<>();
+            if (recording.getEventMap() == null || recording.getEventMap().isEmpty()) {
+                return new ArrayList<>();
+            }
+            return recording.getEventMap().values().stream()
+                    .filter(Objects::nonNull)
+                    .map(element -> mapTriggerNameToDescription(element))
+                    .distinct()
+                    .collect(Collectors.toList());
         }
 
-        if (mTriggers == null) {
-            Log.w(TAG, "No triggers for recording: " + recording);
-            return new ArrayList<>();
+        if (mTriggers == null || mTriggers.isEmpty()) {
+            // Fallback to using raw trigger names from the event map
+            return groupRecordings.stream()
+                    .filter(r -> r != null && r.getEventMap() != null)
+                    .flatMap(r -> r.getEventMap().values().stream())
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
         }
 
         return groupRecordings.stream()
-                .filter(Objects::nonNull)
+                .filter(r -> r != null && r.getEventMap() != null)
                 .flatMap(r -> r.getEventMap().values().stream())
                 .filter(Objects::nonNull)
-                .map(element -> {
-                    if (element == null) {
-                        return "";
-                    }
-                    return mTriggers.stream()
-                            .filter(trigger -> trigger != null
-                                    && element.equals(trigger.getTriggerName()))
-                            .map(TriggerDesc::getDescription)
-                            .filter(Objects::nonNull)
-                            .findFirst()
-                            .orElse(element);
-                })
-                .distinct()
+                .map(triggerName -> mapTriggerNameToDescription(triggerName))
+                .distinct() // Get unique descriptions
                 .collect(Collectors.toList());
     }
 
+    private String mapTriggerNameToDescription(String triggerName) {
+        if (mTriggers == null) return triggerName; // Fallback if triggers is null
+        return mTriggers.stream()
+                .filter(trigger -> trigger != null
+                        && Objects.equals(triggerName, trigger.getTriggerName()))
+                .map(TriggerDesc::getDescription)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElseGet(() -> {
+                    return triggerName; // Fallback to the name itself if no description found
+                });
+    }
     private String buildTitleWithoutCount(Context context, String triggers) {
         return context.getString(R.string.recording_item_title_format, triggers);
     }
 
-    private void setDateTimeAndDuration(RecordingViewHolder holder, Recording recording) {
+    private void setDateTimeAndDuration(@NonNull RecordingViewHolder holder,
+            @NonNull Recording representativeRecording) {
+        Context context = holder.itemView.getContext();
+        List<Recording> groupRecordings = getGroupedRecordings(representativeRecording);
 
-        // Find the earliest recording in the group
-        Recording earliestRecording = getGroupedRecordings(recording).stream()
-                .min(Comparator.comparing(Recording::getStartTimestampMs))
-                .orElse(recording);
+        if (groupRecordings.isEmpty()) {
+            holder.mDateTimeTextView.setText("");
+            holder.mDurationTextView.setText("");
+            return;
+        }
 
-        // Find the latest recording in the group
-        Recording latestRecording = getGroupedRecordings(recording).stream()
-                .max(Comparator.comparing(Recording::getEndTimestampMs))
-                .orElse(recording);
+        // Determine the overall start time for the group
+        Recording earliestRecording = groupRecordings.stream().min(
+                Comparator.comparingLong(Recording::getStartTimestampMs)).orElse(
+                representativeRecording);
 
         long startTimestamp = earliestRecording.getStartTimestampMs();
-        long endTimestamp = latestRecording.getEndTimestampMs();
-
-        // Date and Time Formatting
-        LocalDateTime startDateTime = LocalDateTime.ofInstant(
-                Instant.ofEpochMilli(startTimestamp),
+        LocalDateTime startDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(startTimestamp),
                 ZoneId.systemDefault());
 
-        // e.g., October 23
         String date = startDateTime.format(DateTimeFormatter.ofPattern("MMMM d"));
-        // e.g., 9:46 AM
         String startTime = startDateTime.format(DateTimeFormatter.ofPattern("h:mm a"));
-
-        // Duration Calculation
-        long totalDurationMs = endTimestamp - startTimestamp;
-        String duration = formatDuration(totalDurationMs); // e.g., "04:13"
-
-        // Set values to TextViews
         holder.mDateTimeTextView.setText(
-                holder.itemView.getContext().getString(R.string.recording_item_date_time_format,
-                        date, startTime));
-        holder.mDurationTextView.setText(
-                holder.itemView.getContext().getString(R.string.recording_item_duration_format,
-                        duration));
+                context.getString(R.string.recording_item_date_time_format, date, startTime));
+
+        // Check if any recording in the group is still active
+        boolean isGroupActive = groupRecordings.stream().anyMatch(Recording::isActive);
+
+        if (isGroupActive) {
+            holder.mDurationTextView.setText(
+                    context.getString(R.string.recording_item_duration_recording));
+        } else {
+            // If not active, calculate duration based on the latest end time in the group
+            Recording latestRecording = groupRecordings.stream().max(
+                    Comparator.comparingLong(Recording::getEndTimestampMs)).orElse(
+                    representativeRecording); // Fallback
+
+            long endTimestamp = latestRecording.getEndTimestampMs();
+            if (endTimestamp <= startTimestamp && endTimestamp != 0) {
+                holder.mDurationTextView.setText(formatDuration(0));
+            } else if (endTimestamp == 0 && !isGroupActive) { // Ended but endTimestamp not set
+                holder.mDurationTextView.setText(
+                        context.getString(R.string.recording_item_duration_unknown));
+            } else {
+                long totalDurationMs = endTimestamp - startTimestamp;
+                String duration = formatDuration(totalDurationMs);
+                holder.mDurationTextView.setText(
+                        context.getString(R.string.recording_item_duration_format, duration));
+            }
+        }
     }
 
     private String formatDuration(long timeMs) {
+        if (timeMs < 0) timeMs = 0; // Ensure duration is not negative
         long totalSeconds = timeMs / 1000;
         long seconds = totalSeconds % 60;
         long minutes = (totalSeconds / 60) % 60;
+        long hours = totalSeconds / 3600;
 
-        return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds);
+        if (hours > 0) {
+            return String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, seconds);
+        } else {
+            return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds);
+        }
     }
 
-    @Override
     public int getItemCount() {
-        return mRecordingsFiltered == null ? 0 : mRecordingsFiltered.size();
+        synchronized (this) {
+            return mRecordingsFiltered == null ? 0 : mRecordingsFiltered.size();
+        }
     }
 
     /** Update recordings in the adapter, shows unique groupIds */
     public void updateRecordings(List<Recording> newRecordings) {
         synchronized (this) {
-            if (newRecordings == null || mRecyclerView == null) return;
+            if (newRecordings == null) {
+                this.mRecordingsUnfiltered = new ArrayList<>();
+                this.mRecordingsFiltered = new ArrayList<>();
+            } else {
+                this.mRecordingsUnfiltered = new ArrayList<>(newRecordings);
+                this.mRecordingsFiltered = new ArrayList<>();
 
-            this.mRecordingsUnfiltered = newRecordings;
-            this.mRecordingsFiltered = new ArrayList<>();
+                // Group recordings by groupId
+                Map<Long, List<Recording>> groupedRecordings = mRecordingsUnfiltered.stream()
+                        .filter(Objects::nonNull) // Ensure no null recordings in the stream
+                        .collect(Collectors.groupingBy(Recording::getGroupId));
 
-            // Group recordings by groupId
-            Map<Long, List<Recording>> groupedRecordings = newRecordings.stream()
-                    .collect(Collectors.groupingBy(Recording::getGroupId));
+                for (List<Recording> recordingsInGroup : groupedRecordings.values()) {
+                    if (recordingsInGroup.isEmpty()) continue;
 
-            for (List<Recording> recordingsInGroup : groupedRecordings.values()) {
-                // Find the recording with the lowest cameraId
-                Recording defaultRec = recordingsInGroup.stream().findFirst().orElse(null);
-                Recording lowestIdRecording = recordingsInGroup.stream()
-                        .filter(rec -> rec.getThumbnailUri() != null)
-                        .min(Comparator.comparing(Recording::getSensorId))
-                        .orElse(defaultRec);
-                if (lowestIdRecording != null) {
-                    mRecordingsFiltered.add(lowestIdRecording);
+                    // Prefer a recording with a thumbnail,
+                    // then by lowest sensorId,
+                    // then first as fallback
+                    Recording representativeRecording = recordingsInGroup.stream()
+                            .filter(rec -> rec.getThumbnailUri() != null)
+                            .min(Comparator.comparing(Recording::getSensorId))
+                            .orElse(recordingsInGroup.stream()
+                                    .min(Comparator.comparing(Recording::getSensorId))
+                                    .orElse(null));
+
+                    if (representativeRecording != null) {
+                        mRecordingsFiltered.add(representativeRecording);
+                    }
                 }
-            }
 
-            // Sort the filtered list by start timestamp (reversed)
-            mRecordingsFiltered.sort(
-                    Comparator.comparing(Recording::getStartTimestampMs).reversed());
+                mRecordingsFiltered.sort(
+                        Comparator.comparing(Recording::getStartTimestampMs).reversed());
+            }
+            mSelectedRecordings.retainAll(new HashSet<>(mRecordingsFiltered));
         }
+
 
         if (mRecyclerView != null) {
             mRecyclerView.post(this::notifyDataSetChanged);
+        } else {
+            notifyDataSetChanged();
         }
     }
 
@@ -291,19 +358,23 @@ public class RecordingsAdapter extends RecyclerView.Adapter<RecordingsAdapter.Re
     }
 
     private void toggleSelection(Recording recording, boolean isChecked) {
+        boolean changed = false;
         if (isChecked) {
-            mSelectedRecordings.add(recording);
+            changed = mSelectedRecordings.add(recording);
         } else {
-            mSelectedRecordings.remove(recording);
+            changed = mSelectedRecordings.remove(recording);
         }
-        if (mRecyclerView != null) {
+
+        if (mRecyclerView != null && changed) {
             mRecyclerView.post(this::notifyDataSetChanged);
         }
     }
 
     /** Returns the currently selected recordings */
     public List<Recording> getSelectedRecordings() {
-        return new ArrayList<>(mSelectedRecordings);
+        synchronized (this) {
+            return new ArrayList<>(mSelectedRecordings);
+        }
     }
 
     /** Clears the adapter */
