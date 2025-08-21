@@ -50,8 +50,8 @@ This is the main gradle project with all unbundled apps including Dashcam. Build
 gradle.
 
 ```shell
-./gradlew :dashcam-service:assemble
-./gradlew :dashcam-app:assemble
+./gradlew :car-dashcam-service:assemble
+./gradlew :car-dashcam-app:assemble
 ```
 Output in `out/aaos-apps-gradle-build/dashcam-[module]`
 

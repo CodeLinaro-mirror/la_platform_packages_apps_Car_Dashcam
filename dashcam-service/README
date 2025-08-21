@@ -8,14 +8,14 @@
 
 ### Gradle
 
-`./gradlew :dashcam-service:assemble`
+`./gradlew :car-dashcam-service:assemble`
 
 ## Test(Soong):
 
 ### Build
 
 `mma DashcamServiceTests`
-`./gradlew :dashcam-service:assemble`
+`./gradlew :car-dashcam-service:assemble`
 
 ### Install on device
 
