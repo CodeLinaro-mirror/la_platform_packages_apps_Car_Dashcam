@@ -40,7 +40,6 @@ repo init -c -u sso://googleplex-android/platform/manifest \
 -b main-car-apps-dev --use-superproject --partial-clone \
 --partial-clone-exclude=platform/frameworks/base \
 --clone-filter=blob:limit=10M \
--g car-apps-gradle \
 && repo sync -c
 ```
 
@@ -76,7 +75,7 @@ apksigner sign --ks [keystore] --ks-key-alias [alias] [dashcam.apk]
 ### Soong
 
 ```shell
-. build/env
+. build/envsetup.sh
 lunch [build_target]
 mma DashcamService
 mma DashcamApp
