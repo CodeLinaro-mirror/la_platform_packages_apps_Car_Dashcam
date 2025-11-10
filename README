@@ -34,8 +34,13 @@ Unbundled codebase from development(internal) branch **car-apps-dev**. This bran
 to Google and is used for Dashcam development.
 
 ```shell
-mkdir car-apps-dev && cd car-apps-dev
-repo init -u sso://googleplex-android.git.corp.google.com/platform/manifest -b car-apps-dev -g car-apps-gradle && repo sync -cq
+mkdir main-car-apps-dev && cd main-car-apps-dev
+REPO_ALLOW_SHALLOW=0 \
+repo init -c -u sso://googleplex-android/platform/manifest \
+-b main-car-apps-dev --use-superproject --partial-clone \
+--partial-clone-exclude=platform/frameworks/base \
+--clone-filter=blob:limit=10M \
+&& repo sync -c
 ```
 
 ## Build
@@ -55,7 +60,7 @@ gradle.
 ```
 Output in `out/aaos-apps-gradle-build/dashcam-[module]`
 
-**Note**: All the gradle tasks are run via aaos-apps-gradle-project as Dashcam are submodules of 
+**Note**: All the gradle tasks are run via aaos-apps-gradle-project as Dashcam are submodules of
 main gradle project.
 
 **Note**: Check if gradle build is signed(Soong build will always be signed correctly)*
@@ -70,7 +75,7 @@ apksigner sign --ks [keystore] --ks-key-alias [alias] [dashcam.apk]
 ### Soong
 
 ```shell
-. build/env
+. build/envsetup.sh
 lunch [build_target]
 mma DashcamService
 mma DashcamApp
