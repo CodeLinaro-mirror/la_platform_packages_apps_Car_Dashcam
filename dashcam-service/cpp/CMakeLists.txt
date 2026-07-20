@@ -1,5 +1,6 @@
 # Minimum CMake version required
 cmake_minimum_required(VERSION 4.1.2)
+set(CMAKE_POLICY_VERSION_MINIMUM "3.5")
 
 # Project name
 project("dashcam-lib")

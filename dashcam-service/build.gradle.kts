@@ -38,19 +38,12 @@ android {
         versionCode = 5
         versionName = "0.0.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        externalNativeBuild { cmake { arguments += listOf("-DCMAKE_POLICY_VERSION_MINIMUM=3.5") } }
     }
 
-    externalNativeBuild {
-        cmake {
-            path = file("cpp/CMakeLists.txt")
-        }
-    }
+    externalNativeBuild { cmake { path = file("cpp/CMakeLists.txt") } }
 
-    buildTypes {
-        debug {
-            isJniDebuggable = true
-        }
-    }
+    buildTypes { debug { isJniDebuggable = true } }
 
     sourceSets {
         getByName("main") {
